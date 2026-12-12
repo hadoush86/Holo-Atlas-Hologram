@@ -1,6 +1,6 @@
 # Holo Atlas
 
-A 3D hologram map app built for foldable phones. It shows glowing 3D terrain and landmarks for three places, with photos and notes for each spot, plus a fantasy layer of made-up creatures to find.
+A 3D hologram map app built for foldable phones. It shows glowing 3D terrain and landmarks for three places, with photos and notes for each spot, plus a fantasy layer of original creatures to discover and record in a field journal.
 
 ## Places
 
@@ -24,4 +24,4 @@ It also installs as a PWA (see `manifest.webmanifest`).
 - `index.html`: the app page
 - `engine.js`, `face.js`, `fantasy.js`, `info.js`: the app's scripts
 - `data/`: terrain and landmark data for each area
-- `photos/`: landmark photos and creature pictures
+- `photos/`: landmark photos (the creature pictures in it are no longer used: creatures are drawn live in 3D)

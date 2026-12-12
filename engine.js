@@ -698,7 +698,7 @@ function hud(id){requestAnimationFrame(()=>requestAnimationFrame(zones));const v
  $('#places').innerHTML=g.views.map(x=>`<button data-k="${x}" aria-current="${x==id}">${V(x).nav}</button>`).join('');
  const cb=$('#places').querySelector('[aria-current=true]');if(cb)cb.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});tick()}
 function setMarks(){const src=style==3&&window.FANTASY&&FANTASY.marks?FANTASY.marks():act.marks;marks=src.map((m,i)=>({...m,pri:m.cre?3:m.k=='pin'?3-(i>5?1:0):m.k=='peak'?1:0}));
- lbl.innerHTML=marks.map((m,i)=>{const E=m.cre&&window.FANTASY&&FANTASY.EL&&FANTASY.EL[m.el];return `<div class="lb ${m.k||'pin'}${m.cre?' cre':''}"${E?` style="--e1:${E.a};--e2:${E.b}"`:''}><i></i><button data-i="${i}" ${m.k=='area'?'tabindex="-1"':''}${E?` aria-label="${esc(m.t)}, ${E.n} creature card, ${m.hp} HP"`:''}>${E?eIcon(E):''}${esc(m.t)}${E?`<span class="lhp" aria-hidden="true">HP ${m.hp}</span>`:''}${m.go?' <span aria-hidden="true">›</span>':''}</button></div>`}).join('');lbEls=[...lbl.children];
+ lbl.innerHTML=marks.map((m,i)=>{const L=creLabel(m);return `<div class="lb ${m.k||'pin'}${m.cre?' cre':''}${L&&!isFound(m.cre)?' unk':''}"${L?` style="--e1:${L.c1};--e2:${L.c2}"`:''}><i></i><button data-i="${i}" ${m.k=='area'?'tabindex="-1"':''}${L?` aria-label="${esc(L.a)}"`:''}>${L?L.h:esc(m.t)}${m.go?' <span aria-hidden="true">›</span>':''}</button></div>`}).join('');lbEls=[...lbl.children];
  lbEls.forEach(e=>e._w=e.querySelector('button').offsetWidth||e.textContent.length*7+24);
  const ex=$('#exag');ex.hidden=!(act.meta.exag>1);ex.setAttribute('aria-pressed',exT>1);ex.textContent=exT>1?`Relief ×${act.meta.exag}`:'True relief'}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -708,20 +708,9 @@ function focus(i){const m=marks[i];if(!m||m.k=='area')return;if(i===focused){unf
  fillCard(m);
  const gb=$('#cgo');gb.hidden=!m.go;if(m.go)gb.textContent='Open '+V(m.go).nav+' in 3D';gb.onclick=()=>go(m.go);
  card.classList.add('on');document.body.classList.add('carded');card.querySelector('.cbd').scrollTop=0;mark();ping(660);seen('tap')}
-function eIcon(E){return `<i class="eic" style="--a:${E.a};--b:${E.b}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${E.p}"/></svg></i>`}
-function tradingCard(m,inf){const F=window.FANTASY,c=F&&F.TC&&F.TC[m.cre];if(!c)return '';const E=F.EL[c.e],W=F.EL[c.w],R=F.EL[c.rs];
- const stage=c.r==3?'Legendary':c.r==2?'Rare':'Common',ic=eIcon(E);
- return `<div class="tc${c.r==3?' r3':''}" style="--e1:${E.a};--e2:${E.b}" role="group" aria-label="${esc(m.t)} card">
- <div class="tci"><div class="tch"><span class="stg">${stage}</span><h3 id="tcn"${m.t.length>13?' class="long"':''}>${esc(m.t)}</h3><span class="hp"><small>HP</small>${c.hp}</span>${ic}</div>
- <div class="tca"><img src="${inf.p||''}" alt="${esc(m.t)} portrait"><i class="foil"></i></div>
- <p class="tcl">${esc(E.n)}-type · ${esc(m.s||'')}</p>
- ${c.m.map(([n,k,dm,tx])=>`<div class="mv"><span class="cost" aria-label="Costs ${k} ${esc(E.n)} energy">${ic.repeat(k)}</span><b>${esc(n)}</b><em>${dm}</em>${tx?`<p>${esc(tx)}</p>`:''}</div>`).join('')}
- <div class="tcw"><span>Weakness<span class="val">${eIcon(W)}×2</span></span><span>Resistance<span class="val">${eIcon(R)}−30</span></span><span>Rarity<span class="val st" aria-label="${c.r} of 3 stars">${'★'.repeat(c.r)}${'☆'.repeat(3-c.r)}</span></span></div>
- <p class="tcf">${esc(inf.x||'')}</p>
- <div class="tcn"><span>Holo Atlas Legends</span><span>${String(c.no).padStart(3,'0')}/${String(Object.keys(F.TC).length).padStart(3,'0')} · ${esc(c.reg)}</span></div></div></div>
- <p class="tcd"><b>Did you know?</b> ${esc((window.FANTASY.desc&&FANTASY.desc()[m.t])||'')}</p>`}
-function tiltCard(el){const tc=el.querySelector('.tc');if(!tc||reduce)return;const mv=e=>{const q=tc.getBoundingClientRect(),x=(e.clientX-q.left)/q.width-.5,y=(e.clientY-q.top)/q.height-.5;tc.classList.add('tilt');tc.style.transform=`rotateY(${x*16}deg) rotateX(${-y*12}deg)`;tc.style.setProperty('--fx',(50+x*90)+'%');tc.style.setProperty('--fy',(50+y*90)+'%')},lv=()=>{tc.classList.remove('tilt');tc.style.transform=''};
- tc.addEventListener('pointermove',mv);tc.addEventListener('pointerleave',lv);tc.addEventListener('pointerup',lv)}
+/* creatures: a page of the traveller's field journal, not a photo card */
+function creLabel(m){return m.cre&&window.FANTASY&&FANTASY.label?FANTASY.label(m.cre,isFound(m.cre)):null}
+function isFound(k){try{return found.has(k)}catch(e){return false}}
 function fillCard(m){const inf=(A.info&&A.info[m.t])||{},d=(A.desc&&A.desc[m.t])||'',im=$('#cimg'),ph=$('#cph');
  $('#cn').textContent=m.t;$('#ck').textContent=m.s||'';
  $('#cw').textContent=inf.x||d;const fk=$('#cfk');fk.hidden=!(inf.x&&d);$('#cd').textContent=d;
@@ -729,7 +718,7 @@ function fillCard(m){const inf=(A.info&&A.info[m.t])||{},d=(A.desc&&A.desc[m.t])
  if(inf.p){ph.hidden=false;im.alt='Photo of '+m.t;if(im.getAttribute('src')!==inf.p)im.src=inf.p;else if(im.complete)im.classList.add('ok');$('#ccr').textContent='Photo: '+(inf.c||'Wikimedia Commons')+(inf.l?' · '+inf.l:'')+' · Wikimedia Commons'}else{ph.hidden=true;im.removeAttribute('src')}
  $('#csrc').textContent=inf.own?'':inf.x?'Text: Wikipedia, “'+inf.t+'” (CC BY-SA 4.0)':'';
  if(inf.own)$('#ccr').textContent='Portrait rendered from this map’s own 3D model';if(inf.cap)$('#ccr').textContent=inf.cap;
- const tcd=$('#tcard'),cb=card.querySelector('.cbd');card.classList.toggle('tcm',!!m.cre);tcd.hidden=!m.cre;if(m.cre){tcd.innerHTML=tradingCard(m,inf);tiltCard(tcd);$('#cfk').hidden=true;$('#csrc').textContent='';const f=$('#c3d');if(f&&f.parentNode!==cb)cb.insertBefore(f,tcd.nextSibling)}else tcd.innerHTML='';
+ const J=!!(m.cre&&window.FANTASY&&FANTASY.journal),jn=$('#cjn'),je=$('#jent');card.classList.toggle('jm',J);jn.hidden=je.hidden=!J;$('#cw').hidden=J;if(J){ph.hidden=true;jn.innerHTML=FANTASY.stamp(m.cre);je.innerHTML=FANTASY.journal(m.cre,{found:found.size,total:HUNT_ALL.length});$('#cfk').hidden=true;$('#csrc').textContent=''}else{jn.innerHTML=je.innerHTML=''}
  const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}}
 function unfocus(){focused=-1;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
 function mark(){lbEls.forEach((e,i)=>e.classList.toggle('act',i===focused))}
@@ -761,15 +750,17 @@ $('#style').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 const HUDR=[$('#style'),$('#hunt')];let hudR=[],hudT=-9;
 let tt=0;function toast(t,ms=1600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)}
 /* creature hunt: find all twenty across the three destinations; progress stays on this device */
-const HUNT=(window.FANTASY&&FANTASY.HUNT)||{sey:[],cape:[],dxb:[]},HUNTN={sey:'the Seychelles',cape:'Cape Town',dxb:'Dubai'},HUNT_ALL=Object.values(HUNT).flat();
-let found=new Set();try{found=new Set(JSON.parse(localStorage.getItem('atlas-found')||'[]').filter(k=>HUNT_ALL.includes(k)))}catch(e){}
-function huntUI(){const h=$('#hunt');if(!h)return;hudT=-9;h.hidden=style!=3;h.querySelector('b').textContent=found.size;h.classList.toggle('all',found.size==HUNT_ALL.length)}
-function huntFound(m){if(found.has(m.cre))return;found.add(m.cre);try{localStorage.setItem('atlas-found',JSON.stringify([...found]))}catch(e){}
+/* the field journal: every creature you tap is recorded; only places this atlas has maps for count */
+const HUNT=Object.fromEntries(Object.entries((window.FANTASY&&FANTASY.HUNT)||{}).filter(([g])=>A.groups.some(x=>x.id==g))),HUNTN={sey:'the Seychelles',cape:'Cape Town',dxb:'Dubai',abu:'Abu Dhabi'},HUNT_ALL=Object.values(HUNT).flat();
+let found=new Set();try{found=new Set(JSON.parse(localStorage.getItem('atlas-journal')||'[]').filter(k=>HUNT_ALL.includes(k)))}catch(e){}
+function huntUI(){const h=$('#hunt');if(!h)return;hudT=-9;h.hidden=style!=3||!HUNT_ALL.length;h.querySelector('b').textContent=found.size;h.querySelector('em').textContent=`/ ${HUNT_ALL.length} recorded`;h.setAttribute('aria-label',`Field journal: ${found.size} of ${HUNT_ALL.length} creatures recorded`);h.classList.toggle('all',found.size==HUNT_ALL.length)}
+function huntFound(m){if(found.has(m.cre)||!HUNT_ALL.includes(m.cre))return;found.add(m.cre);try{localStorage.setItem('atlas-journal',JSON.stringify([...found]))}catch(e){}
+ const i=marks.indexOf(m),e=lbEls[i],L=creLabel(m);if(e&&L){e.classList.remove('unk');const b=e.querySelector('button');b.innerHTML=L.h;b.setAttribute('aria-label',L.a);e._w=b.offsetWidth||e._w}
  const h=$('#hunt');huntUI();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop');
- if(found.size==HUNT_ALL.length){toast(`All ${HUNT_ALL.length} creatures found. You are a Legend of the Atlas!`,4200);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>ping(f),i*170))}
- else{toast(`New creature found: ${m.t} · ${found.size} of ${HUNT_ALL.length}`,2600);setTimeout(()=>ping(988),120);setTimeout(()=>ping(1319),260)}}
+ if(found.size==HUNT_ALL.length){toast(`Your field journal is complete: all ${HUNT_ALL.length} creatures recorded.`,4200);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>ping(f),i*170))}
+ else{toast(`New journal entry: ${m.t} · ${found.size} of ${HUNT_ALL.length}`,2600);setTimeout(()=>ping(988),120);setTimeout(()=>ping(1319),260)}}
 $('#hunt').onclick=()=>{const left=Object.entries(HUNT).map(([g,a])=>[g,a.filter(k=>!found.has(k)).length]).filter(x=>x[1]);
- toast(left.length?'Still hiding: '+left.map(([g,n])=>`${n} in ${HUNTN[g]}`).join(' · ')+'. Tap a creature to find it.':`All ${HUNT_ALL.length} found. Every legend of the Atlas is yours.`,3600)};
+ toast(left.length?'Still unrecorded: '+left.map(([g,n])=>`${n} in ${HUNTN[g]||g}`).join(' · ')+'. Look for the glowing marks and tap one.':`All ${HUNT_ALL.length} recorded. Your field journal is complete.`,3600)};
 applyStyle(style);
 /* info sheet */
 $('#info').onclick=()=>{const m=act.meta,sc=(m.scenes||[]).map(d=>d.slice(0,4)+'-'+d.slice(4,6)).filter((x,i,a)=>a.indexOf(x)==i);
