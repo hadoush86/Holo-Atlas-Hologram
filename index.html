@@ -314,9 +314,9 @@ body.coaching #hint{opacity:0}
 <div id="infoS" class="sheet gl" role="dialog" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
  <h3>Built from real data</h3><p id="iv"></p>
  <h4>Face tracking</h4><p>Hologram mode uses the front camera to follow your eyes and redraws the map from where your head is, so it looks like it sits inside the phone. The video never leaves your phone. The Claude app blocks the camera for pages, so open the map on its own page in Safari: <a id="facelink" href="#" target="_blank" rel="noopener">Open for face tracking</a>.</p>
- <h4>Sources</h4><ul><li>Satellite: Copernicus Sentinel‑2, cloud‑free passes 2023–2025 (ESA / EU)</li><li>Elevation: Copernicus GLO‑30</li><li>Buildings and Dubai roads: © Overture Maps Foundation and OpenStreetMap contributors (ODbL)</li><li>Victoria aerial: World Bank Drone4Development via OpenAerialMap (CC BY 4.0)</li><li>Landmark text: Wikipedia (CC BY‑SA 4.0), quoted in short extracts</li><li>Landmark photos: Wikimedia Commons; each photographer and licence is shown under the photo</li><li>Landmark positions checked against Overture Maps places (CDLA Permissive 2.0) and the elevation model</li><li>Fantasy world: original creatures and 3D models made for this app; legends retold in our own words</li><li>Cocoa: an original chocolate-town look made for this app, painted onto the same real terrain and buildings</li></ul>
+ <h4>Sources</h4><ul><li>Satellite: Copernicus Sentinel‑2, cloud‑free passes 2023–2025; Dubai and Abu Dhabi rebuilt from winter 2024–26 passes, median of three (ESA / EU, via Element 84 Earth Search)</li><li>Elevation: Copernicus GLO‑30</li><li>Buildings, building parts, heights, façade and roof colours and materials, and Dubai roads: © Overture Maps Foundation and OpenStreetMap contributors (ODbL)</li><li>Victoria aerial: World Bank Drone4Development via OpenAerialMap (CC BY 4.0)</li><li>Landmark text: Wikipedia (CC BY‑SA 4.0), quoted in short extracts</li><li>Landmark photos: Wikimedia Commons; each photographer and licence is shown under the photo</li><li>Landmark positions checked against Overture Maps places (CDLA Permissive 2.0) and the elevation model</li><li>Fantasy world: original creatures and 3D models made for this app; legends retold in our own words</li><li>Cocoa: an original chocolate-town look made for this app, painted onto the same real terrain and buildings</li></ul>
  <h4>Privacy</h4><p>No account, no ads and no tracking. Your settings and your field journal are saved only on this device. The camera is used only in Hologram mode, and the video stays on your phone.</p>
- <h4>What is approximate</h4><ul><li>Satellite detail is 10 m everywhere except central Victoria, which uses a 2018 drone survey (shown here at about 1.2 m, eight times sharper); fine ground texture and trees are added where the photo shows canopy, so they are placed from real data but drawn generically.</li><li>Small houses get pitched roofs in their real colours; roof shapes are generalised.</li><li>Hand-modelled from published sizes: cable car (cabin shown 3× larger), Cape Point and Green Point lighthouses, Huguenot Monument (size approximate), Burj Al Arab sail (curve approximate), Museum of the Future, Ain Dubai.</li><li>Paper is an artistic papercraft look built on the same real elevation and buildings; its terraces, cone trees, clouds, birds and boats are decorative.</li><li>Dubai imagery is rebuilt from raw Sentinel‑2 bands (still 10 m) with Overture Maps road lines drawn on top; the sea uses the earlier true‑colour image.</li><li>Hologram mode changes only the camera: it does not track your face, because the Claude viewer blocks the camera.</li><li>Cape Town Stadium is a solid 50 m drum; Bo‑Kaap colours are typical, not house by house.</li></ul></div>
+ <h4>What is approximate</h4><ul><li>Satellite detail is 10 m everywhere except central Victoria, which uses a 2018 drone survey (shown here at about 1.2 m, eight times sharper); fine ground texture and trees are added where the photo shows canopy, so they are placed from real data but drawn generically.</li><li>Small houses get pitched roofs in their real colours; roof shapes are generalised.</li><li>Hand-modelled from published sizes: cable car (cabin shown 3× larger), Cape Point and Green Point lighthouses, Huguenot Monument (size approximate), Burj Al Arab sail (curve approximate), Museum of the Future, Ain Dubai.</li><li>Paper is an artistic papercraft look built on the same real elevation and buildings; its terraces, cone trees, clouds, birds and boats are decorative.</li><li>Dubai and Abu Dhabi imagery is 10 m Sentinel‑2, so it softens when you zoom in close.</li><li>Building colours: where Overture records a façade or roof colour or material it is used as is; otherwise towers get a glass palette and low buildings a sand palette, with roofs sampled from the satellite photo, and about twenty landmarks set by hand from photos. Heights come from Overture, then floor counts, then the elevation model.</li><li>Hand-modelled from published sizes: Sheikh Zayed Grand Mosque (domes and minarets on the real footprint), Louvre Abu Dhabi dome, Emirates Palace and Qasr Al Watan domes, the W Abu Dhabi gridshell.</li><li>Hologram depth is an illusion for one viewer: it is right for one eye position at a time, which face tracking follows. Without the camera (as in the Claude viewer) it uses a fixed eye position or the phone's tilt.</li><li>Cape Town Stadium is a solid 50 m drum; Bo‑Kaap colours are typical, not house by house.</li></ul></div>
 <div id="toast" class="gl" role="status"></div>
 <button id="fcam" class="gl" hidden aria-label="Face camera: tap to switch camera"><canvas width="128" height="96"></canvas><span>Tracking</span></button>
 <div id="load" class="gl">Loading…</div>
@@ -332,7 +332,7 @@ body.coaching #hint{opacity:0}
 
 <script>
 window.ATLAS={key:'atlas',start:'sey',wall:0xece6da,
-groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['city','peninsula','capepoint','boulders','constantia','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown']}],
+groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['city','peninsula','capepoint','boulders','constantia','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
 views:[
  {id:'sey',nav:'Islands',name:'Seychelles',sub:'Mahé, Praslin & La Digue',tz:'Indian/Mahe',lat:-4.55,acc:'#5ff7e4',cover:'#0d4d52',az:5.38,el:.62,roofs:1},
  {id:'mahe',nav:'Mahé',name:'Mahé',sub:'Victoria, Beau Vallon & Morne Seychellois',tz:'Indian/Mahe',lat:-4.68,acc:'#5ff7e4',cover:'#0d4d52',az:5.9,el:.6,roofs:1},
@@ -347,7 +347,14 @@ views:[
  {id:'stellenbosch',nav:'Stellenbosch',name:'Stellenbosch',sub:'Historic centre, founded 1679',tz:'Africa/Johannesburg',lat:-33.94,acc:'#ffb4cb',cover:'#5b1d2b',roofs:1},
  {id:'franschhoek',nav:'Franschhoek',name:'Franschhoek',sub:'Huguenot valley · monument of 1948',tz:'Africa/Johannesburg',lat:-33.91,acc:'#ffc9a0',cover:'#5b1d2b',roofs:1},
  {id:'dxb',nav:'Coast',name:'Dubai',sub:'From Palm Jumeirah to Downtown',tz:'Asia/Dubai',lat:25.15,acc:'#ffcf7d',cover:'#172a52',az:4.2,el:.5,alb:.55},
- {id:'downtown',nav:'Downtown',name:'Downtown Dubai',sub:'Burj Khalifa & Sheikh Zayed Road',tz:'Asia/Dubai',lat:25.2,acc:'#ffcf7d',cover:'#172a52',az:3.9,el:.45,alb:.55}
+ {id:'downtown',nav:'Downtown',name:'Downtown Dubai',sub:'Burj Khalifa & Sheikh Zayed Road',tz:'Asia/Dubai',lat:25.2,acc:'#ffcf7d',cover:'#172a52',az:3.9,el:.45,alb:.55},
+ {id:'marina',nav:'Marina & Palm',name:'Dubai Marina & the Palm',sub:'JBR, Bluewaters and Palm Jumeirah',tz:'Asia/Dubai',lat:25.1,acc:'#ffcf7d',cover:'#172a52',az:3.6,el:.45,alb:.55},
+ {id:'creek',nav:'Old Dubai',name:'Old Dubai & the Creek',sub:'Al Fahidi, the souks and Deira',tz:'Asia/Dubai',lat:25.26,acc:'#ffcf7d',cover:'#172a52',az:3.3,el:.5,alb:.55},
+ {id:'abu',nav:'Overview',name:'Abu Dhabi',sub:'From the Corniche to Yas Island',tz:'Asia/Dubai',lat:24.46,acc:'#9fe3ff',cover:'#0f2a46',az:3.5,el:.55,alb:.55},
+ {id:'corniche',nav:'Corniche',name:'Corniche & Al Maryah',sub:'Etihad Towers, Emirates Palace, Qasr Al Watan',tz:'Asia/Dubai',lat:24.48,acc:'#9fe3ff',cover:'#0f2a46',az:3.4,el:.48,alb:.55},
+ {id:'saadiyat',nav:'Saadiyat',name:'Saadiyat Cultural District',sub:'Louvre Abu Dhabi and the museums',tz:'Asia/Dubai',lat:24.54,acc:'#9fe3ff',cover:'#0f2a46',az:3.2,el:.5,alb:.55},
+ {id:'yas',nav:'Yas Island',name:'Yas Island',sub:'Ferrari World, the F1 circuit and the parks',tz:'Asia/Dubai',lat:24.47,acc:'#ff8f7d',cover:'#2a1420',az:3.8,el:.5,alb:.55},
+ {id:'mosque',nav:'Grand Mosque',name:'Sheikh Zayed Grand Mosque',sub:'82 domes and four minarets in white marble',tz:'Asia/Dubai',lat:24.41,acc:'#ffe7a8',cover:'#1c2440',az:3.0,el:.42,alb:.55}
 ],
 desc:{
  'Table Mountain':'Flat-topped sandstone massif above the city. Its highest point is Maclear’s Beacon at 1,086 m. The cableway climbs from 363 m to 1,067 m.',
@@ -418,6 +425,38 @@ desc:{
  'Palm Jumeirah':'An artificial palm-shaped island built out into the Gulf, with Atlantis The Palm on its outer crescent.',
  'Atlantis The Royal':'A resort of stacked blocks on the Palm’s crescent, opened in 2023.',
  'Ain Dubai':'An observation wheel about 250 m tall on Bluewaters Island, with 48 cabins. Its orientation and span come from the mapped footprint.',
+ "Dubai Opera":"A 2,000-seat performing arts centre shaped like a traditional dhow, opened in 2016.",
+ "The Dubai Mall":"One of the largest malls in the world, at the foot of the Burj Khalifa beside the Dubai Fountain.",
+ "Cayan Tower":"A 307 m residential tower that twists through 90 degrees over its 75 floors, finished in 2013.",
+ "Princess Tower":"A 413 m residential tower in Dubai Marina, finished in 2012.",
+ "Jumeirah Beach Residence":"A 1.7 km strip of residential towers along the beach, with The Walk at their feet.",
+ "Dubai Marina":"A man-made canal city about 3 km long, lined with some of the tallest residential towers in the world.",
+ "Al Fahidi":"The old Al Bastakiya quarter: coral-stone and gypsum houses with wind towers, built from the 1890s, now galleries and cafes.",
+ "Dubai Museum":"Housed in Al Fahidi Fort, built around 1787 and the oldest building in Dubai.",
+ "Gold Souk":"A covered market in Deira with hundreds of gold and jewellery traders.",
+ "Dubai Creek":"The saltwater inlet that Dubai grew up around, still crossed by wooden abra boats.",
+ "Deira Clocktower":"A roundabout landmark built in 1965, one of the first symbols of modern Dubai.",
+ "Sheikh Zayed Grand Mosque":"Opened in 2007 and built of white marble, it holds more than 40,000 worshippers. The 82 domes and four 107 m minarets are modelled by hand on the real footprint.",
+ "Wahat Al Karama":"A memorial to the UAE’s fallen, opened in 2016 opposite the Grand Mosque.",
+ "Louvre Abu Dhabi":"Jean Nouvel’s museum, opened in 2017, under a 180 m dome of layered star-shaped lattice that lets light through like palm leaves. The dome is modelled by hand.",
+ "Zayed National Museum":"The UAE’s national museum, designed by Foster + Partners, with tall towers shaped like falcon feathers.",
+ "Guggenheim Abu Dhabi":"Frank Gehry’s museum on Saadiyat Island, a cluster of cones and boxes beside the sea.",
+ "Abrahamic Family House":"A mosque, a church and a synagogue side by side, designed by David Adjaye and opened in 2023.",
+ "Saadiyat Beach":"A 9 km natural beach where hawksbill turtles nest.",
+ "Ferrari World":"An indoor theme park under a 200,000 m² red roof, opened in 2010, home of one of the fastest roller coasters in the world.",
+ "Yas Marina Circuit":"Formula 1 track since 2009, where the Abu Dhabi Grand Prix runs from day into night.",
+ "W Abu Dhabi – Yas Island":"A hotel that straddles the circuit, wrapped in a 217 m steel and glass gridshell that lights up at night. The gridshell is modelled by hand and its shape is approximate.",
+ "Yas Waterworld":"A water park themed on the pearl-diving past of the Gulf.",
+ "Warner Bros. World":"An indoor theme park opened in 2018.",
+ "SeaWorld Abu Dhabi":"A marine life park opened in 2023.",
+ "Etihad Arena":"An 18,000-seat indoor arena on Yas Bay, opened in 2021.",
+ "Etihad Towers":"Five towers of glass and steel, the tallest 305 m, finished in 2011 opposite Emirates Palace.",
+ "Emirates Palace":"A palace hotel opened in 2005, with 114 domes; its main dome is about 60 m high. The domes are modelled by hand.",
+ "Qasr Al Watan":"The presidential palace, opened to visitors in 2019, in white granite and limestone under a 37 m dome. The dome is modelled by hand.",
+ "Qasr Al Hosn":"Abu Dhabi’s oldest stone building, a watchtower from the 1760s that grew into the ruling family’s fort.",
+ "ADNOC Headquarters":"The 342 m headquarters of the national oil company, on the Corniche.",
+ "Corniche":"An 8 km waterfront of beaches, parks and cycle paths along the city’s north-west shore.",
+ "Al Maryah Island":"Abu Dhabi’s financial district, home of Abu Dhabi Global Market.",
  'Museum of the Future':'A 77 m stainless-steel torus with no internal columns, opened in 2022. It is modelled by hand along its mapped footprint.',
  'Emirates Towers':'The twin towers on Sheikh Zayed Road. The office tower is 355 m.',
  'Dubai Frame':'A 150 m tall, 95 m wide picture frame, built from its mapped building parts.'

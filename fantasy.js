@@ -690,7 +690,7 @@ float ring=sin(r*42.-uT*1.8)*.5+.5;vec3 col=mix(vec3(.01,.07,.13),vec3(.04,.3,.4
  FG={r,c,cam,sc,raf:requestAnimationFrame(loop),off:()=>{cv.removeEventListener('pointerdown',down);cv.removeEventListener('pointermove',move);cv.removeEventListener('pointerup',up);cv.removeEventListener('pointercancel',up);cv.removeEventListener('keydown',kd)}}};
 
 /* ---------- placing creatures by longitude and latitude (for areas such as Abu Dhabi) ---------- */
-const GEO={abu:[54.43,24.47],corniche:[54.36,24.47],saadiyat:[54.43,24.54],yas:[54.61,24.48],mosque:[54.475,24.413]};
+const GEO={abu:[54.46,24.46],corniche:[54.345,24.478],saadiyat:[54.412,24.538],yas:[54.603,24.472],mosque:[54.4746,24.4135]};
 const AT={sulhafa:[54.4345,24.5545],barq:[54.6032,24.4672],qamariya:[54.4744,24.4128],arous:[54.352,24.486]};
 /* local equirectangular metres from the view centre (x east, z south), then to map units */
 function geoXZ(lon,lat,c,k){return{x:(lon-c[0])*111320*Math.cos(c[1]*PI/180)*k,z:-(lat-c[1])*110574*k}}
