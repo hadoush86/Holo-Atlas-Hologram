@@ -669,7 +669,7 @@ function fitNow(){const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);
 const ptr=new Map();let pin0=0,dist0=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});idle=0;if(ptr.size==2){const[a,b]=[...ptr.values()];pin0=Math.hypot(a.x-b.x,a.y-b.y);dist0=des.dist}});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idle=0;
- if(ptr.size==1){if(Math.abs(p.x-p.sx)+Math.abs(p.y-p.sy)>30)seen('orbit');if(e.shiftKey||e.buttons==2){pan(dx,dy)}else if(H.on){H.drag=1;H.tx=clamp((p.x-p.sx)/innerWidth*3.2,-1,1);H.ty=clamp(-(p.y-p.sy)/innerHeight*3.2,-1,1)}else{des.az-=dx*.006;des.el=clamp(des.el+dy*.004,.08,1.4)}}
+ if(ptr.size==1){if(Math.abs(p.x-p.sx)+Math.abs(p.y-p.sy)>30)seen('orbit');if(e.shiftKey||e.buttons==2){pan(dx,dy)}else if(H.on&&!H.orbit){H.drag=1;H.tx=clamp((p.x-p.sx)/innerWidth*3.2,-1,1);H.ty=clamp(-(p.y-p.sy)/innerHeight*3.2,-1,1)}else{des.az-=dx*.006;des.el=clamp(des.el+dy*.004,.08,1.4)}}
  else if(ptr.size==2){seen('zoom');const[a,b]=[...ptr.values()];des.dist=clamp(dist0*pin0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.018,18);pan(dx/2,dy/2)}});
 function pan(dx,dy){const s=des.dist*.0016,c=Math.cos(des.az),sn=Math.sin(des.az);des.tgt.x-=(dx*c-dy*sn)*s;des.tgt.z-=(-dx*sn-dy*c)*s;const r=Math.hypot(des.tgt.x,des.tgt.z);if(r>2.8){des.tgt.x*=2.8/r;des.tgt.z*=2.8/r}}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -744,7 +744,7 @@ $('#tod').onclick=()=>{todMode=TODS[(TODS.indexOf(todMode)+1)%4];try{localStorag
 try{const t=localStorage.getItem(A.key+'-tod');if(t&&(t=='live'||TOD[t]))todMode=t}catch(e){}todUI();
 let exT=1;const exB=$('#exag');exB.onclick=()=>{const on=exT<1.01;exT=on?act.meta.exag:1;exB.setAttribute('aria-pressed',on);exB.textContent=on?`Relief ×${act.meta.exag}`:'True relief';toast(on?`Heights stretched ×${act.meta.exag} to show the relief`:'True-scale heights');ping(520)};
 {const hb=$('#holo');if(hb)hb.onclick=()=>{H.on=H.on?0:1;try{localStorage.setItem(A.key+'-holo',H.on?'1':'0')}catch(_){}holoUI();ping(H.on?760:420);
- if(H.on)faceOn();else{faceOff();toast('Hologram off')}fitNow()};holoUI();if(H.on)faceOn(true)}
+ if(H.on)faceOn();else{faceOff();toast('Hologram off')}fitNow()};holoUI();if(window.HOLO)HOLO.init({T,scene,cam,renderer,comp,U,E,H,cam_,des,A,vo,table,rimM,root,fitNow,fitV:()=>fit,faceOn,faceOff,holoUI,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f)});else if(H.on)faceOn(true)}
 function longToast(t,ms){toast(t);const e=$('#toast');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms||4500)}
 async function faceOn(quiet){const FT=window.FaceTrack,fc=$('#fcam');if(!quiet){try{const D=window.DeviceOrientationEvent;if(D&&D.requestPermission)D.requestPermission().catch(()=>{})}catch(e){}}if(!FT)return;if(!quiet)longToast('Hologram on · starting the front camera for face tracking…',3000);
  const ok=await FT.start();if(!H.on){FT.stop();return}
@@ -861,8 +861,9 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
   const FT=window.FaceTrack,rdt=Math.min(1,(now-(H.pt||now))/1000);H.pt=now;const face=H.on&&FT&&FT.live&&now-FT.last<Math.max(1200,rdt*2500);H.face=face;
   if(face&&!H.drag){const tx_=Math.tan(cam.fov*PI/360)*cam.aspect,ty_=Math.tan(cam.fov*PI/360);H.tx=clamp(FT.ax/(.55*tx_)*.8,-1.1,1.1);H.ty=clamp(FT.ay/(.55*ty_)*.8,-1.1,1.1);const kf=1-Math.exp(-rdt*12);H.x+=(H.tx-H.x)*kf;H.y+=(H.ty-H.y)*kf}
   H.z+=(((face?clamp(FT.z,.7,1.4):1))-H.z)*(face?1-Math.exp(-rdt*8):k);
-  if(H.on&&!H.drag&&!face&&now-H.hov>2500&&now-H.tilt>1500){const t=time;H.tx=Math.sin(t*.55)*.62;H.ty=Math.sin(t*.37+.8)*.32}
+  if(H.on&&!H.drag&&!face&&!reduce&&now-H.hov>2500&&now-H.tilt>1500){const t=time;H.tx=Math.sin(t*.55)*.62;H.ty=Math.sin(t*.37+.8)*.32}
   H.amt=(H.amt||0)+((H.on?1:0)-(H.amt||0))*k;  H.x+=((H.on?H.tx:0)-H.x)*k;H.y+=((H.on?H.ty:0)-H.y)*k;
+  if(window.HOLO&&HOLO.ok)HOLO.frame(now,dt,face);else{
   if(H.on&&!H.box)H.box=holoBox();
   if(H.box){const bm=H.box.material;bm.opacity+=((H.on?(style==2||style==4?.22:.34):0)-bm.opacity)*k;H.box.visible=bm.opacity>.01}
   if(H.on||Math.abs(H.x)+Math.abs(H.y)>.002){const w=innerWidth,h=innerHeight,d=cam_.dist,Pp=d*(1+(H.pop-1)*H.amt),hs=Pp*Math.tan(cam.fov*PI/360),ws=hs*cam.aspect;
@@ -872,11 +873,11 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    cam.position.addScaledVector(R,ex).addScaledVector(Up,ey).addScaledVector(Bk,D-Pp);cam.updateMatrixWorld();
    const n=cam.near/D,sx=vo.x/w*2*ws,sy=vo.y/h*2*hs;
    cam.projectionMatrix.makePerspective((-ws-ex+sx)*n,(ws-ex+sx)*n,(hs-ey-sy)*n,(-hs-ey-sy)*n,cam.near,cam.far);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();H.dirty=1}
-  else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}
- if(comp)comp.render();else renderer.render(scene,cam);
- if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of HUDR){if(hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[];
+  else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}}
+ if(comp)comp.render();else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
+ if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of HUDR){if(hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[],HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
   const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
-  marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam);const e=lbEls[i];if(!e)return;
+  marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
    const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);e.style.transform=`translate(${X}px,${Y}px)`;e.style.zIndex=Math.round((1-pv.z)*1e5);L.push({e,i,X,Y,ok,p:(i===focused?9:m.pri),z:pv.z})});
   L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice();
   for(const l of L){let vis=l.ok;const lift=l.e.classList.contains('area')?0:44,r={x0:l.X-l.e._w/2-4,x1:l.X+l.e._w/2+4,y0:l.Y-lift-28,y1:l.Y-lift+2};

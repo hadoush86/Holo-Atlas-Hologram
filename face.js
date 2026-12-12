@@ -1,7 +1,9 @@
 /* Face tracking for Hologram mode: front camera -> MediaPipe face detector (both eyes) -> head position.
    Works wherever the browser allows the camera (e.g. Safari over HTTPS). The Claude viewer refuses the camera. */
 (function(){
-const FT=window.FaceTrack={live:false,state:'off',x:0,y:0,z:1,last:0,label:'',devs:[],di:-1,err:''};
+const FT=window.FaceTrack={live:false,state:'off',x:0,y:0,z:1,last:0,label:'',devs:[],di:-1,err:'',
+ /* calibrated distance: average adult interpupillary distance (mm), camera field of view across the long side of the video (deg), user scale */
+ ipd:63,fov:64,kd:1,mm:0,mm0:0};
 /* One Euro filter: strong smoothing when still, low lag when moving */
 function OE(mc,beta,dc){let x=null,dx=0,t=0;const al=(c,dt)=>{const r=2*Math.PI*c*dt;return r/(r+1)};
  return (v,now)=>{if(x===null){x=v;t=now;return v}const dt=Math.max(1e-3,(now-t)/1000);t=now;const d=(v-x)/dt;dx+=al(dc,dt)*(d-dx);const c=mc+beta*Math.abs(dx);x+=al(c,dt)*(v-x);return x}}
@@ -29,7 +31,8 @@ function loop(){raf=requestAnimationFrame(loop);if(!vid||vid.readyState<2||!det)
  if(bx===null){bx=mx;by=my;bz=sp;t0=now}
  const dt=prev?Math.min(.2,(now-prev)/1000):0;prev=now;const k=1-Math.exp(-dt/((now-t0)<1500?.3:45));
  bx+=(mx-bx)*k;by+=(my-by)*k;bz+=(sp-bz)*k;
- const tH=Math.tan(31*Math.PI/180),tV=tH*vid.videoHeight/vid.videoWidth;FT.ax=-(mx-bx)*2*tH;FT.ay=-(my-by)*2*tV;FT.x=FT.ax/.35;FT.y=FT.ay/.35;FT.z=bz/Math.max(sp,1e-3);FT.raw={x:mx,y:my,s:sp};FT.last=now;FT.state='tracking';draw({mx,my,sp})}
+ const vw=vid.videoWidth||4,vh=vid.videoHeight||3,tL=Math.tan(FT.fov*Math.PI/360),tH=vw>=vh?tL:tL*vw/vh,tV=tH*vh/vw;
+ FT.mm0=FT.ipd/Math.max(1e-4,sp*2*tH);FT.mm=FT.mm0*FT.kd;FT.ax=-(mx-bx)*2*tH;FT.ay=-(my-by)*2*tV;FT.x=FT.ax/.35;FT.y=FT.ay/.35;FT.z=bz/Math.max(sp,1e-3);FT.raw={x:mx,y:my,s:sp};FT.last=now;FT.state='tracking';draw({mx,my,sp})}
 function draw(f){if(!cx)return;const w=cv.width,h=cv.height;cx.save();cx.translate(w,0);cx.scale(-1,1);cx.drawImage(vid,0,0,w,h);cx.restore();
  if(f){cx.fillStyle='#7fe9ff';cx.shadowColor='#7fe9ff';cx.shadowBlur=8;cx.beginPath();cx.arc((1-f.mx)*w,f.my*h,4,0,7);cx.fill();cx.shadowBlur=0}}
 FT.attach=c=>{cv=c;cx=c?c.getContext('2d'):null};
