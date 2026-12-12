@@ -808,7 +808,7 @@ function whoosh(){if(!ac||!snd||ac.state!='running')return;const t=ac.currentTim
 /* ---------- unfold → projection ---------- */
 const P={mode:"cover",t:0};if(A.debug)window._P=P;let opened=null,busy=false;
 const isOpen=()=>{const w=innerWidth,h=innerHeight;let seg=false;try{seg=matchMedia('(horizontal-viewport-segments: 2)').matches}catch(e){}return seg||Math.min(w,h)/Math.max(w,h)>.66||w>=720};
-function startPop(){P.mode='pop';P.t=reduce?3:0;whoosh();lbEls.forEach(e=>e.style.opacity=0)}
+let reduceFast=0;function startPop(){P.mode='pop';P.t=reduce||reduceFast?3.55:0;whoosh();lbEls.forEach(e=>e.style.opacity=0)}
 function collapse(cb){P.mode='collapse';P.t=0;P.from=Math.min(U.uReveal.value,3.9);P.cb=cb;lbEls.forEach(e=>e.style.opacity=0)}
 /* folded = compact phone layout (the model stays live); unfolding replays the rise-up */
 let wasOpen=null;
@@ -882,8 +882,11 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
   for(const l of L){let vis=l.ok;const lift=l.e.classList.contains('area')?0:44,r={x0:l.X-l.e._w/2-4,x1:l.X+l.e._w/2+4,y0:l.Y-lift-28,y1:l.Y-lift+2};
    if(vis)for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0){vis=false;break}
    if(vis)taken.push(r);l.e.classList.toggle('hid',!vis)}}
- accT+=dt;frames++;if(accT>2.5){if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
 }
+if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
+ window._atlas={go,style:st=>{try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,fps:()=>window._fps,ready:()=>!busy&&P.mode=='live'};
+ if(/[?&]fast/.test(location.search))reduceFast=1}
 resize();go(A.start||A.views[0].id).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});
 })();
