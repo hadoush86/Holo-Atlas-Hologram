@@ -102,7 +102,7 @@ landmarks in place of the aerial renders, and 100 creatures.
 - The aerial renders are gone. 22 ground-level photos from Wikimedia Commons replace them, each with
   photographer and licence on the card (CC BY, CC BY-SA or CC0).
 - Etihad Arena has no card photo: every free picture of it on Commons is taken from the air.
-- Guggenheim Abu Dhabi is still being built, so its card shows the architect's model and says so.
+- Guggenheim Abu Dhabi opened on 11 December 2026 (see round 4); no free photo of the finished building yet, so its card still shows the architect's model and says so.
 
 ## Results by layout (iPhone Duo sizes, emulated)
 
@@ -124,3 +124,54 @@ permission on the iPhone Duo, the real fold and hinge sensors, and frame rate on
 - The flat tabletop map deliberately fills the screen, so the round edge is cut off on big screens.
 - Fold and hinge detection relies on the screen size and the browser's viewport-segment support;
   if Safari on the Duo reports neither, half-folded stays flat.
+
+# Round 4: labels, hologram on the real phone, easier controls
+
+Reported from the iPhone Duo (Safari, unfolded, sideways): labels floating off the map, a black strip down the right,
+half-folded refused, the pyramid running off the screen, tabletop zoomed right in, face tracking stuck on
+"Looking for your face", and a panel that covered a third of the screen.
+
+## What was broken, and why
+- **Map stuck at an old size.** Safari can fire `resize` before the new size is known (rotating, unfolding, the
+  address bar moving). The renderer kept the old size and, because `setSize` also wrote the canvas's CSS size, the
+  map shrank and left a black strip. Labels are placed from `innerWidth`, so they no longer matched the drawn map.
+  Fix: the canvas's CSS size is always 100%, `setSize(w,h,false)`, and the real size is checked every frame, on
+  `orientationchange` (at 60, 250, 600 and 1200 ms) and on `visualViewport` resize. Every hologram mode lays out its
+  views from the page size, so this also broke all of them.
+- **Labels.** Each label is now placed above its pin, or hung below it, only where it stays inside the map's
+  outline on screen and clear of other labels, stems, pins and the buttons; otherwise it is hidden. Stems are
+  shorter on small maps.
+- **Half-folded refused.** It needed the page to be at least 560 px tall; sideways in Safari the page is about
+  484 px. It is now judged on the whole screen (an unfolded book-style foldable is nearly square).
+- **Pyramid.** The cross filled the full height and the hint sat on top of the bottom view. The cross is now 94% of
+  the short side, each view shows the whole map, and the hint sits beside the cross (sideways) or above it (upright).
+- **Tabletop.** The map was 1.4 times the screen on purpose; it now fits on the screen.
+- **Face tracking.** The detector read the camera video directly, which can give empty frames on iPhone. Frames are
+  now copied into a small canvas first, and if no face is found after about four seconds on the GPU the detector
+  switches to the CPU once. The camera is asked for after the motion prompt is answered, not in the same tap.
+- **Motion prompt.** It was also asked on the first touch anywhere, with no reason shown. Now only the Hologram
+  button asks, and a refusal is explained.
+
+## Easier to use
+- Hologram panel: three big mode cards with one line each, a short tip, Recenter and Turn off. Face tracking,
+  depth, light, screen size and the check panel are under **More settings**. The panel closes itself a second
+  after a mode is picked (Tabletop: after Flat or Half-folded); the Hologram button opens it again.
+- The round buttons say what they are for five seconds when the app opens, on long press, hover and keyboard focus.
+- Place rows that are wider than the screen fade at the edge and scroll the chosen place into view.
+
+## Check panel
+More settings, **Show check panel**, or add `?check` to the address. It shows the page and map sizes (and flags a
+mismatch), rotation, fold, hologram mode, frame rate, where the eye position comes from, motion permission and
+events, tilt angles, camera state with detector type, video size, frames and faces found, and the last errors.
+**Copy** puts the text on the clipboard.
+
+## Guggenheim Abu Dhabi
+Opened to the public on Friday 11 December 2026 (Abu Dhabi Media Office and Department of Culture and Tourism
+announcement; PBS NewsHour). Designed by Frank Gehry, in the Saadiyat Cultural District; 11,600 m² of indoor
+galleries, the largest Guggenheim. Card, map subtitle and the Makhrut creature's notes updated. No freely licensed
+photo of the finished building was found, so the card keeps the architect's model and says so.
+
+## Testing limits
+Playwright's WebKit build could not be downloaded here (its download hosts are blocked), so tests ran in Chromium
+with an iPhone user agent, touch and the phone's sizes. Not testable without the phone: Safari itself, the motion
+and camera prompts, real tilt and face tracking, the fold sensor and GPU frame rate. The check panel is for that.

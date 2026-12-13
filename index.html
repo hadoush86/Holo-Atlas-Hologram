@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* keep the last few errors for the check panel in the Hologram settings */
+window._errs=[];addEventListener('error',e=>{_errs.push((e.message||'error')+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:''));if(_errs.length>8)_errs.shift()});
+addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: '+(r&&(r.message||r.name)||r));if(_errs.length>8)_errs.shift()});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Holo Atlas</title>
 <meta name="claude:search" content="A 3D hologram atlas for foldable phones built from real data: satellite imagery draped on real elevation, real building footprints with pitched roofs, and trees placed where the satellite sees canopy. Switch between the Seychelles, Cape Town and the Winelands, and Dubai; switch between the real terrain and a papercraft town; orbit, pinch and tap landmarks such as Table Mountain, Burj Khalifa or Anse Source d'Argent. A hologram mode redraws the view from where your head is, following your face with the front camera where the browser allows it. An animated gesture guide, compass and day, sunset and night lighting. Like a 3D map app projected from a sci-fi table.">
@@ -102,6 +105,12 @@ h1{font:300 clamp(28px,4.4vw,44px)/1.05 Sora,sans-serif;margin:4px 0 2px;letter-
 .tools{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 .ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .ib svg{width:22px;height:22px}
+.ib{position:relative}.ib .tl{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 9px;border-radius:10px;background:rgba(6,12,18,.82);color:#e8f6fa;font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
+body.compact .tools .ib .tl,body.folded .tools .ib .tl{top:50%;left:auto;right:calc(100% + 8px);transform:translateY(-50%)}
+body.compact.short .tools .ib .tl{top:calc(100% + 6px);left:50%;right:auto;transform:translateX(-50%)}
+body.tips .ib .tl,.ib.tip .tl,.ib:focus-visible .tl{opacity:1}@media (hover:hover){.ib:hover .tl{opacity:1}}
+#holo[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.8),0 0 14px rgba(127,233,255,.35)}
+
 #tod{width:auto;padding:0 14px 0 11px;border-radius:22px;display:flex;gap:7px;align-items:center;font-size:13px}
 #tod .s,#tod .m,#tod .h{display:none}#tod[data-t=day] .s,#tod[data-t=live] .s,#tod[data-t=night] .m,#tod[data-t=sunset] .h{display:block}
 #snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
@@ -122,12 +131,14 @@ h1{font:300 clamp(28px,4.4vw,44px)/1.05 Sora,sans-serif;margin:4px 0 2px;letter-
 .lb{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .45s}
 .lb.hid{opacity:0!important;pointer-events:none}.lb.hid button{pointer-events:none}
 .lb::before{content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--acc),0 0 10px var(--acc)}
-.lb>i{position:absolute;left:0;bottom:4px;width:1.5px;height:30px;background:linear-gradient(to top,var(--acc),rgba(255,255,255,.7))}
-.lb button{position:absolute;bottom:34px;left:0;transform:translateX(-50%);min-height:30px;padding:4px 12px;border-radius:16px;font-size:13px;font-weight:500;white-space:nowrap;background:linear-gradient(165deg,rgba(255,255,255,.24),rgba(255,255,255,.05) 55%,rgba(255,255,255,.1)),rgba(10,15,21,.46);border:0;box-shadow:inset 0 1px .5px rgba(255,255,255,.7),inset 0 0 0 .5px rgba(255,255,255,.3),0 4px 12px rgba(0,0,0,.3);pointer-events:auto;backdrop-filter:blur(8px) saturate(1.9);-webkit-backdrop-filter:blur(8px) saturate(1.9)}
+.lb>i{position:absolute;left:0;bottom:4px;width:1.5px;height:var(--s,30px);background:linear-gradient(to top,var(--acc),rgba(255,255,255,.7))}
+.lb button{position:absolute;bottom:calc(var(--s,30px) + 4px);left:0;transform:translateX(-50%);min-height:30px;padding:4px 12px;border-radius:16px;font-size:13px;font-weight:500;white-space:nowrap;background:linear-gradient(165deg,rgba(255,255,255,.24),rgba(255,255,255,.05) 55%,rgba(255,255,255,.1)),rgba(10,15,21,.46);border:0;box-shadow:inset 0 1px .5px rgba(255,255,255,.7),inset 0 0 0 .5px rgba(255,255,255,.3),0 4px 12px rgba(0,0,0,.3);pointer-events:auto;backdrop-filter:blur(8px) saturate(1.9);-webkit-backdrop-filter:blur(8px) saturate(1.9)}
 .lb button::after{content:"";position:absolute;inset:-8px -4px}
 .lb button span{color:var(--acc)}
 .lb.peak::before{width:6px;height:6px;left:-3px;top:-3px;background:var(--acc);box-shadow:none}
-.lb.peak>i{height:18px}.lb.peak button{bottom:22px;background:rgba(10,15,21,.5);font-weight:400;font-size:12px}
+.lb.peak>i{height:calc(var(--s,30px)*.6)}.lb.peak button{bottom:calc(var(--s,30px)*.6 + 4px);background:rgba(10,15,21,.5);font-weight:400;font-size:12px}
+/* label hung below its pin when above would leave the map or cover another label */
+.lb.dn>i{bottom:auto;top:4px;background:linear-gradient(to bottom,var(--acc),rgba(255,255,255,.7))}.lb.dn button{bottom:auto;top:calc(var(--s,30px) + 4px)}.lb.peak.dn button{top:calc(var(--s,30px)*.6 + 4px)}
 .lb.area::before,.lb.area>i{display:none}.lb.area button{bottom:-12px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:rgba(241,246,248,.75);font:400 13px Sora,sans-serif;letter-spacing:.08em;text-shadow:0 1px 6px #000;pointer-events:none}
 .lb.act button{border-color:var(--acc);color:var(--acc)}
 .sheet{position:fixed;z-index:5;left:50%;bottom:calc(var(--sb) + 128px);width:min(420px,calc(100vw - 28px));transform:translate(-50%,24px) scale(.94);padding:20px 20px 18px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .3s,transform .6s cubic-bezier(.3,1.4,.45,1)}
@@ -180,6 +191,11 @@ body.compact #bottom{gap:6px;bottom:calc(var(--sb) + 8px)}
 body.compact .row{flex-wrap:nowrap;max-width:calc(100vw - 16px)}
 body.compact #places,body.compact #dest{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;max-width:calc(100vw - 16px);padding:3px!important;gap:2px}
 body.compact #dest::-webkit-scrollbar{display:none}
+body.compact.short #places button,body.compact.short #dest button{padding:0 10px}
+/* a row that is wider than the screen fades at the edge that has more, so it reads as "swipe for more" */
+#places.ovr,#dest.ovr{-webkit-mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
+#places.ovl,#dest.ovl{-webkit-mask:linear-gradient(90deg,transparent,#000 36px);mask:linear-gradient(90deg,transparent,#000 36px)}
+#places.ovl.ovr,#dest.ovl.ovr{-webkit-mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 body.compact #places button,body.compact #dest button{min-height:38px;padding:0 12px;font-size:13px;flex:none;scroll-snap-align:center}
 body.compact #exag{min-height:38px;padding:0 10px;font-size:12px;flex:none}
 body.compact h1{font-size:24px}
@@ -442,7 +458,7 @@ desc:{
  "Wahat Al Karama":"A memorial to the UAE’s fallen, opened in 2016 opposite the Grand Mosque.",
  "Louvre Abu Dhabi":"Jean Nouvel’s museum, opened in 2017, under a 180 m dome of layered star-shaped lattice that lets light through like palm leaves. The dome is modelled by hand.",
  "Zayed National Museum":"The UAE’s national museum, designed by Foster + Partners, with tall towers shaped like falcon feathers.",
- "Guggenheim Abu Dhabi":"Frank Gehry’s museum on Saadiyat Island, a cluster of cones and boxes beside the sea.",
+ "Guggenheim Abu Dhabi":"Frank Gehry’s museum on Saadiyat Island opened to the public on Friday 11 December 2026. Its galleries of art from the 1960s onward cluster around giant cones beside the sea, making it the largest Guggenheim.",
  "Abrahamic Family House":"A mosque, a church and a synagogue side by side, designed by David Adjaye and opened in 2023.",
  "Saadiyat Beach":"A 9 km natural beach where hawksbill turtles nest.",
  "Ferrari World":"An indoor theme park under a 200,000 m² red roof, opened in 2010, home of one of the fastest roller coasters in the world.",
@@ -478,7 +494,7 @@ desc:{
 <script>/* ground-level photos from Wikimedia Commons for sites the Wikipedia extracts had none for; each shows its photographer and licence */
 (()=>{const R={"Anse Lazio": {"p": "photos/anse-lazio.jpg", "c": "Bjørn Christian Tørrissen", "l": "CC BY-SA 4.0"}, "Côte d'Or": {"p": "photos/cote-d-or.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Curieuse Island": {"p": "photos/curieuse-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Grand Anse": {"p": "photos/grand-anse.jpg", "c": "Sunshine lady", "l": "CC BY 3.0"}, "Baie Ste Anne": {"p": "photos/baie-ste-anne.jpg", "c": "Radosław Botev", "l": "CC BY 3.0 pl"}, "Beau Vallon": {"p": "photos/beau-vallon.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Anse Major": {"p": "photos/anse-major.jpg", "c": "Marion Schneider & Christoph Aistleitner", "l": "Public domain"}, "Port Launay": {"p": "photos/port-launay.jpg", "c": "So Seychelles", "l": "CC BY 2.0"}, "Eden Island": {"p": "photos/eden-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Royale": {"p": "photos/anse-royale.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Intendance": {"p": "photos/anse-intendance.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Sauzier Waterfall": {"p": "photos/sauzier-waterfall.jpg", "c": "Andi258014A", "l": "CC BY-SA 4.0"}, "Sainte Anne Marine Park": {"p": "photos/sainte-anne-marine-park.jpg", "c": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD", "l": "Public domain"}, "Mission Ruins": {"p": "photos/mission-ruins.jpg", "c": "Radosław Botev", "l": "Attribution"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Dubai Marina": {"p": "photos/dubai-marina.jpg", "c": "Norlando Pobre", "l": "CC BY 2.0"}, "Dubai Creek": {"p": "photos/dubai-creek.jpg", "c": "CT Cooper", "l": "Public domain"}, "The Dubai Mall": {"p": "photos/the-dubai-mall.jpg", "c": "Marek Ślusarczyk (Tupungato) Photo portfolio", "l": "CC BY 3.0"}, "Jumeirah Beach Residence": {"p": "photos/jumeirah-beach-residence.jpg", "c": "Milkwalkie", "l": "CC BY-SA 4.0"}, "Al Fahidi": {"p": "photos/al-fahidi.jpg", "c": "Delta.jpg", "l": "CC BY-SA 4.0"}, "Dubai Museum": {"p": "photos/dubai-museum.jpg", "c": "Jasonbalaba", "l": "CC BY-SA 4.0"}, "Gold Souk": {"p": "photos/gold-souk.jpg", "c": "HighKing", "l": "Public domain"}, "Deira Clocktower": {"p": "photos/deira-clocktower.jpg", "c": "Iwona Rege", "l": "CC BY-SA 4.0"}, "Emirates Palace": {"p": "photos/emirates-palace.jpg", "c": "Guilhem Vellut from Annecy, France", "l": "CC BY 2.0"}, "Corniche": {"p": "photos/corniche.jpg", "c": "Aravind Sivaraj", "l": "CC BY-SA 3.0"}, "Saadiyat Beach": {"p": "photos/saadiyat-beach.jpg", "c": "Adman Payne", "l": "CC BY-SA 4.0"}, "Yas Waterworld": {"p": "photos/yas-waterworld.jpg", "c": "LittleOneM", "l": "CC BY-SA 4.0"}, "Wahat Al Karama": {"p": "photos/wahat-al-karama.jpg", "c": "Rifat Yakan", "l": "CC BY-SA 4.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
-(()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model of the museum, which is still being built · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
+(()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
 <script src="fantasy.js"></script>
 <script src="holo.js"></script>
 <script src="engine.js"></script>
@@ -488,7 +504,7 @@ desc:{
  const set=(x,y)=>{tx=Math.max(0,Math.min(100,x));ty=Math.max(0,Math.min(100,y))};
  addEventListener('deviceorientation',e=>{if(e.gamma==null)return;set(50+e.gamma*1.6,(e.beta-35)*1.4)});
  addEventListener('pointermove',e=>{if(e.pointerType=='mouse')set(e.clientX/innerWidth*100,e.clientY/innerHeight*60)},{passive:true});
- let asked=false;addEventListener('pointerdown',()=>{if(asked)return;asked=true;try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}},{capture:true});
+ /* motion access is asked for by the Hologram button, where the reason is clear; this light uses it once given */
  (function loop(){cx+=(tx-cx)*.08;cy+=(ty-cy)*.08;r.setProperty('--lx',cx.toFixed(1)+'%');r.setProperty('--ly',cy.toFixed(1)+'%');r.setProperty('--la',(200+(cx-50)*1.2).toFixed(0)+'deg');requestAnimationFrame(loop)})();
  const groups=[['#dest','[aria-current=true]','pill acc'],['#places','[aria-current=true]','pill'],['#style','[aria-pressed=true]','pill']];
  const pills={};const place=([sel,on,cls])=>{const c=document.querySelector(sel);if(!c)return;let p=pills[sel];if(!p){p=pills[sel]=document.createElement('span');p.className=cls;p.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>p.style.transition=''))}if(p.parentNode!==c)c.prepend(p);
@@ -496,6 +512,21 @@ desc:{
  const all=()=>groups.forEach(place);const mo=new MutationObserver(()=>requestAnimationFrame(all));
  groups.forEach(([sel])=>{const c=document.querySelector(sel);if(c)mo.observe(c,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current','aria-pressed']})});
  addEventListener('resize',all);setTimeout(all,300);document.fonts&&document.fonts.ready.then(all)})();
+</script>
+<script>
+/* names for the round tool buttons: shown for a few seconds when the app opens, on hover, on keyboard focus and
+   on a long press, so every icon says what it does */
+(()=>{const rows=['#places','#dest'].map(s=>document.querySelector(s)).filter(Boolean);
+ const mark=r=>{const o=r.scrollWidth>r.clientWidth+2;r.classList.toggle('ovl',o&&r.scrollLeft>4);r.classList.toggle('ovr',o&&r.scrollLeft<r.scrollWidth-r.clientWidth-4)};
+ const all=()=>rows.forEach(r=>{mark(r);const b=r.querySelector('[aria-current=true]');if(b&&r.scrollWidth>r.clientWidth+2){const x=b.offsetLeft+b.offsetWidth/2-r.clientWidth/2;if(b.offsetLeft<r.scrollLeft||b.offsetLeft+b.offsetWidth>r.scrollLeft+r.clientWidth)r.scrollTo({left:x,behavior:'smooth'})}});
+ rows.forEach(r=>{r.addEventListener('scroll',()=>mark(r),{passive:true});new MutationObserver(()=>requestAnimationFrame(all)).observe(r,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']})});
+ addEventListener('resize',()=>setTimeout(all,120));setTimeout(all,600)})();
+(()=>{const N={tod:'Light',holo:'Hologram',compass:'North up',snd:'Sound',help:'How to use',info:'About'};
+ document.querySelectorAll('.tools .ib').forEach(b=>{const t=N[b.id];if(!t)return;const s=document.createElement('span');s.className='tl';s.textContent=t;s.setAttribute('aria-hidden','true');b.appendChild(s);
+  let lp=0;b.addEventListener('touchstart',()=>{lp=setTimeout(()=>{b.classList.add('tip');setTimeout(()=>b.classList.remove('tip'),1800)},450)},{passive:true});
+  ['touchend','touchmove','touchcancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lp),{passive:true}))});
+ const show=()=>{if(document.body.classList.contains('coaching'))return setTimeout(show,1500);document.body.classList.add('tips');setTimeout(()=>document.body.classList.remove('tips'),5000)};
+ setTimeout(show,2500)})();
 </script>
 </body>
 </html>
