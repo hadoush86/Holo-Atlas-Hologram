@@ -10,17 +10,25 @@ taps open and close the panel.
 
 ## Modes
 
-| Mode | What it does | Best for |
+| Mode | What it does | Works in |
 | --- | --- | --- |
-| **Window** | The whole screen is a window into a box. The map sits just behind the glass inside a faint grid room, so the room's walls slide against the frame as you move. | Any phone, tablet or laptop |
-| **Fold stage** | Two screens, two projections. Half-open like a small laptop: the bottom half is the **floor** (the map stands on it), the top half is the **back wall**, and the grid floor carries on behind the hinge. In book posture (screens side by side) the two halves are two walls in a V and the map sits in the corner behind them. | Surface Duo, Galaxy Z Fold, other foldables |
-| **Pyramid** | Four views around the screen centre, each rotated and mirrored for a clear plastic Pepper's-ghost pyramid laid point-down on the screen. Black background, no labels. | Phone lying flat, dark room |
+| **3D Window** | The whole screen is a window into a box. The map sits behind the glass inside a black room with a faint grid, so the room's walls slide against the frame as you move your head or tilt the phone. | Every layout: folded or unfolded, upright or sideways |
+| **Tabletop: flat on a table** | The screen is the floor and the map stands on it. Lay the phone flat and look down at an angle; buildings lean towards you as if they rise out of the glass. | Every layout |
+| **Tabletop: half-folded** | Unfold the phone, turn it sideways and stand it like a small laptop. The bottom half is the floor with the map on it, the top half is the back wall of the room, and the two use one shared eye so the scene runs on across the fold. | Unfolded and held sideways only. Upright, it falls back to flat and says why |
+| **Pyramid** | Four views around the screen centre, each rotated and mirrored for a clear plastic Pepper's-ghost pyramid stood point-down on the square. All controls hide; the × in the corner leaves. | Every layout, best in a dark room |
 
-Panel options: hinge angle (60° to 180°, default 100°), **simulate fold** (splits any screen top/bottom
-or side by side so the fold stage can be tried on a normal phone or desktop), **head tracking** (asks
-for the front camera only when you tick it), hologram light effects, **Recenter**, distance calibration
-("I'm 35 cm away") and screen size (pixels per millimetre with an on-screen 5 cm ruler). Choices are
-saved on the device under `<key>-holo*` in localStorage.
+Panel options: **Hinge** angle for the half-folded stage, **Depth** (how strong the effect is),
+**Follow my face** (asks for the front camera only when you tick it), **Hologram light**, **Recenter**,
+**I'm 35 cm away** (distance calibration) and **Screen size** (pixels per millimetre with an on-screen
+5 cm ruler). Choices are saved on the device.
+
+### Where the eye comes from
+
+In order: your finger dragging on the map, your face (if tracking is on and the camera is allowed),
+the phone's tilt, the mouse, and a slow idle sway. The status line in the panel says which one is in
+use. The tilt reading uses the full device orientation turned into the screen's frame, so it is
+correct whether the phone is upright or sideways, and it re-centres itself after a pause in motion
+events (for example after the phone has been put down).
 
 ## The maths
 
@@ -51,11 +59,10 @@ angle θ:
 - floor point at screen position (u, d): `(u, 0, d)`
 - wall point at height a above the hinge: `(u, a·sin θ, a·cos θ)`
 
-For book posture each wall is rotated by ±θ/2 about the vertical hinge. Segment rectangles come from
+Segment rectangles come from
 `window.viewport.segments`, the older `getWindowSegments()`, or the CSS `env(viewport-segment-*)`
 variables (read with a hidden probe element), and the posture from the Device Posture API
-(`navigator.devicePosture`, `(device-posture: folded)`). Turning the phone half-open while hologram
-mode is on switches to the fold stage automatically. Browsers don't expose the hinge angle itself, so
+(`navigator.devicePosture`, `(device-posture: folded)`).  Browsers don't expose the hinge angle itself, so
 the angle comes from the slider (180° when the posture reports "continuous").
 
 The stage is then scaled into the world so the map fills the floor segment, and turned by the map's
@@ -73,8 +80,8 @@ left = (vr·va)·n/d   right = (vr·vb)·n/d   bottom = (vu·va)·n/d   top = (v
 
 The camera sits at the eye, is rotated into the screen's basis (vr, vu, vn), and gets the asymmetric
 frustum `(left, right, bottom, top, near, far)`. Points on the screen surface stay put whatever the eye
-does; points behind it move against the frame, and points in front of it move with you. In the fold
-stage the floor and wall use the same eye, so the map looks continuous across the hinge.
+does; points behind it move against the frame, and points in front of it move with you. In the
+half-folded stage the floor and wall use the same eye, so the map looks continuous across the hinge.
 
 Both segments are drawn into the post-processing target with a scissor per segment, so bloom and the
 colour grade still apply. Map labels are projected through whichever segment shows them.
@@ -104,9 +111,11 @@ camera sway stops too).
 - Distance relies on an average IPD and an assumed camera field of view, so it can be off by 10 to 20 %
   until calibrated. Screen size is an estimate until set with the ruler.
 - The hinge angle can't be read on the web, so it is set by hand.
+- Half-folded works only as a laptop (sideways). Standing the phone up like a book would need the map
+  on a vertical wall, which reads badly on a narrow screen, so that layout uses the flat tabletop.
 - The camera's position relative to the screen isn't known; Recenter treats your current head position
   as straight ahead.
 - The Claude app's viewer blocks the camera, so face tracking needs the page opened on its own
   (Safari or Chrome over HTTPS). Tilt and mouse still work everywhere.
-- Fold stage and pyramid render the scene two or four times per frame; the adaptive resolution drops
+- The half-folded stage and pyramid render the scene two or four times per frame; the adaptive resolution drops
   the pixel ratio on slower phones to keep it smooth.

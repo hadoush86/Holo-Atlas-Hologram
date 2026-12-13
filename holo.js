@@ -1,12 +1,15 @@
-/* Holo Atlas · hologram stage.
-   Head-coupled perspective ("fish-tank VR") in three layouts, all built on Kooima's generalised
-   perspective projection: each physical screen rectangle gets an off-axis frustum from the viewer's eye.
-     window  : the screen is a window into a box; the map sits behind the glass.
-     stage   : a half-open foldable: bottom half = floor, top half = back wall (or two walls in a V
-               in book posture); the map stands in the box the two screens make.
-     pyramid : four mirrored views for a Pepper's-ghost pyramid reflector laid on the screen.
-   The eye comes from front-camera face tracking (face.js: distance from the eyes' pixel separation,
-   63 mm average IPD), falling back to device tilt or the mouse. See docs/hologram.md. */
+/* Holo Atlas · hologram modes.
+   Head-coupled perspective ("fish-tank VR") built on Kooima's generalised perspective projection: each
+   physical screen rectangle gets an off-axis frustum from the viewer's eye, so the map behaves like a real
+   object behind (or standing on) the glass.
+     window   : "3D Window". Hold the phone like a window; the map floats in a dark room behind the glass.
+     table    : "Tabletop". Flat: lay the phone on a table and look down at about 45°; the map stands on the
+                screen. Half-folded (unfolded foldables only): one half is the floor, the other the back wall
+                (laptop) or two walls in a V (book).
+     pyramid  : four mirrored views for a Pepper's-ghost pyramid reflector laid on the screen; all buttons hide.
+   Eye input, best first: front-camera face tracking (face.js), the phone's tilt (gyroscope, mapped to the
+   screen's current rotation), a finger drag or the mouse, else a gentle sway so the depth is always visible.
+   See docs/hologram.md. */
 (function(){
 'use strict';
 const HO=window.HOLO={ok:false};
@@ -18,16 +21,18 @@ const get=(k,d)=>{try{const v=localStorage.getItem(K+k);return v===null?d:v}catc
 const put=(k,v)=>{try{localStorage.setItem(K+k,String(v))}catch(e){}};
 const coarse=matchMedia('(pointer: coarse)').matches;
 const reduceQ=matchMedia('(prefers-reduced-motion: reduce)');
-/* settings, persisted under <key>-holo* */
-const S={mode:get('mode','window'),hinge:+get('hinge',100),sim:get('sim','1')==='1',split:get('split','v'),
- track:get('track','0')==='1',fx:get('fx','1')==='1',pxmm:+get('pxmm',coarse?6.3:3.78)};
-if(!['window','stage','pyramid'].includes(S.mode))S.mode='window';
-if(!(S.hinge>=60&&S.hinge<=180))S.hinge=100;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?6.3:3.78;
+/* settings, persisted under <key>-holo* (v3 keys: the old ones described other modes) */
+const S={mode:get('m3','window'),fold:get('fold','flat'),hinge:+get('hinge',100),
+ track:get('trk3','1')==='1',fx:get('fx','1')==='1',pxmm:+get('pxmm3',coarse?5.6:3.78),gain:+get('gain',1.25)};
+if(S.mode=='stage')S.mode='table';
+if(!['window','table','pyramid'].includes(S.mode))S.mode='window';
+if(!['flat','half'].includes(S.fold))S.fold='flat';
+if(!(S.hinge>=60&&S.hinge<=180))S.hinge=100;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?5.6:3.78;if(!(S.gain>=.4&&S.gain<=2.5))S.gain=1.25;
 {const kd=+get('kd',1);if(window.FaceTrack&&kd>.3&&kd<3)FaceTrack.kd=kd}
-const Dnom=coarse?330:550;   /* assumed eye distance (mm) when the camera is not used */
-HO.dk={obj:1,fres:1,pass:1};let auto=0,dbg=null,dirty=0,views=[],fxA=0;HO.S=S;
+const Dnom=coarse?320:550;   /* assumed eye distance (mm) when the camera is not used */
+HO.dk={obj:1,fres:1,pass:1};let dbg=null,dirty=0,views=[],fxA=0;HO.S=S;
 
-/* ---------- fold detection: Device Posture API + viewport segments ---------- */
+/* ---------- fold detection: Device Posture API + viewport segments (Safari has neither, so a fold is simulated) ---------- */
 const probe=[0,1].map(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;z-index:-1';document.body.appendChild(d);return d});
 function realSegs(){
  try{const v=window.viewport;if(v&&v.segments&&v.segments.length>1)return[...v.segments].map(r=>({x:r.x,y:r.y,w:r.width,h:r.height}))}catch(e){}
@@ -38,21 +43,25 @@ function realSegs(){
  const out=probe.map((d,i)=>{const k=ids[i];d.style.left=`env(viewport-segment-left ${k},-1px)`;d.style.top=`env(viewport-segment-top ${k},-1px)`;d.style.width=`env(viewport-segment-width ${k},0px)`;d.style.height=`env(viewport-segment-height ${k},0px)`;const r=d.getBoundingClientRect();return{x:r.left,y:r.top,w:r.width,h:r.height}});
  return out.every(r=>r.w>1&&r.h>1)?out:null}
 function posture(){try{if(navigator.devicePosture)return navigator.devicePosture.type}catch(e){}try{if(matchMedia('(device-posture: folded)').matches)return'folded'}catch(e){}return''}
+/* an unfolded foldable (or a tablet): big enough to split in two */
+const bigScreen=()=>Math.min(innerWidth,innerHeight)>=560;
+/* half-fold works as a laptop: the hinge must run across the screen (phone held sideways when unfolded) */
+const canHalf=()=>{const L=halfLayout();return !!L&&L.kind=='laptop'};
+const foldNow=()=>S.fold=='half'&&canHalf()?'half':'flat';
 function hingeDeg(){return posture()=='continuous'&&realSegs()?180:S.hinge}
-function layout(){
+function halfLayout(){
  const W=innerWidth,Hh=innerHeight;let rs=realSegs();const real=!!rs;
- if(!rs)rs=S.split=='h'?[{x:0,y:0,w:W/2,h:Hh},{x:W/2,y:0,w:W/2,h:Hh}]:[{x:0,y:0,w:W,h:Hh/2},{x:0,y:Hh/2,w:W,h:Hh/2}];
+ /* a book-style foldable's hinge runs along the screen's long side: side by side when tall, top / bottom when wide */
+ if(!rs){if(!bigScreen()||Hh>=W)return null;rs=[{x:0,y:0,w:W,h:Hh/2},{x:0,y:Hh/2,w:W,h:Hh/2}]}
  rs=rs.slice(0,2);
  if(Math.abs(rs[0].y-rs[1].y)>Math.abs(rs[0].x-rs[1].x)){rs.sort((a,b)=>a.y-b.y);return{kind:'laptop',real,a:rs[0],b:rs[1],h:(rs[0].y+rs[0].h+rs[1].y)/2}}
  rs.sort((a,b)=>a.x-b.x);return{kind:'book',real,a:rs[0],b:rs[1],h:(rs[0].x+rs[0].w+rs[1].x)/2}}
-function onPosture(){
- if(!H.on)return;const f=posture()=='folded'&&realSegs();
- if(f&&S.mode=='window'){auto=1;setMode('stage',1);c.toast('Half-open: fold stage',2200)}
- else if(!f&&auto&&S.mode=='stage'){auto=0;setMode('window',1)}
- ui()}
+function onPosture(){if(!H.on)return;
+ if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half';c.toast('Half-open: tabletop stage',2200)}
+ c.fitNow();ui()}
 try{if(navigator.devicePosture)navigator.devicePosture.addEventListener('change',onPosture)}catch(e){}
 try{matchMedia('(device-posture: folded)').addEventListener('change',onPosture)}catch(e){}
-addEventListener('resize',()=>setTimeout(onPosture,60));
+addEventListener('resize',()=>setTimeout(()=>{if(H.on){c.fitNow();if(P.classList.contains('on'))ui()}},80));
 
 /* ---------- Kooima generalised perspective projection ----------
    pa, pb, pc: lower-left, lower-right and upper-left corners of the physical screen (world space)
@@ -67,12 +76,41 @@ function kooima(k,pa,pb,pc,pe,n,f){
  k.projectionMatrixInverse.copy(k.projectionMatrix).invert();return d}
 const vc=[0,1,2,3].map(()=>new T.PerspectiveCamera(38,1,.05,400));
 
-/* eye input: face tracking (angles + calibrated distance), else tilt / mouse, else a debug override */
-function eyeIn(face){
- const FT=window.FaceTrack;
- if(dbg)return{dx:dbg.x,dy:dbg.y,D:dbg.z,src:'debug'};
- if(face&&FT&&FT.mm>0)return{dx:clamp(FT.ax,-1.2,1.2),dy:clamp(FT.ay,-1.2,1.2),D:clamp(FT.mm,120,1500),src:'face'};
- return{dx:H.x*.5,dy:H.y*.4,D:Dnom,src:'tilt'}}
+/* ---------- gyroscope: where the eye is relative to the screen, from how the phone has turned ----------
+   deviceorientation angles are in the phone's natural (portrait) frame whatever the screen does, so the
+   relative rotation is computed in that frame and then turned by the screen's rotation (portrait, either
+   landscape, upside down). The eye starts straight in front; the reference drifts slowly (about 8 s) to
+   whatever way the phone is being held, so a new grip becomes the new centre. */
+const G={q:new T.Quaternion(),q0:new T.Quaternion(),t:-1e9,has:0,tx:0,ty:0,n:0};
+const XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),_qx=new T.Quaternion(),_qy=new T.Quaternion(),_qr=new T.Quaternion(),_gv=new V3();
+function scrAngle(){let o=typeof window.orientation=='number'?window.orientation:(screen.orientation&&screen.orientation.angle)||0;return((o%360)+360)%360}
+function onOri(ev){
+ if(!H.on||ev.beta==null)return;const now=performance.now(),d=PI/180;
+ G.q.setFromAxisAngle(ZA,(ev.alpha||0)*d).multiply(_qx.setFromAxisAngle(XA,ev.beta*d)).multiply(_qy.setFromAxisAngle(YA,(ev.gamma||0)*d));
+ if(!G.has||now-G.t>5000){G.q0.copy(G.q);G.has=1}
+ const dt=Math.min(.25,Math.max(0,(now-G.t)/1000));G.t=now;G.n++;
+ _qr.copy(G.q).invert().multiply(G.q0);_gv.set(0,0,1).applyQuaternion(_qr);
+ const o=scrAngle()*d,co=Math.cos(o),so=Math.sin(o),sx=_gv.x*co-_gv.y*so,sy=_gv.x*so+_gv.y*co,sz=Math.max(.25,_gv.z);
+ G.tx=clamp(sx/sz,-1.2,1.2);G.ty=clamp(sy/sz,-1.2,1.2);
+ G.q0.slerp(G.q,1-Math.exp(-dt/8))}
+addEventListener('deviceorientation',onOri);
+G.live=now=>now-G.t<900&&G.n>2;
+HO.gyro=G;
+
+/* ---------- eye input: face, else tilt, else finger / mouse, else a gentle sway ---------- */
+let ex=0,ey=0,eD=Dnom,src='sway';
+function eye(now,dt,flat){
+ const FT=window.FaceTrack,Dd=flat?380:Dnom;let tx=0,ty=0,D=Dd,s,r=3;
+ if(dbg){tx=dbg.x;ty=dbg.y;D=dbg.z;s='debug';r=1e3}
+ else if(H.drag){tx=H.tx*.8;ty=H.ty*.8;s='drag';r=14}
+ else if(!flat&&S.track&&FT&&FT.ok&&FT.ok()){tx=clamp(FT.ax*S.gain,-1.3,1.3);ty=clamp(FT.ay*S.gain,-1.3,1.3);D=clamp(FT.mm,150,1200);s='face';r=18}
+ else if(G.live(now)){tx=G.tx*S.gain;ty=G.ty*S.gain;s='tilt';r=16}
+ else if(now-H.hov<2500){tx=H.tx*.75;ty=H.ty*.6;s='mouse';r=10}
+ else if(!reduceQ.matches){const t=now/1000;tx=Math.sin(t*.45)*.32;ty=Math.sin(t*.31+.8)*.16;s='sway';r=2}
+ else s='still';
+ const k=1-Math.exp(-dt*r);ex+=(tx-ex)*k;ey+=(ty-ey)*k;eD+=(D-eD)*Math.min(1,k*1.5);src=s;
+ return{dx:ex,dy:ey,D:eD,src:s}}
+HO.src=()=>src;
 
 /* ---------- scene additions ---------- */
 const add=o=>{o.frustumCulled=false;o.visible=false;scene.add(o);return o};
@@ -89,8 +127,8 @@ const box=(()=>{const P=[],X=[],q=(a,b,c2,d,ax)=>{P.push(...a,...b,...c2,...a,..
  `uniform vec3 uC,uS;uniform float uA;varying vec3 vP;varying float vAx;${Lf}
  float E(float x){float f=max(fwidth(x),1e-4);return 1.-smoothstep(f*.6,f*2.2,1.-abs(x));}
  void main(){vec3 q=vP*uS;float sp=uS.y/3.;vec2 u=vAx<.5?vec2(q.y,q.z):vAx<1.5?vec2(q.x,q.z):q.xy;vec2 e=vAx<.5?vec2(vP.y,vP.z*2.+1.):vAx<1.5?vec2(vP.x,vP.z*2.+1.):vP.xy;
- float g=max(L(u.x/sp),L(u.y/sp));float ed=max(E(e.x),E(e.y));float fd=mix(1.,.28,clamp(-vP.z,0.,1.));
- float fl=vAx>.5&&vAx<1.5&&vP.y<0.?1.6:1.;gl_FragColor=vec4(uC,(g*.13*fl+ed*.3)*fd*uA);}`,{uS:{value:new V3(1,1,1)}})))})();
+ float g=max(L(u.x/sp),L(u.y/sp));float ed=max(E(e.x),E(e.y));float fd=mix(1.,.45,clamp(-vP.z,0.,1.));
+ float fl=vAx>.5&&vAx<1.5&&vP.y<0.?1.6:1.;gl_FragColor=vec4(uC,(g*.3*fl+ed*.9)*fd*uA);}`,{uS:{value:new V3(1,1,1)},uA:{value:0}})))})();
 box.renderOrder=2;
 /* stage floor: dark floor with a fading grid, contact shadow and the projector's base glow */
 const floor=add(new T.Mesh(new T.PlaneGeometry(400,400).rotateX(-PI/2),new T.ShaderMaterial({uniforms:{uC:HC,uT:TU,uO:{value:new T.Vector2()},uK:{value:1}},extensions:{derivatives:true},
@@ -144,17 +182,17 @@ if(comp&&T.ShaderPass){fxPass=new T.ShaderPass({uniforms:{tDiffuse:{value:null},
  fxPass.enabled=false;comp.insertPass(fxPass,Math.max(1,comp.passes.length-1))}
 
 /* ---------- multi-view rendering: every segment into the composer's first target, with scissor ---------- */
-const BLACK=new T.Color(0);
+const VOID=new T.Color(0);let bgKeep=null;
 function drawViews(target){
  const W=innerWidth,Hh=innerHeight,tw=target?target.width:renderer.domElement.width,th=target?target.height:renderer.domElement.height,sx=tw/W,sy=th/Hh;
- const ac=renderer.autoClear,sa=renderer.shadowMap.autoUpdate,bg=scene.background,pyr=S.mode=='pyramid';
- renderer.autoClear=false;if(pyr){scene.background=BLACK;scene.scale.x=-1;renderer.setClearColor(0,1)}
+ const ac=renderer.autoClear,sa=renderer.shadowMap.autoUpdate,pyr=S.mode=='pyramid';
+ renderer.autoClear=false;renderer.setClearColor(0,1);if(pyr){scene.scale.x=-1}
  const set=(x,y,w,h,on)=>{if(target){target.viewport.set(x,y,w,h);target.scissor.set(x,y,w,h);target.scissorTest=on;renderer.setRenderTarget(target)}else{renderer.setRenderTarget(null);renderer.setViewport(x/sx,y/sy,w/sx,h/sy);renderer.setScissor(x/sx,y/sy,w/sx,h/sy);renderer.setScissorTest(on)}};
  set(0,0,tw,th,false);renderer.clear();
  views.forEach((v,i)=>{const x=Math.round(v.x*sx),y=Math.round((Hh-v.y-v.h)*sy),w=Math.round(v.w*sx),h=Math.round(v.h*sy);
   set(x,y,w,h,true);VH.value=h;if(i)renderer.shadowMap.autoUpdate=false;renderer.render(scene,v.cam)});
  renderer.shadowMap.autoUpdate=sa;set(0,0,tw,th,false);renderer.autoClear=ac;
- if(pyr){scene.background=bg;scene.scale.x=1;scene.updateMatrixWorld()}}
+ if(pyr){scene.scale.x=1;scene.updateMatrixWorld()}}
 if(comp){const rp=comp.passes[0],orig=rp.render.bind(rp);rp.render=function(r,wb,rb,dt,mk){if(views.length)drawViews(this.renderToScreen?null:rb);else orig(r,wb,rb,dt,mk)}}
 HO.render=()=>{if(!views.length)return false;if(comp)comp.render();else drawViews(null);return true};
 HO.multi=()=>views.length>0;
@@ -166,80 +204,111 @@ HO.project=v=>{if(S.mode=='pyramid'){v.z=2;return v}
 
 /* ---------- per-frame ---------- */
 const _R=new V3(),_U=new V3(),_N=new V3(),_S=new V3(),_e=new V3(),_a=new V3(),_b=new V3(),_c=new V3(),_q=new T.Quaternion(),_t=new V3();
-HO.frame=function(now,dt,face){
+HO.frame=function(now,dt){
  const k=1-Math.exp(-dt*5),red=reduceQ.matches;
+ H.amt=(H.amt||0)+((H.on?1:0)-(H.amt||0))*(red?1:1-Math.exp(-dt*6));if(!H.on&&H.amt<.01)H.amt=0;
  const sty=U.uStyle.value,soft=sty>1.5&&sty!=3?.45:1;
  fxA+=((H.on&&S.fx?1:0)-fxA)*(red?1:k);if(fxA<.002)fxA=0;
  FA.value=fxA*soft*HO.dk.obj;HFX.value=fxA*soft*.55*HO.dk.fres;dust.material.uniforms.uM.value=red?0:1;VH.value=renderer.domElement.height;
- col.visible=dust.visible=fxA>0&&S.mode!='pyramid';
- if(fxPass){fxPass.enabled=fxA>0&&HO.dk.pass>0;fxPass.uniforms.uA.value=fxA*soft*(S.mode=='pyramid'?.5:1);fxPass.uniforms.uPR.value=renderer.getPixelRatio();fxPass.uniforms.uR.value=red?1:0}
+ col.visible=dust.visible=fxA>0&&S.mode=='table';
+ if(fxPass){fxPass.enabled=fxA>0&&HO.dk.pass>0;fxPass.uniforms.uA.value=fxA*soft*(S.mode=='pyramid'?.4:1);fxPass.uniforms.uPR.value=renderer.getPixelRatio();fxPass.uniforms.uR.value=red?1:0}
  if(fxA>0&&now-wrapT>1500){wrapT=now;wrapAll()}
+ /* a hologram lives in the dark: black void instead of the sky while it is on */
+ if(H.on){if(scene.background!==VOID){bgKeep=scene.background;scene.background=VOID}}else if(scene.background===VOID){scene.background=bgKeep;bgKeep=null}
  H.orbit=H.on&&S.mode!='window'?1:0;
- const B=document.body;B.classList.toggle('holo-stage',H.on&&S.mode=='stage');B.classList.toggle('holo-pyr',H.on&&S.mode=='pyramid');
- views=[];floor.visible=back.visible=false;box.visible=false;
- if(H.on&&S.mode=='stage'){stage(face);hingeLine();return}
- if(H.on&&S.mode=='pyramid'){pyramid();hingeLine();return}
- hingeLine();
- if(!H.on&&H.amt<.01){if(dirty){dirty=0;cam.updateProjectionMatrix()}return}
- windowMode(face)};
+ const B=document.body,md=H.on?S.mode:'';B.classList.toggle('holo-win',md=='window');B.classList.toggle('holo-table',md=='table');B.classList.toggle('holo-pyr',md=='pyramid');
+ views=[];floor.visible=back.visible=false;box.visible=false;HO.stageInfo=null;
+ if(!H.on&&H.amt<.01){hingeLine(null);pyrUI(false);if(dirty){dirty=0;cam.updateProjectionMatrix()}return}
+ if(H.on&&S.mode=='pyramid'){hingeLine(null);pyrUI(true);pyramid();return}
+ pyrUI(false);
+ if(H.on&&S.mode=='table'){const fl=foldNow()=='flat',e=eye(now,dt,fl);HO.eye=e;table_(e,fl);return}
+ hingeLine(null);const e=eye(now,dt,false);HO.eye=e;windowMode(e)};
 
-function windowMode(face){
+/* 3D Window: the screen is the glass of a dark room; the map stands just behind it, its tallest parts
+   coming through the glass. The eye sits at its real distance in front of the screen (physical mm scaled
+   to world units through the screen's px/mm), so the room keeps still in space as you move. */
+function windowMode(e){
  cam.updateMatrixWorld();_R.setFromMatrixColumn(cam.matrixWorld,0);_U.setFromMatrixColumn(cam.matrixWorld,1);_N.setFromMatrixColumn(cam.matrixWorld,2);_q.copy(cam.quaternion);
- const d=cam_.dist,g=Math.min(2.2,d*.4),tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
- _S.copy(cam.position).addScaledVector(_N,-(d-g));                       /* glass centre: in front of the map */
- const kw=2*ws/(W/S.pxmm);                                              /* world units per physical mm */
- const e=eyeIn(face);HO.eye=e;
- _e.copy(_N).addScaledVector(_R,e.dx).addScaledVector(_U,e.dy).normalize().multiplyScalar(e.D*kw).add(_S);
- _e.lerp(cam.position,1-H.amt);                 /* fades in from the orbit camera */
- _S.addScaledVector(_R,vo.x/W*2*ws).addScaledVector(_U,-vo.y/Hh*2*hs);   /* keep room for the open card */
+ const d=cam_.dist,g=d*.12,tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
+ _S.copy(cam.position).addScaledVector(_N,-(d-g));                      /* glass centre: just in front of the map's centre */
+ const kw=2*ws/(W/S.pxmm),De=e.D*kw;                                    /* world units per physical mm; eye distance */
+ _e.copy(_S).addScaledVector(_N,De).addScaledVector(_R,e.dx*De).addScaledVector(_U,e.dy*De);
+ _e.lerp(cam.position,1-H.amt);                                         /* fades in from the orbit camera */
+ _S.addScaledVector(_R,vo.x/W*2*ws).addScaledVector(_U,-vo.y/Hh*2*hs);  /* keep room for the open card */
  _a.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,-hs);_b.copy(_S).addScaledVector(_R,ws).addScaledVector(_U,-hs);_c.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,hs);
- const eg=_t.subVectors(_e,_S).length();kooima(cam,_a,_b,_c,_e,Math.max(cam.near,(eg-g-4)*.5),eg+40);dirty=1;   /* tight depth range: the eye can be far away */
- const op=H.amt*(U.uStyle.value>1.5&&U.uStyle.value!=3?.6:1);
- box.visible=op>.01;if(box.visible){box.position.copy(_S);box.quaternion.copy(_q);box.scale.set(ws,hs,g+3.8);box.material.uniforms.uS.value.copy(box.scale);box.material.uniforms.uA.value=op}}
+ const depth=Math.max(ws,hs)*1.5+g*2,eg=_t.subVectors(_e,_S).length();
+ kooima(cam,_a,_b,_c,_e,Math.max(cam.near,(eg-g*3-2)*.5),eg+depth+60);dirty=1;
+ const op=H.amt*(U.uStyle.value>1.5&&U.uStyle.value!=3?.75:1);
+ box.visible=op>.01;if(box.visible){box.position.copy(_S);box.quaternion.copy(_q);box.scale.set(ws,hs,depth);box.material.uniforms.uS.value.copy(box.scale);box.material.uniforms.uA.value=op}}
 
-function stage(face){
- const L=layout(),p=S.pxmm,th=hingeDeg()*PI/180,W=innerWidth,cx=W/2;HO.layout=L;
- let mm,Fc,rmm,Sc,n0;
- if(L.kind=='laptop'){const sn=Math.sin(th),cs=Math.cos(th),hy=L.h;
-  mm=(r,x,y)=>r===L.b?_t.set((x-cx)/p,0,(y-hy)/p):_t.set((x-cx)/p,(hy-y)/p*sn,(hy-y)/p*cs);
-  const Df=L.b.h/p,Wf=L.b.w/p,gap=(L.b.y-hy)/p;rmm=.46*Math.min(Wf,Df);Fc=new V3((L.b.x+L.b.w/2-cx)/p,0,gap+Df/2);
-  Sc=Fc.clone();const e0=40*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))]}
- else{const s2=Math.sin(th/2),c2=Math.cos(th/2),hx=L.h,yb=L.a.y+L.a.h;
-  mm=(r,x,y)=>{const a=Math.abs(x-hx)/p,v=(yb-y)/p;return _t.set(r===L.a?-a*s2:a*s2,v,a*c2)};
-  const sw=L.a.w/p,sh=L.a.h/p;rmm=.4*Math.min(sw*1.1,sh);Fc=new V3(0,sh*.22,-rmm*1.05);   /* map on a shelf behind the corner */
-  Sc=Fc.clone();const e0=30*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))]}
+/* Tabletop. Physical layout in mm (x right, y up from the floor screen, z toward the viewer), then mapped
+   into the world so the map's centre sits on the floor screen's centre at a size that fills it. */
+function table_(e,flat){
+ const p=S.pxmm,W=innerWidth,Hh=innerHeight,cx=W/2;let L,mm,Fc,rmm,n0,rects;
+ if(flat){
+  L={kind:'flat',real:false,a:{x:0,y:0,w:W,h:Hh}};const cy=Hh/2;
+  mm=(r,x,y)=>_t.set((x-cx)/p,0,(y-cy)/p);
+  rmm=.47*1.45*Math.min(W/p,Hh/p);   /* larger than the screen: the ground runs off the edges, the buildings get their height */
+  Fc=new V3(0,0,Hh>W*1.3?Hh/p*.06:0);          /* tall screen: a little toward the viewer */
+  const e0=46*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))];rects=[L.a]}
+ else{
+  L=halfLayout();const th=hingeDeg()*PI/180;
+  if(L.kind=='laptop'){const sn=Math.sin(th),cs=Math.cos(th),hy=L.h;
+   mm=(r,x,y)=>r===L.b?_t.set((x-cx)/p,0,(y-hy)/p):_t.set((x-cx)/p,(hy-y)/p*sn,(hy-y)/p*cs);
+   const Df=L.b.h/p,Wf=L.b.w/p,gap=(L.b.y-hy)/p;rmm=.5*Math.min(Wf,Df*1.7);Fc=new V3((L.b.x+L.b.w/2-cx)/p,0,gap+Df/2);
+   const e0=40*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))];rects=[L.b,L.a]}
+  else{const s2=Math.sin(th/2),c2=Math.cos(th/2),hx=L.h,yb=L.a.y+L.a.h;
+   mm=(r,x,y)=>{const a=Math.abs(x-hx)/p,v=(yb-y)/p;return _t.set(r===L.a?-a*s2:a*s2,v,a*c2)};
+   const sw=L.a.w/p,sh=L.a.h/p;rmm=.4*Math.min(sw*1.1,sh);Fc=new V3(0,sh*.22,-rmm*1.05);   /* map on a shelf behind the corner */
+   const e0=30*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))];rects=[L.a,L.b]}}
+ HO.layout=L;
  const fitv=c.fitV()||8,zoom=clamp(fitv/Math.max(.02,cam_.dist),.4,40),m=rmm/3.2*zoom;   /* mm per world unit */
  const az=cam_.az,ca=Math.cos(az),sa=Math.sin(az),tx=cam_.tgt.x,tz=cam_.tgt.z;
  const toW=(v,o)=>{const x=(v.x-Fc.x)/m,z=(v.z-Fc.z)/m;return o.set(x*ca+z*sa+tx,(v.y-Fc.y)/m,-x*sa+z*ca+tz)};
- const e=eyeIn(face);HO.eye=e;
- const em=n0[0].clone().addScaledVector(new V3(1,0,0),e.dx).addScaledVector(n0[1],e.dy).normalize().multiplyScalar(e.D).add(Sc);
+ const em=n0[0].clone().addScaledVector(XA,e.dx).addScaledVector(n0[1],e.dy).normalize().multiplyScalar(e.D).add(Fc);
  toW(em,_e);const ed=e.D/m;
- (L.kind=='laptop'?[L.b,L.a]:[L.a,L.b]).forEach((r,i)=>{toW(mm(r,r.x,r.y+r.h),_a);toW(mm(r,r.x+r.w,r.y+r.h),_b);toW(mm(r,r.x,r.y),_c);
+ rects.forEach((r,i)=>{toW(mm(r,r.x,r.y+r.h),_a);toW(mm(r,r.x+r.w,r.y+r.h),_b);toW(mm(r,r.x,r.y),_c);
   kooima(vc[i],_a,_b,_c,_e,Math.max(.02,ed*.3),ed+140);views.push({x:r.x,y:r.y,w:r.w,h:r.h,cam:vc[i]})});
  /* the main camera follows the floor view (labels, billboards) */
  const f=views[0].cam;cam.position.copy(f.position);cam.quaternion.copy(f.quaternion);cam.updateMatrixWorld(true);cam.projectionMatrix.copy(f.projectionMatrix);cam.projectionMatrixInverse.copy(f.projectionMatrixInverse);dirty=1;
  floor.visible=true;floor.material.uniforms.uO.value.set(tx,tz);floor.material.uniforms.uK.value=.4+.6*H.amt;
- back.visible=true;back.position.set(tx-sa*7,0,tz-ca*7);back.rotation.y=az;
- HO.stageInfo={kind:L.kind,real:L.real,hinge:hingeDeg(),mmPerUnit:m,eyeMm:em.toArray().map(x=>+x.toFixed(1))}}
+ back.visible=!flat;back.position.set(tx-sa*7,0,tz-ca*7);back.rotation.y=az;
+ hingeLine(flat?null:L);
+ HO.stageInfo={kind:L.kind,real:L.real,hinge:flat?0:hingeDeg(),mmPerUnit:m,eyeMm:em.toArray().map(x=>+x.toFixed(1))}}
 
+/* Pyramid: four views around a centre square for a clear four-sided pyramid (point down) on the screen.
+   Each view looks at the map from one side, slightly from above, filling its cell; the world is mirrored
+   so the reflection reads the right way round. */
 const NDC=[0,1,2,3].map(()=>new T.Matrix4());
+function pyrCells(){const W=innerWidth,Hh=innerHeight,q=Math.floor(Math.min(W,Hh)*.995/3),x0=W/2,y0=Hh/2;return{q,x0,y0}}
 function pyramid(){
- const W=innerWidth,Hh=innerHeight,q=Math.min(W,Hh)*.98/3,x0=W/2,y0=Hh/2;
+ const {q,x0,y0}=pyrCells();
  const cells=[[x0-q/2,y0+q/2,0,PI],[x0-q/2,y0-1.5*q,PI,0],[x0-1.5*q,y0-q/2,-PI/2,PI/2],[x0+q/2,y0-q/2,PI/2,-PI/2]];
- const fitv=c.fitV()||8,dist=9.2*clamp(cam_.dist/fitv,.15,3),el=.2,tg=cam_.tgt;
+ const fitv=c.fitV()||8,dist=10*clamp(cam_.dist/fitv,.15,3),el=.42,tg=cam_.tgt,ty=tg.y+.15;
  cells.forEach(([x,y,da,phi],i)=>{const k=vc[i],a=cam_.az+da;
-  k.fov=38;k.aspect=1;k.near=.05;k.far=100;k.updateProjectionMatrix();
+  k.fov=36;k.aspect=1;k.near=.05;k.far=200;k.updateProjectionMatrix();
   /* the world is mirrored (scene.scale.x=-1) while these draw, so mirror the camera too: the image is
      flipped left-right, and the pyramid's reflection flips it back */
-  k.position.set(-(tg.x+Math.sin(a)*Math.cos(el)*dist),tg.y+Math.sin(el)*dist,tg.z+Math.cos(a)*Math.cos(el)*dist);k.lookAt(-tg.x,tg.y,tg.z);k.updateMatrixWorld(true);
+  k.position.set(-(tg.x+Math.sin(a)*Math.cos(el)*dist),ty+Math.sin(el)*dist,tg.z+Math.cos(a)*Math.cos(el)*dist);k.lookAt(-tg.x,ty,tg.z);k.updateMatrixWorld(true);
   k.projectionMatrix.premultiply(NDC[i].makeRotationZ(phi));k.projectionMatrixInverse.copy(k.projectionMatrix).invert();
   views.push({x,y,w:q,h:q,cam:k})});
  dirty=1}
 
-/* thin hinge marker for the simulated fold */
+/* thin hinge marker for a simulated fold */
 const hl=document.createElement('div');hl.id='holoHinge';hl.setAttribute('aria-hidden','true');document.body.appendChild(hl);
-function hingeLine(){const L=H.on&&S.mode=='stage'?layout():null,show=!!(L&&!L.real);hl.hidden=!show;if(!show)return;
+function hingeLine(L){const show=!!(L&&!L.real);hl.hidden=!show;if(!show)return;
  if(L.kind=='laptop')hl.style.cssText=`left:0;right:0;top:${L.h-1}px;height:2px;width:auto;bottom:auto`;else hl.style.cssText=`top:0;bottom:0;left:${L.h-1}px;width:2px;height:auto;right:auto`}
+
+/* pyramid overlay: a faint square where the pyramid's point goes, and one small exit button that fades */
+const pz=document.createElement('div');pz.id='holoPyr';pz.hidden=true;
+pz.innerHTML='<i class="sq"></i><button class="ex" aria-label="Leave pyramid mode">×</button><p class="pt">Stand the pyramid point-down on the square</p>';
+document.body.appendChild(pz);let pyrOn=false,pyrT=0;
+function pyrUI(on){
+ if(on!==pyrOn){pyrOn=on;pz.hidden=!on;if(on){pyrT=performance.now();pz.classList.remove('dim');show(false)}}
+ if(!on)return;const {q,x0,y0}=pyrCells(),sq=pz.querySelector('.sq');sq.style.cssText=`left:${x0-q/2}px;top:${y0-q/2}px;width:${q}px;height:${q}px`;
+ if(!pz.classList.contains('dim')&&performance.now()-pyrT>4000)pz.classList.add('dim')}
+pz.querySelector('.ex').onclick=()=>{setMode('window');show(true)};
+addEventListener('pointerdown',()=>{if(pyrOn){pyrT=performance.now();pz.classList.remove('dim')}},true);
 
 /* ---------- panel ---------- */
 const css=document.createElement('style');css.textContent=`
@@ -267,66 +336,92 @@ const css=document.createElement('style');css.textContent=`
 #holoP .ruler{height:10px;margin:6px 0 2px;border:1px solid #7fe9ff;border-top:0;background:repeating-linear-gradient(90deg,rgba(127,233,255,.7) 0 1px,transparent 1px calc(100%/5))}
 #holoP [hidden]{display:none!important}
 #holoHinge{position:fixed;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(127,233,255,.35),rgba(0,0,0,.9));box-shadow:0 0 6px rgba(0,0,0,.8)}
-body.holo-pyr #labels,body.holo-pyr #hud>div:first-child,body.holo-pyr #bottom,body.holo-pyr .vig{opacity:0;pointer-events:none;transition:opacity .4s}
+#holoP .seg.sm button{min-height:34px;font-size:12.5px}
+#holoP .src{font-size:12px;color:#7fe9ff;margin:-2px 0 8px;min-height:16px}
+#holoP .hint2{font-size:12px;color:#9fc3cc;margin:-4px 0 8px;line-height:1.35}
+body.holo-win #hint,body.holo-table #hint{display:none!important}
+body.holo-win .vig,body.holo-table .vig,body.holo-pyr .vig{opacity:0}
+body.holo-pyr{background:#000}
+body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach{opacity:0!important;pointer-events:none!important;visibility:hidden}
+#holoPyr{position:fixed;inset:0;z-index:8;pointer-events:none}
+#holoPyr .sq{position:absolute;border:1px dashed rgba(127,233,255,.35);border-radius:2px;box-sizing:border-box;transition:opacity .8s}
+#holoPyr .sq::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(127,233,255,.5)}
+#holoPyr .ex{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);width:44px;height:44px;border-radius:50%;border:1px solid rgba(127,233,255,.4);background:rgba(0,0,0,.5);color:#bff6ff;font-size:24px;line-height:40px;pointer-events:auto;transition:opacity .8s;cursor:pointer}
+#holoPyr .pt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin:0;text-align:center;color:#7fe9ff;font-size:13px;transition:opacity .8s}
+#holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
 `;document.head.appendChild(css);
-const TIP={window:'Hold the phone like a window. Move your head (or tilt it, or move the mouse) and the map stays put inside the screen.',
- stage:'Half-open the phone like a small laptop: the bottom screen is the floor, the top one the back wall. Look down at about 40° and move your head.',
- pyramid:'Lay the phone flat in a dark room and stand a clear four-sided pyramid, point down, on the centre. View it from the side.'};
+const TIP={window:'Hold the phone like a window, about an arm’s length away. Move your head or tilt the phone: the map stays still in a room behind the glass, and the tall parts come through it.',
+ flat:'Lay the phone flat on a table with the bottom edge toward you, and look down at it from about 45°. The map stands on the screen. Tilt the phone or drag to walk around it.',
+ half:'Half-open the phone: one half is the floor and the other the back wall. Look into the corner and move your head.',
+ pyramid:'Turn the brightness up in a dark room, lay the phone flat and stand a clear four-sided pyramid, point down, on the dashed square. Look at it from the side.'};
 const P=document.createElement('div');P.id='holoP';P.className='gl';P.setAttribute('role','dialog');P.setAttribute('aria-label','Hologram settings');
 P.innerHTML=`<h3>Hologram</h3><button class="x" aria-label="Close">×</button><p class="tip"></p>
-<div class="seg" role="group" aria-label="Hologram mode"><button data-m="window">Window</button><button data-m="stage">Fold stage</button><button data-m="pyramid">Pyramid</button></div>
-<div class="fold"><div class="row"><span>Hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div>
-<label class="ck sim"><input type="checkbox"> Simulate fold<select aria-label="Split"><option value="v">Top / bottom</option><option value="h">Side by side</option></select></label><div class="st fs"></div></div>
-<label class="ck"><input type="checkbox" class="trk"> Head tracking (front camera)</label><div class="st ts"></div>
-<label class="ck"><input type="checkbox" class="fx"> Hologram light (scanlines, glow, dust)</label>
+<div class="seg" role="group" aria-label="Hologram mode"><button data-m="window">3D Window</button><button data-m="table">Tabletop</button><button data-m="pyramid">Pyramid</button></div>
+<div class="tb"><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
+<div class="row hr"><span>Hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
+<p class="src" aria-live="polite"></p>
+<label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label><div class="st ts"></div>
+<div class="row"><span>Depth</span><input type="range" min=".5" max="2.2" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
+<label class="ck"><input type="checkbox" class="fx"> Hologram light (scanlines and glow)</label>
 <div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off</button></div>
 <details><summary>Screen size</summary><div class="row"><span>px/mm</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div>Adjust until the bar is 5 cm long. Real size makes the depth correct.</div></details>`;
 document.body.appendChild(P);
-const q=s=>P.querySelector(s),hin=q('.fold input[type=range]'),sim=q('.sim input'),spl=q('.sim select'),trk=q('.trk'),fxc=q('.fx'),px=q('.px');
+const q=s=>P.querySelector(s),hin=q('.hr input'),trk=q('.trk'),fxc=q('.fx'),px=q('.px'),gn=q('.gn');
+const SRC={face:'Following your face',tilt:'Following the phone’s tilt',drag:'Following your finger',mouse:'Following the mouse',sway:'No motion sensor yet: drag on the map to look around',still:'Drag on the map to look around',debug:'Test input'};
 function ui(){
- q('.tip').textContent=TIP[S.mode];P.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
- const rs=realSegs();q('.fold').hidden=S.mode!='stage';hin.value=S.hinge;q('.fold output').textContent=hingeDeg()+'°';hin.disabled=hingeDeg()==180&&!!rs&&posture()=='continuous';
- sim.checked=S.sim||!rs;q('.sim').hidden=!!rs;spl.value=S.split;
- q('.fs').textContent=rs?`Fold detected${posture()?' ('+posture()+')':''}: ${rs[0].y!=rs[1].y?'floor + back wall':'two walls in a V'}`:'No fold detected, so the screen is split in two to try it.';
- trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';status()}
-function status(){const FT=window.FaceTrack,e=q('.ts');if(!e)return;
- e.textContent=!S.track?(coarse?'Off: tilt the phone to look around.':'Off: move the mouse to look around.'):!FT?'':
-  FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='denied'?'Camera refused: using tilt and mouse instead.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'Camera unavailable: using tilt and mouse.':'';
+ const fl=foldNow(),key=S.mode=='table'?fl:S.mode;
+ q('.tip').textContent=TIP[key];P.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
+ q('.tb').hidden=S.mode!='table';P.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==fl));
+ const ch=canHalf(),rs=realSegs();q('[data-f=half]').disabled=!ch;
+ q('.fh').textContent=!ch?(bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected.':'Stand it like a laptop: fold the top half up along the line.'):'';
+ q('.hr').hidden=fl!='half'||S.mode!='table';hin.value=S.hinge;q('.hr output').textContent=hingeDeg()+'°';
+ q('.tk').hidden=q('.ts').hidden=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';
+ trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';
+ gn.value=S.gain;q('.gno').textContent='×'+S.gain.toFixed(2);status()}
+function status(){const FT=window.FaceTrack,e=q('.ts');
+ q('.src').textContent=H.on&&S.mode!='pyramid'?SRC[src]||'':'';
+ if(!e)return;
+ e.textContent=!S.track?'Off: tilt the phone or drag to look around.':!FT?'':
+  FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='calibrating'?'Hold still, finding the centre…':FT.state=='denied'?'Camera not allowed here: using the phone’s tilt instead.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'Camera unavailable: using the phone’s tilt.':'';
  q('.cal').hidden=!(S.track&&FT&&FT.state=='tracking')}
-setInterval(()=>{if(P.classList.contains('on'))status()},700);
+setInterval(()=>{if(P.classList.contains('on'))status()},600);
 function show(on){P.classList.toggle('on',on);if(!on)return;ui();
  /* keep the panel on one screen of a dual-screen device, clear of the hinge */
  const rs=realSegs();P.style.maxHeight=P.style.width='';
- if(rs){const L=layout();if(L.kind=='laptop')P.style.maxHeight=Math.max(160,L.a.y+L.a.h-P.offsetTop-8)+'px';else P.style.width=Math.min(340,L.b.w-24)+'px'}}
-function setMode(m,quiet){S.mode=m;if(!quiet){auto=0;put('mode',m)}if(m=='stage'&&!realSegs()&&!S.sim){S.sim=true;put('sim',1)}c.fitNow();ui()}
+ if(rs){const L=halfLayout();if(L.kind=='laptop')P.style.maxHeight=Math.max(160,L.a.y+L.a.h-P.offsetTop-8)+'px';else P.style.width=Math.min(340,L.b.w-24)+'px'}}
+function askMotion(){try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission=='function')D.requestPermission().then(r=>{HO.motion=r}).catch(()=>{HO.motion='denied'});else HO.motion='granted'}catch(e){}}
+function setMode(m){S.mode=m;put('m3',m);c.fitNow();ui();
+ if(m=='pyramid')c.toast('Pyramid: tap × to leave',2600)}
+function setFold(f){S.fold=f;put('fold',f);c.fitNow();ui()}
 function setOn(on){
  H.on=on?1:0;put('',on?1:0);c.holoUI();c.ping(on?760:420);
- if(on){try{const D=window.DeviceOrientationEvent;if(D&&D.requestPermission)D.requestPermission().catch(()=>{})}catch(e){}
-  if(S.track)c.faceOn();if(posture()=='folded'&&realSegs()&&S.mode=='window'){auto=1;S.mode='stage'}}
+ if(on){askMotion();if(S.track)c.faceOn(true);if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
  else{c.faceOff();c.toast('Hologram off')}
  c.fitNow();ui()}
 P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.m){setMode(b.dataset.m);c.ping(600)}
+ else if(b.dataset.f){if(!b.disabled){setFold(b.dataset.f);c.ping(560)}}
  else if(b.classList.contains('x'))show(false);
  else if(b.classList.contains('off')){setOn(false);show(false)}
- else if(b.classList.contains('re')){if(window.FaceTrack)FaceTrack.recenter();H.tx=H.ty=0;H.b0=undefined;H.tilt=-99;c.toast('Re-centred')}
+ else if(b.classList.contains('re')){if(window.FaceTrack)FaceTrack.recenter();G.has=0;H.tx=H.ty=0;c.toast('Re-centred')}
  else if(b.classList.contains('cal')){const FT=window.FaceTrack;if(FT&&FT.mm0>0){FT.kd=clamp(350/FT.mm0,.4,2.5);put('kd',FT.kd.toFixed(3));c.toast('Distance calibrated')}}});
-hin.oninput=()=>{S.hinge=+hin.value;put('hinge',S.hinge);q('.fold output').textContent=hingeDeg()+'°'};
-sim.onchange=()=>{S.sim=sim.checked;put('sim',S.sim?1:0);if(!S.sim&&!realSegs()&&S.mode=='stage')setMode('window');ui()};
-spl.onchange=()=>{S.split=spl.value;put('split',S.split)};
-trk.onchange=()=>{S.track=trk.checked;put('track',S.track?1:0);if(H.on){if(S.track)c.faceOn();else c.faceOff()}status()};
+hin.oninput=()=>{S.hinge=+hin.value;put('hinge',S.hinge);q('.hr output').textContent=hingeDeg()+'°'};
+trk.onchange=()=>{S.track=trk.checked;put('trk3',S.track?1:0);if(H.on){if(S.track)c.faceOn(true);else c.faceOff()}status()};
 fxc.onchange=()=>{S.fx=fxc.checked;put('fx',S.fx?1:0)};
-px.oninput=()=>{S.pxmm=+px.value;put('pxmm',S.pxmm);q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px'};
-addEventListener('keydown',e=>{if(e.key=='Escape'&&P.classList.contains('on'))show(false)});
-/* the hologram button: first tap turns it on and opens the panel, later taps open and close the panel */
-const hb=$('#holo');if(hb)hb.onclick=()=>{if(!H.on){setOn(true);show(true)}else show(!P.classList.contains('on'))};
-if(H.on&&S.track)c.faceOn(true);
-if(H.on&&posture()=='folded'&&realSegs()&&S.mode=='window'){auto=1;S.mode='stage'}
+gn.oninput=()=>{S.gain=+gn.value;put('gain',S.gain);q('.gno').textContent='×'+S.gain.toFixed(2)};
+px.oninput=()=>{S.pxmm=+px.value;put('pxmm3',S.pxmm);q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px'};
+addEventListener('keydown',e=>{if(e.key=='Escape'){if(P.classList.contains('on'))show(false);else if(pyrOn)setMode('window')}});
+/* the hologram button: first tap turns it on and opens the panel, later taps open and close the panel.
+   The tap is also what lets Safari ask for the motion sensor and the camera. */
+const hb=$('#holo');if(hb)hb.onclick=()=>{if(!H.on){setOn(true);show(true)}else{askMotion();show(!P.classList.contains('on'))}};
+/* hologram left on from last time: Safari needs a fresh tap before it gives motion or camera access */
+if(H.on){if(S.track&&!(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission))c.faceOn(true);
+ const once=()=>{removeEventListener('pointerup',once,true);if(!H.on)return;askMotion();if(S.track&&window.FaceTrack&&!FaceTrack.live)c.faceOn(true)};addEventListener('pointerup',once,true)}
 
 /* test hooks (?debug): _atlas.head(dx,dy,mm) pins the eye; _atlas.holo.set({...}) changes settings */
 HO.head=(x,y,z)=>{dbg=x===undefined?null:{x:+x||0,y:+y||0,z:+z||Dnom}};
 HO.set=o=>{const n=Object.assign({},o);delete n.on;Object.assign(S,n);if(o.on!==undefined&&!!o.on!==!!H.on)setOn(!!o.on);c.fitNow();ui()};
-HO.panel=show;
+HO.panel=show;HO.ori=onOri;
 if(A.debug)setTimeout(()=>{if(window._atlas){_atlas.head=HO.head;_atlas.holo=HO}},0);
 HO.ok=true};
 })();

@@ -10,7 +10,7 @@ A 3D hologram map app built for foldable phones. It shows glowing 3D terrain, re
 - **Dubai:** Overview, Downtown, Marina & Palm, Old Dubai & Creek
 - **Abu Dhabi:** Overview, Corniche & Al Maryah, Saadiyat, Yas, Sheikh Zayed Grand Mosque
 
-Styles: Real, Paper, Fantasy, Cocoa and Wine. Hologram modes: Window, Fold stage and Pyramid (see `docs/hologram.md`).
+Styles: Real, Paper, Fantasy, Cocoa and Wine. Hologram modes: 3D Window, Tabletop (flat, or half-folded like a laptop) and Pyramid, made for foldables used folded or unfolded, upright or sideways (see `docs/hologram.md`). The fantasy layer has 100 original creatures, 24 to 26 per region.
 
 ## Running it
 
@@ -27,7 +27,7 @@ It also installs as a PWA (see `manifest.webmanifest`).
 - `index.html`: the app page
 - `engine.js`, `face.js`, `fantasy.js`, `info.js`: the app's scripts
 - `data/`: terrain and landmark data for each area
-- `photos/`: landmark photos (the creature pictures in it are no longer used: creatures are drawn live in 3D)
+- `photos/`: ground-level landmark photos (creatures are drawn live in 3D, so they have no pictures)
 - `holo.js`: hologram projection and modes
 - `lib/`, `face/`: vendored three.js and face-tracking model
 - `docs/`: hologram notes and the upgrade log

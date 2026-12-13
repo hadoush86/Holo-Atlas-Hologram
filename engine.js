@@ -911,7 +911,7 @@ const des={az:.4,el:.55,dist:8,tgt:new V3(0,.5,0)},cam_={az:.4,el:.2,dist:14,tgt
 let fit=8,idle=99,focused=-1;const vo={x:0,y:0,set:0};if(A.debug)window._des=des;
 function resize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h);if(comp){comp.setPixelRatio(PR);comp.setSize(w,h)}
  checkFold()}
-function fitNow(){const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);fit=Math.max(3.45/Math.tan(hf),2.7/(Math.tan(vf)*(Z.free||1)))*(typeof H!='undefined'&&H.on?1.32:1);if(focused<0)des.dist=fit}
+function fitNow(){const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);fit=Math.max(3.45/Math.tan(hf),2.7/(Math.tan(vf)*(Z.free||1)));if(focused<0)des.dist=fit}
 const ptr=new Map();let pin0=0,dist0=0;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});idle=0;if(ptr.size==2){const[a,b]=[...ptr.values()];pin0=Math.hypot(a.x-b.x,a.y-b.y);dist0=des.dist}});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idle=0;
@@ -925,7 +925,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();idle=0;seen('zoom');des.dist=
 const H={pop:1.45,z:1,on:0,x:0,y:0,tx:0,ty:0,hov:-99,tilt:-99,tx0:0,ty0:0,box:null};
 try{H.on=localStorage.getItem(A.key+'-holo')==='1'?1:0}catch(e){}if(A.debug)window._H=H;
 addEventListener('pointermove',e=>{if(!H.on||e.pointerType!='mouse'||e.buttons)return;H.tx=clamp((e.clientX/innerWidth-.5)*2.2,-1,1);H.ty=clamp(-(e.clientY/innerHeight-.5)*2.2,-1,1);H.hov=performance.now()});
-addEventListener('deviceorientation',e=>{if(!H.on||e.gamma==null)return;if(H.tilt<0){H.b0=e.beta}H.tilt=performance.now();H.tx=clamp(e.gamma/22,-1,1);H.ty=clamp((e.beta-H.b0)/-22,-1,1)});
+addEventListener('deviceorientation',e=>{if(!H.on||e.gamma==null||window.HOLO&&HOLO.ok)return;if(H.tilt<0){H.b0=e.beta}H.tilt=performance.now();H.tx=clamp(e.gamma/22,-1,1);H.ty=clamp((e.beta-H.b0)/-22,-1,1)});
 function holoBox(){const g=[],n=6,P=(a,b)=>g.push(...a,...b);
  for(let i=0;i<=n;i++){const t=-1+2*i/n,z=-i/n;
   P([t,-1,0],[t,-1,-1]);P([t,1,0],[t,1,-1]);P([-1,t,0],[-1,t,-1]);P([1,t,0],[1,t,-1]);
@@ -985,7 +985,8 @@ async function faceOn(quiet){const FT=window.FaceTrack,fc=$('#fcam');if(!quiet){
  const ok=await FT.start();if(!H.on){FT.stop();return}
  if(ok){fc.hidden=false;FT.attach(fc.querySelector('canvas'));longToast('Face tracking on · move your head to look around the map. Tap the camera preview to switch cameras',4500)}
  else{fc.hidden=true;const inFrame=window.top!==window;
-  longToast(FT.state=='denied'&&inFrame?'The Claude app blocks the camera here. Tap “Open for face tracking” in the info sheet, or drag to peek':FT.state=='denied'?'Camera permission was refused. Allow it in Settings › Safari › Camera, or drag to peek':'Face tracking unavailable ('+FT.err+'). Drag to peek instead',6000)}}
+  /* the hologram panel already says when the camera can't be used, so only the old path shows a toast */
+  if(!(quiet&&window.HOLO&&HOLO.ok))longToast(FT.state=='denied'&&inFrame?'The Claude app blocks the camera here. Tap “Open for face tracking” in the info sheet, or drag to peek':FT.state=='denied'?'Camera permission was refused. Allow it in Settings › Safari › Camera, or drag to peek':'Face tracking unavailable ('+FT.err+'). Drag to peek instead',6000)}}
 function faceOff(){const FT=window.FaceTrack;if(FT)FT.stop();$('#fcam').hidden=true}
 $('#fcam').onclick=async()=>{const FT=window.FaceTrack;if(!FT)return;if(FT.devs.length>1){await FT.next();longToast('Camera: '+(FT.label||'next'),2500)}else{FT.recenter();toast('Re-centred')}};
 {const lk=$('#facelink');if(lk){lk.href=location.href.split('#')[0]+'#'+(location.hash.slice(1)||'');lk.hidden=window.top===window}}
@@ -1094,13 +1095,14 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  {const on=card.classList.contains('on'),fd=document.body.classList.contains('folded')&&!document.body.classList.contains('short');const tx=on&&!fd?(card.offsetWidth+16)/2:0,ty=on&&fd?Math.min(card.offsetHeight,innerHeight*.6)*.33:-(Z.cy||0);
   vo.x+=(tx-vo.x)*Math.min(1,dt*5);vo.y+=(ty-vo.y)*Math.min(1,dt*5);const w=innerWidth,h=innerHeight;
   if(Math.abs(vo.x)>.5||Math.abs(vo.y)>.5){cam.setViewOffset(w,h,vo.x,vo.y,w,h);vo.set=1}else if(vo.set){cam.clearViewOffset();vo.set=0}}
- {const now=performance.now(),k=1-Math.exp(-dt*6);
+ if(window.HOLO&&HOLO.ok)HOLO.frame(performance.now(),dt);   /* holo.js owns the eye input and the projection */
+ else{const now=performance.now(),k=1-Math.exp(-dt*6);
   const FT=window.FaceTrack,rdt=Math.min(1,(now-(H.pt||now))/1000);H.pt=now;const face=H.on&&FT&&FT.live&&now-FT.last<Math.max(1200,rdt*2500);H.face=face;
   if(face&&!H.drag){const tx_=Math.tan(cam.fov*PI/360)*cam.aspect,ty_=Math.tan(cam.fov*PI/360);H.tx=clamp(FT.ax/(.55*tx_)*.8,-1.1,1.1);H.ty=clamp(FT.ay/(.55*ty_)*.8,-1.1,1.1);const kf=1-Math.exp(-rdt*12);H.x+=(H.tx-H.x)*kf;H.y+=(H.ty-H.y)*kf}
   H.z+=(((face?clamp(FT.z,.7,1.4):1))-H.z)*(face?1-Math.exp(-rdt*8):k);
   if(H.on&&!H.drag&&!face&&!reduce&&now-H.hov>2500&&now-H.tilt>1500){const t=time;H.tx=Math.sin(t*.55)*.62;H.ty=Math.sin(t*.37+.8)*.32}
   H.amt=(H.amt||0)+((H.on?1:0)-(H.amt||0))*k;  H.x+=((H.on?H.tx:0)-H.x)*k;H.y+=((H.on?H.ty:0)-H.y)*k;
-  if(window.HOLO&&HOLO.ok)HOLO.frame(now,dt,face);else{
+  {
   if(H.on&&!H.box)H.box=holoBox();
   if(H.box){const bm=H.box.material;bm.opacity+=((H.on?(style==2||style==4?.22:.34):0)-bm.opacity)*k;H.box.visible=bm.opacity>.01}
   if(H.on||Math.abs(H.x)+Math.abs(H.y)>.002){const w=innerWidth,h=innerHeight,d=cam_.dist,Pp=d*(1+(H.pop-1)*H.amt),hs=Pp*Math.tan(cam.fov*PI/360),ws=hs*cam.aspect;

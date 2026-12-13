@@ -1,5 +1,5 @@
 /* Fantasy world: an imagined, enchanted version of each real map.
-   Twenty original creatures live here, each found in one place only and each drawn from a real animal, plant or
+   A hundred original creatures live here, each found in one place only and each drawn from a real animal, plant or
    legend of that place: six in the Seychelles, six around the Cape, four in Dubai and four in Abu Dhabi. Tapping one
    opens its page in the traveller's field journal, with a live 3D figure lit for the hour it is usually seen.
    They are built in code from smooth lathed bodies, rim-lit skins and glowing markings, and each carries its own
@@ -546,7 +546,587 @@ const J={
   sig:'M3 13c2-3 6-4 10-3s6 0 8-2c-1 3-2 5-5 6-4 1-9 2-13-1zM5 20c1-2 1-4 0-6M9 20c1-2 0-3-1-5M19 20c-1-2-1-4 0-6',
   x:'Sailors called it Arous al-Bahr, the bride of the sea. It grazes the seagrass meadows beyond the Corniche at dawn, trailing ribbons of green from its back, and where it has fed the meadow grows back thicker. Fishermen still lift their nets when they see green ribbons in the water.',
   d:'Dugongs graze on seagrass and are thought to lie behind many mermaid stories. Abu Dhabi’s waters hold the world’s second-largest dugong population, after Australia’s.'}};
+/* ---------- eighty more creatures, built from body plans ---------- */
+/* ---------- the wider bestiary: eighty more creatures, each built from a body plan and its own traits ---------- */
+const PAT={none:()=>0,
+ spots:(x,y,z)=>sm(.6,.7,noise3(x*7+1.3,y*7+.7,z*7)),
+ stripes:(x,y,z)=>Math.pow(Math.max(0,Math.sin(z*16)),6)*sm(-.05,.12,y),
+ line:(x,y,z)=>sm(.05,0,Math.abs(y))*sm(.08,.16,Math.abs(x)),
+ veins:(x,y,z)=>Math.pow(Math.max(0,1-Math.abs(noise3(x*5,y*5,z*5)-.5)*9),3),
+ rings:(x,y,z)=>Math.pow(Math.max(0,Math.sin(z*22)),10),
+ dots:(x,y,z)=>sm(.07,0,Math.abs(x))*Math.pow(Math.max(0,Math.sin(z*18)),4)*sm(0,.08,y),
+ belly:(x,y,z)=>sm(0,-.12,y)};
+const patOn=(o,f)=>{if(f&&f!==PAT.none)attr(o.geometry,(x,y,z)=>f(x*o.scale.x,y*o.scale.y,z*o.scale.z));return o};
+function mats(P){const g=P.g;return{m:sk(P.c,{r:P.r??.6,m:P.mt??0,rim:P.rim??g,ri:P.ri??.45,g:1,glow:g,gi:1.1}),m2:sk(P.k??P.c,{r:.72,m:P.mt??0,rim:g,ri:.3}),
+ w:sk(P.w??P.c,{ds:1,r:.6,rim:g,ri:.9,rp:1.6,op:P.wo}),gm:gw(g),ga:ga(g,.5),dk:sk(0x14110e,{r:.5})}}
+const eyes2=(p,x,y,z,r,iris,o)=>[eye(p,-x,y,z,r,iris,V(0,y,0),o),eye(p,x,y,z,r,iris,V(0,y,0),o)];
+/* a horn, antler or crystal on one side (s = -1 or 1) */
+function horn(p,M,k,l,x,y,z,s){
+ if(k=='straight'||k=='uni'){const o=cone(p,k=='uni'?M.gm:M.m2,l*.11,l,x,y,z,-.45,0,-s*.28,8);if(k=='uni')halo(p,M.gm.color,l*1.2,.4,x,y+l*.8,z-l*.3);return}
+ if(k=='crystal'){cone(p,M.gm,l*.16,l,x,y,z,-.35,0,-s*.35,5);cone(p,M.gm,l*.1,l*.55,x+s*l*.12,y,z-l*.1,-.6,0,-s*.8,5);return}
+ const pts=[];
+ if(k=='curve')for(let i=0;i<=5;i++){const a=i/5;pts.push(V(x+s*a*l*.35,y+a*l*.75-a*a*l*.25,z-a*l*.55-a*a*l*.3))}
+ else if(k=='lyre')for(let i=0;i<=5;i++){const a=i/5;pts.push(V(x+s*l*.28*Math.sin(a*PI*.9),y+a*l,z-a*l*.25+Math.sin(a*PI)*l*.1))}
+ else if(k=='spiral')for(let i=0;i<=8;i++){const a=i/8,an=a*PI*1.6;pts.push(V(x+s*(a*l*.35+Math.sin(an)*l*.15*a),y+Math.cos(an)*l*.22*a+a*l*.3,z-Math.sin(an)*l*.3*a))}
+ else{/* antler */for(let i=0;i<=4;i++){const a=i/4;pts.push(V(x+s*a*l*.4,y+a*l,z-a*l*.3))}
+  for(const [j,dx,dy,dz] of [[1,.25,.35,.15],[2,.3,.3,-.1],[3,-.1,.35,.15]]){const a=pts[j];stick(p,M.m2,l*.04,l*.02,a,V(a.x+s*dx*l,a.y+dy*l,a.z+dz*l),5);if(M.tip)ell(p,M.gm,l*.05,l*.05,l*.05,a.x+s*dx*l,a.y+dy*l,a.z+dz*l,8)}}
+ for(let i=0;i<pts.length-1;i++){const k0=1-i/pts.length,k1=1-(i+1)/pts.length;stick(p,M.m2,l*.09*k0+.006,l*.09*k1+.004,pts[i],pts[i+1],7)}
+ if(M.tip)ell(p,M.gm,l*.06,l*.06,l*.06,pts[pts.length-1].x,pts[pts.length-1].y,pts[pts.length-1].z,8)}
+/* features along a back: f = kind, n = count, top(z) = the height of the back at z */
+function backF(p,M,P,f,n,z0,z1,top,X){
+ for(let i=0;i<n;i++){const a=n>1?i/(n-1):.5,z=z0+(z1-z0)*a,y=top(z),s=P.bs??1,k=.7+.3*Math.sin(a*PI);
+  if(f=='spines')cone(p,M.m2,.06*s*k,.28*s*k,0,y-.03,z,-.35,0,0,6);
+  else if(f=='crystals'){const o=cone(p,M.gm,.07*s*k,.3*s*k*(1+.4*hash(i+P.c%97)),(hash(i*3+1)-.5)*.12,y-.04,z,-.25+hash(i)*.3,0,(hash(i*5)-.5)*.6,5);X.push(t=>o.material.color.setScalar(1).multiplyScalar(1));}
+  else if(f=='leaves')leaf(p,M.m2,.38*s*k,.1*s,0,y-.02,z,V((hash(i)-.5)*.8,1,-.4));
+  else if(f=='moss')ell(p,M.m2,.16*s*k,.08*s,.14*s,(hash(i)-.5)*.2,y,z,10);
+  else if(f=='flowers'){ell(p,M.m2,.05*s,.04*s,.05*s,(hash(i)-.5)*.25,y+.02,z,8);const o=ell(p,M.gm,.035*s,.035*s,.035*s,(hash(i)-.5)*.25,y+.06,z,8);X.push(t=>pulse(o,1+.3*Math.sin(t*3+i)))}
+  else if(f=='pitchers'){const x=(i%2?1:-1)*.14,pp=piv(p,x,y-.04,z);pp.rotation.z=-x*1.5;cyl(pp,M.m2,.045*s,.08*s,.3*s,0,0,0,0,0,0,10);const lid=ell(pp,M.gm,.07*s,.02,.07*s,0,.3*s,0,10);X.push(t=>lid.position.y=.3*s+.02*Math.sin(t*2+i))}
+  else if(f=='sail'){const o=mk(fanGeo(.32*s*k,1.1,.04).rotateY(PI/2),M.w);o.position.set(0,y-.05,z);p.add(o)}}}
+/* a tail: chain of pivots so it can sway; returns the pivots */
+function tailOf(b,M,P,y,z){const k=P.tail||'thin',n=k=='curl'?7:3,sl=(P.tl||.7)/n,R0=(P.tr||.09),Q=[];let pr=piv(b,0,y,z);pr.rotation.x=P.tu??.25;Q.push(pr);
+ for(let i=0;i<n;i++){const r0=R0*(1-i/n*.75),r1=R0*(1-(i+1)/n*.75);cyl(pr,k=='bushy'?M.m2:M.m,r0,r1,sl,0,0,0,-PI/2,0,0,8);const nx=piv(pr,0,0,-sl);if(k=='curl')nx.rotation.x=-.42;Q.push(nx);pr=nx}
+ if(k=='orb'){const o=ell(pr,M.gm,R0*1.6,R0*1.6,R0*1.6,0,0,0,10);halo(pr,M.gm.color,R0*9,.5)}
+ else if(k=='fan'){const o=mk(fanGeo(.35,1.2,.05).rotateX(-PI/2),M.w);o.rotation.z=PI/2;pr.add(o)}
+ else if(k=='flame')for(let i=0;i<3;i++)cone(pr,M.ga,R0*1.4,R0*7*(1-i*.25),0,0,0,-PI/2-.3+i*.3,0,0,6);
+ else if(k=='bushy')ell(pr,M.m2,R0*2,R0*2,R0*4,0,0,R0*1.5,12);
+ else if(k=='club')ell(pr,M.m2,R0*2.2,R0*1.8,R0*2.4,0,0,0,10);
+ else if(k=='leaf')leaf(pr,M.m2,.4,.14,0,0,0,V(0,.3,-1));
+ return Q}
+const BP={};
+/* four (or six) legs: antelope, cat, lizard, frog, elephant... */
+BP.quad=(b,P,X)=>{const M=mats(P),L=P.L||1.3,H=P.H??.55,R=P.R||.34,hs=P.hs||.28,by=H+R*.55,pf=PAT[P.pat||'spots'];if(P.tip)M.tip=1;
+ bod(b,M.m,L,t=>R*Math.pow(Math.sin(PI*(.05+.9*t)),.55),0,by,0,P.bw||1,.92,18,14,pf);
+ const lp=P.legs==6?[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]:[[-1,-1],[1,-1],[-1,1],[1,1]];
+ const LG=H>.05?lp.map(([x,z])=>leg(b,M.m2,x*R*(P.lx||.62),H,z*L*(P.lz||.3),H*.52,H*.5,R*.2*(P.lw||1))):[];
+ if(P.frog)for(const s of[-1,1]){const t=piv(b,s*R*.8,by-R*.3,-L*.3);ell(t,M.m2,R*.35,R*.5,R*.7,0,0,0,10);ell(t,M.m2,R*.2,R*.12,R*.5,s*R*.1,-R*.55,R*.2,8)}
+ const nr=P.nr??.6,nl=P.nl??.42,nk=piv(b,0,by+R*.25,L*.4);nk.rotation.x=nr;if(nl>.05)cyl(nk,M.m,R*.5,R*.36,nl,0,0,0,0,0,0,12);
+ const hd=piv(nk,0,nl,0);hd.rotation.x=-nr;const hp=patOn(ell(hd,M.m,hs,hs*.88,hs*1.05,0,0,0,18),pf);
+ const sn=P.sn??.55;if(sn>0){ell(hd,M.m,hs*.55,hs*.48,hs*sn,0,-hs*.18,hs*.7,14);ell(hd,M.dk,hs*.16,hs*.1,hs*.08,0,-hs*.08,hs*(.7+sn*.95),8)}
+ const E=eyes2(hd,hs*.55,hs*.28,hs*.6,hs*(P.er||.2),P.e||0xffd060,{slit:P.slit});
+ if(P.ears=='long')for(const s of[-1,1]){const p=piv(hd,s*hs*.5,hs*.65,-hs*.2);p.rotation.set(-.4,0,-s*.45);ell(p,M.m2,hs*.16,hs*.75,hs*.08,0,hs*.6,0,10)}
+ if(P.ears=='round')for(const s of[-1,1])ell(hd,M.m2,hs*.3,hs*.3,hs*.08,s*hs*.62,hs*.7,-hs*.1,12);
+ if(P.ears=='big')for(const s of[-1,1]){const o=ell(hd,M.m2,hs*.9,hs*1.1,hs*.06,s*hs*.95,hs*.05,-hs*.25,14);o.rotation.y=-s*.5;X.push(t=>o.rotation.y=-s*(.5+.15*Math.sin(t*1.3)))}
+ if(P.horn)for(const s of P.horn=='uni'?[0]:[-1,1])horn(hd,M,P.horn,P.hl||hs*2,s*hs*.42,hs*.6,hs*.2,s||1);
+ if(P.trunk){const T0=[];let pr=piv(hd,0,-hs*.25,hs*.85);for(let i=0;i<5;i++){cyl(pr,M.m,hs*.28*(1-i*.13),hs*.28*(1-(i+1)*.13),hs*.4,0,0,0,PI/2+.35,0,0,10);const nx=piv(pr,0,-hs*.4*Math.sin(.35),hs*.4*Math.cos(.35));T0.push(pr);pr=nx}
+  X.push(t=>T0.forEach((p,i)=>p.rotation.x=.25+Math.sin(t*1.4-i*.6)*.12*i));for(const s of[-1,1])cone(hd,M.gm,hs*.07,hs*.9,s*hs*.35,-hs*.45,hs*.75,PI/2-.2,0,0,8)}
+ if(P.mane)feathers(nk,M.m2,Array.from({length:14},(_,i)=>{const a=i/14*TAU;return[Math.cos(a)*R*.42,nl*.75+(hash(i)-.5)*.1,Math.sin(a)*R*.42,V(Math.cos(a),.3,Math.sin(a)-.6),R*1.2,R*.28,.15]}),8);
+ if(P.whisk)for(const s of[-1,1])for(let i=0;i<3;i++)stick(hd,M.gm,.008,.004,V(s*hs*.3,-hs*.15,hs*1.05),V(s*hs*1.1,-hs*.2+i*hs*.12,hs*.9),4);
+ if(P.casque)cone(hd,M.m2,hs*.45,hs*.9,0,hs*.4,-hs*.3,-1.1,0,0,4);
+ if(P.hump)patOn(ell(b,M.m,R*.55,R*.6,L*.18,0,by+R*.85,0,14),pf);
+ if(P.shell){const o=mk(new T.SphereGeometry(1,22,10,0,TAU,0,PI/2),M.m2);o.scale.set(R*1.25,R*1.1,L*.55);o.position.y=by+R*.05;b.add(o);patOn(o,PAT.veins)}
+ if(P.tree){cyl(b,M.dk,.05,.035,.5,0,by+R*.6,0);for(const [x,y,z,r] of [[0,.62,0,.3],[.18,.5,.1,.2],[-.16,.52,-.08,.22],[.05,.78,-.05,.2]])ell(b,M.m2,r,r*.8,r,x,by+R*.6+y,z,12);for(let i=0;i<5;i++){const o=ell(b,M.gm,.03,.03,.03,(hash(i)-.5)*.5,by+R*.6+.45+hash(i*3)*.4,(hash(i*7)-.5)*.5,6);X.push(t=>pulse(o,.7+.5*Math.sin(t*2+i*1.7)))}}
+ if(P.back)backF(b,M,P,P.back,P.bn||6,L*.32,-L*.36,z=>by+R*.88*Math.pow(Math.max(0,Math.sin(PI*(.05+.9*(z/L+.5)))),.55),X);
+ if(P.wings){const W=[1,-1].map(s=>{const sh=piv(b,s*R*.6,by+R*.6,L*.15),ip=[[0,.2],[.7,.35],[1.25,.05],[1.1,-.3],[.6,-.25],[.35,-.5],[0,-.35]];flat(sh,M.w,s>0?ip:mirror(ip));return{sh,s}});
+  X.push(t=>W.forEach(w=>w.sh.rotation.z=w.s*(.35+Math.sin(t*2.2)*.3)))}
+ let Q=[];if(P.tail!=='none')Q=tailOf(b,M,P,by+R*.1,-L*.46);
+ const f=P.gf||4.5;return(t,dt,c)=>{if(LG.length)gait(LG,t,f,P.ga??.38,.5);c.b.position.y+=Math.abs(Math.sin(t*f))*.02*c.u*(P.hop||1);
+  hd.rotation.y=Math.sin(t*.55)*.35;nk.rotation.x=nr+Math.sin(t*1.1)*.06;Q.forEach((p,i)=>{if(i)p.rotation.y=Math.sin(t*2-i*.7)*.25})
+  M.m.userData.u.uGlI.value=1+.5*Math.sin(t*1.5);blink(E,t,P.bk||.3);X.forEach(fn=>fn(t,dt,c))}};
+/* two legs: guardians, tree-walkers, lamp-bearers */
+BP.bip=(b,P,X)=>{const M=mats(P),H=P.H||.6,R=P.R||.3,tall=P.tall||1.3,hs=P.hs||.24,pf=PAT[P.pat||'veins'];if(P.tip)M.tip=1;
+ if(P.rock){M.m.flatShading=true;M.m2.flatShading=true}const sg=P.rock?6:16;
+ const LG=[-1,1].map(s=>leg(b,M.m2,s*R*.5,H,0,H*.52,H*.5,R*.25));
+ const ty=H+R*tall*.85,to=patOn(ell(b,M.m,R,R*tall,R*.75,0,ty,0,sg),pf);
+ const hd=piv(b,0,ty+R*tall*.95+hs*.6,R*.08);
+ if(P.head=='clock'){const d=mk(new T.CylinderGeometry(hs*1.1,hs*1.1,hs*.35,28).rotateX(PI/2),M.m2);hd.add(d);const face=ell(hd,M.gm,hs*.95,hs*.95,.01,0,0,hs*.18,24);face.material=gw(0xfff6dc);
+  const hand=[.75,.5].map((l,i)=>{const p=piv(hd,0,0,hs*.2);const o=mk(new T.BoxGeometry(hs*.07,hs*l,hs*.03).translate(0,hs*l/2,0),M.dk);p.add(o);return p});X.push(t=>{hand[0].rotation.z=-t*1.2;hand[1].rotation.z=-t*.1});
+  for(let i=0;i<12;i++){const a=i/12*TAU;ell(hd,M.dk,hs*.04,hs*.04,.01,Math.cos(a)*hs*.8,Math.sin(a)*hs*.8,hs*.2,6)}}
+ else if(P.head=='tower'){mk;cyl(hd,M.m,hs*.7,hs*.6,hs*1.6,0,-hs*.5,0,0,0,0,4);for(const s of[-1,1])ell(hd,M.dk,hs*.3,hs*.4,.02,s*hs*.55*0,hs*.6,s*hs*.55,8);
+  const E2=eyes2(hd,hs*.25,hs*.3,hs*.55,hs*.14,P.e);X.push(t=>blink(E2,t,.6));ell(hd,M.gm,hs*.5,hs*.05,hs*.5,0,hs*1.15,0,4)}
+ else{patOn(ell(hd,M.m,hs,hs*1.05,hs*.95,0,0,0,sg),pf);const E=eyes2(hd,hs*.42,hs*.15,hs*.75,hs*.2,P.e||0xffd060);X.push(t=>blink(E,t,P.bk||.45));if(P.sn)ell(hd,M.m2,hs*.5,hs*.4,hs*.5,0,-hs*.35,hs*.6,12)}
+ if(P.horn)for(const s of[-1,1])horn(hd,M,P.horn,P.hl||hs*1.8,s*hs*.5,hs*.6,0,s);
+ if(P.crown=='leaves')feathers(hd,M.m2,Array.from({length:9},(_,i)=>{const a=i/9*TAU;return[Math.cos(a)*hs*.6,hs*.7,Math.sin(a)*hs*.6,V(Math.cos(a),1.4,Math.sin(a)),hs*1.5,hs*.4,.12]}),8);
+ if(P.crown=='tree'){for(const [x,y,z,r] of [[0,1.4,0,1.2],[.7,1.1,.2,.8],[-.7,1.15,-.1,.85],[.1,1.9,-.2,.8]])patOn(ell(hd,M.m2,hs*r,hs*r*.8,hs*r,hs*x,hs*y,hs*z,12),PAT.spots)}
+ if(P.crown=='crystal')for(let i=0;i<5;i++)cone(hd,M.gm,hs*.14,hs*(.7+hash(i)*.6),(i-2)*hs*.25,hs*.6,-hs*.1,-.2,0,-(i-2)*.25,5);
+ if(P.hood){const o=mk(new T.SphereGeometry(1,18,10,0,TAU,0,PI*.62),M.m2);o.scale.set(hs*1.25,hs*1.3,hs*1.25);o.rotation.x=-.25;hd.add(o)}
+ const AR=[-1,1].map(s=>{const sh=piv(b,s*R*1.02,ty+R*tall*.55,0);cyl(sh,M.m2,R*.2,R*.15,R*tall*1.1,0,-R*tall*1.1,0,0,0,0,10);const hn=ell(sh,M.m2,R*.2,R*.22,R*.2,0,-R*tall*1.15,0,10);return{sh,s}});
+ if(P.held){const hp=piv(AR[1].sh,0,-R*tall*1.2,R*.15);
+  if(P.held=='lantern'||P.held=='staff'){if(P.held=='staff')cyl(hp,M.dk,.025,.025,1,0,-.4,0);const lp=piv(hp,0,P.held=='staff'?.65:-.25,0);if(P.held=='lantern')stick(hp,M.dk,.01,.01,V(0,0,0),V(0,-.15,0),4);
+   cyl(lp,M.dk,.09,.09,.04,0,.13,0,0,0,0,6);const g=ell(lp,M.gm,.08,.11,.08,0,.06,0,10);halo(lp,M.gm.color,1.1,.55,0,.06,0);X.push(t=>{pulse(g,1+.1*Math.sin(t*6));lp.rotation.z=Math.sin(t*2)*.15})}
+  else if(P.held=='orb'){const g=ell(hp,M.gm,.12,.12,.12,0,0,.1,12);halo(hp,M.gm.color,1.3,.55,0,0,.1)}}
+ if(P.cape){const o=streamer(b,M.w,R*1.6,R*tall*2.2,10,0,ty+R*tall*.85,-R*.75);o.rotation.x=PI/2-.15;X.push(t=>o.wave(t,R*.25,2.5,0,.6))}
+ const f=P.gf||3.2;return(t,dt,c)=>{gait(LG,t,f,.42,.62);c.b.position.y+=Math.abs(Math.sin(t*f))*.03*c.u;to.rotation.z=Math.sin(t*f)*.04;
+  AR.forEach((a,i)=>a.sh.rotation.x=Math.sin(t*f+(i?0:PI))*(P.held&&i?.12:.4));hd.rotation.y=Math.sin(t*.5)*.4;M.m.userData.u.uGlI.value=1+.5*Math.sin(t*1.3);X.forEach(fn=>fn(t,dt,c))}};
+/* fliers with feathered wings */
+BP.bird=(b,P,X)=>{const M=mats(P),R=P.R||.22,L=P.L||.85,sp=P.span||1.3,pf=PAT[P.pat||'none'];
+ bod(b,M.m,L,t=>R*Math.pow(Math.sin(PI*Math.min(1,.06+t*.98)),.6),0,0,0,1,.92,16,12,pf);
+ const hd=piv(b,0,R*.45,L*.48);patOn(ell(hd,M.m,R*.72,R*.7,R*.78,0,0,0,16),pf);
+ cone(hd,M.m2,R*.2,R*(P.bl||1),0,-R*.08,R*.55,PI/2+(P.bc||0),0,0,8);const E=eyes2(hd,R*.42,R*.18,R*.45,R*(P.er||.17),P.e||0x2a1a10);
+ if(P.crest)feathers(hd,M.m2,Array.from({length:5},(_,i)=>[0,R*.5,-R*.1-i*R*.08,V((i-2)*.15,1,-1.2),R*1.4,R*.18,.1]),8);
+ if(P.face)ell(hd,M.m2,R*.68,R*.62,R*.15,0,0,R*.62,16);
+ const W=[1,-1].map(s=>{const sh=piv(b,s*R*.65,R*.25,L*.08),ip=[[0,.16],[sp*.55,.12],[sp*.5,-.3],[0,-.32]].map(([x,z])=>[x,z*(P.wd||1)]);flat(sh,M.w,s>0?ip:mirror(ip));
+  const wr=piv(sh,s*sp*.52,0,0),op=[[0,.1],[sp*.38,-.02],[sp*.62,-.2],[sp*.4,-.34],[0,-.28]].map(([x,z])=>[x,z*(P.wd||1)]);flat(wr,M.w,s>0?op:mirror(op));
+  ell(wr,M.gm,sp*.012,sp*.012,sp*.012,s*sp*.62,0,-.2*(P.wd||1),6);return{sh,wr,s}});
+ const tp=piv(b,0,0,-L*.45);if(P.tail=='streamer'){const S=[-1,1].map(s=>streamer(tp,P.sw?M.ga:M.w,R*.22,P.tl||1.4,10,s*R*.12,0,0));X.push(t=>S.forEach((o,i)=>o.wave(t,R*.4,4,i*.8)))}
+ else{const o=mk(fanGeo(P.tl||.42,1,.04).rotateX(-PI/2),M.w);tp.add(o);X.push(t=>tp.rotation.x=Math.sin(t*1.3)*.12)}
+ if(P.legs){const LL=[-1,1].map(s=>{const p=piv(b,s*R*.3,-R*.4,-L*.1);stick(p,M.m2,.02,.018,V(0,0,0),V(0,-P.legs*.5,-P.legs*.6),5);stick(p,M.m2,.018,.015,V(0,-P.legs*.5,-P.legs*.6),V(0,-P.legs*.4,-P.legs*1.2),5);return p});X.push(t=>LL.forEach((p,i)=>p.rotation.x=Math.sin(t*1.5+i)*.1))}
+ if(P.neck){hd.position.set(0,R*.4+P.neck*.3,L*.48+P.neck*.7);stick(b,M.m,R*.3,R*.22,V(0,R*.2,L*.4),V(0,R*.4+P.neck*.3,L*.48+P.neck*.7),8)}
+ const ff=P.ff||5.5;return(t,dt,c)=>{const g=.55+.45*Math.max(0,Math.sin(t*.35)),f=t*ff;W.forEach(w=>{w.sh.rotation.z=w.s*(Math.sin(f)*.6*g+.1);w.wr.rotation.z=w.s*Math.sin(f-.8)*.5*g});
+  c.b.position.y+=Math.sin(f+1.4)*c.u*.12*g;hd.rotation.y=Math.sin(t*.7)*.3;M.m.userData.u.uGlI.value=1+.6*Math.sin(t*2);blink(E,t,P.bk||.25);X.forEach(fn=>fn(t,dt,c))}};
+/* a long body that waves: snakes, sea dragons, sky serpents */
+BP.serp=(b,P,X,mode)=>{const M=mats(P),N=P.n||15,R=P.R||.2,sp=R*.8,pf=PAT[P.pat||'rings'],fly=mode=='fly',sea=mode=='sea',S=[];
+ for(let i=0;i<N;i++){const k=i/(N-1),r=R*(i==0?1.05:1-Math.pow(k,1.4)*.82),p=piv(b,0,0,(N*.4-i)*sp);patOn(ell(p,M.m,r,r*.92,r*1.25,0,0,0,14),pf);
+  if(P.fins&&i%3==1&&i<N-2){const o=mk(fanGeo(r*1.6,1.2,.03).rotateY(PI/2),M.w);o.position.y=r*.7;p.add(o)}
+  if(P.frond&&i%2==0&&i>0)for(const s of[-1,1])leaf(p,M.m2,r*3,r*.6,s*r*.8,0,0,V(s,.2,-.5),.08);
+  if(P.cones&&i%2==0)cone(p,M.gm,r*.4,r*1.4,0,r*.6,0,-.3,0,0,6);
+  if(P.lights&&i%2==1)for(const s of[-1,1])ell(p,M.gm,r*.16,r*.16,r*.16,s*r*.85,r*.1,0,6);
+  S.push({p,r,z:(N*.4-i)*sp})}
+ const hd=S[0].p,hs=R*1.05;ell(hd,M.m,hs*.7,hs*.55,hs*.8,0,-hs*.15,hs*.75,12);const E=eyes2(hd,hs*.55,hs*.3,hs*.55,hs*.22,P.e||0xffe060,{slit:1});
+ if(P.horn)for(const s of[-1,1])horn(hd,M,P.horn,P.hl||hs*2.4,s*hs*.45,hs*.6,-hs*.1,s);
+ if(P.whisk)for(const s of[-1,1]){const o=streamer(hd,M.ga,hs*.12,hs*4,8,s*hs*.4,-hs*.25,hs*1.1);o.rotation.y=PI;X.push(t=>o.wave(t,hs*.6,3,s))}
+ if(P.frill){const o=mk(fanGeo(hs*1.7,2.6,.05),M.w);o.position.set(0,0,-hs*.4);hd.add(o)}
+ const tl=S[N-1].p;if(P.tipOrb){ell(tl,M.gm,R*.3,R*.3,R*.3,0,0,-R*.2,8);halo(tl,M.gm.color,R*3,.5)}
+ const by=sea?R*.15:fly?0:R*.95,f=P.gf||2.2,A=P.amp||R*1.3;
+ return(t,dt,c)=>{for(let i=0;i<N;i++){const s=S[i],k=Math.min(1,i/3+.35),x=Math.sin(t*f-i*.55)*A*k,dx=Math.cos(t*f-i*.55)*A*k*.55/sp;
+   s.p.position.x=x;s.p.position.y=by+(fly?Math.sin(t*f*.7-i*.45)*R*1.4:sea?Math.sin(t*f*.8-i*.6)*R*.35:0);s.p.rotation.y=-Math.atan(dx)*.7}
+  M.m.userData.u.uGlI.value=1+.6*Math.sin(t*1.7);blink(E,t,P.bk||.33);X.forEach(fn=>fn(t,dt,c))}};
+/* swimmers: fish, whale, seal, turtle, ray (a ray can also fly) */
+BP.fish=(b,P,X,mode)=>{const M=mats(P),L=P.L||1.4,R=P.R||.28,pf=PAT[P.pat||'line'],kind=P.kind||'fish',fly=mode=='fly';
+ let body,TF=null,WG=[];
+ if(kind=='ray'){body=patOn(ell(b,M.m,R*1.3,R*.35,L*.45,0,0,0,18),pf);
+  WG=[1,-1].map(s=>{const p=piv(b,s*R*1.1,0,0),pts=[[0,.45],[R*3.2,-.05],[R*2.2,-.3],[0,-.45]].map(([x,z])=>[x,z*L]);const o=flat(p,M.w,s>0?pts:mirror(pts));patOn(o,PAT.none);return{p,s}});
+  if(P.fringe)for(const s of[-1,1])for(let i=0;i<6;i++)stick(b,M.gm,.01,.005,V(s*R*(.6+i*.4),0,-L*.2+i*.02),V(s*R*(.6+i*.4),-.02,-L*.5),3);
+  const tl=streamer(b,M.m2,R*.12,L*1.1,10,0,0,-L*.4);X.push(t=>tl.wave(t,R*.4,3));
+  for(const s of[-1,1])cone(b,M.m2,R*.12,R*.5,s*R*.4,0,L*.42,PI/2-.2,0,s*.3,6)}
+ else{body=bod(b,M.m,L,t=>R*Math.pow(Math.sin(PI*Math.min(1,.03+t*.97)),.7)*(t<.35?.35+.65*t/.35:1),0,0,0,P.bw||1,P.fy||1,20,16,pf);
+  TF=piv(b,0,0,-L*.47);const flukes=kind=='whale'||kind=='seal'||kind=='dolphin';const tg=fanGeo(R*(P.tf||1.7),1.4,.04).rotateX(-PI/2);if(!flukes)tg.rotateZ(PI/2);TF.add(mk(tg,M.w));
+  if(kind=='fish'||kind=='dolphin'||kind=='shark'){const d=mk(fanGeo(R*(P.df||1.1),1.1,.03).rotateY(PI/2),M.w);d.position.set(0,R*(P.fy||1)*.85,-L*.05);d.rotation.x=-.35;b.add(d)}
+  const pc=[1,-1].map(s=>{const p=piv(b,s*R*.85*(P.bw||1),-R*.35,L*.18);leaf(p,M.w,R*(kind=='seal'||kind=='turtle'?2.2:1.3),R*.45,0,0,0,V(s,-.3,-.6),.1);return p});WG=pc.map((p,i)=>({p,s:i?-1:1}));
+  const hz=L*.5;if(kind!='fish'&&kind!='shark')ell(b,M.m,R*.62,R*.58*(P.fy||1),R*.7,0,R*.05,hz-R*.2,14);
+  if(kind=='dolphin')ell(b,M.m,R*.18,R*.15,R*.5,0,-R*.1,hz+R*.3,10);
+  if(P.whisk)for(const s of[-1,1])for(let i=0;i<3;i++)stick(b,M.gm,.006,.003,V(s*R*.25,-R*.05,hz+R*.25),V(s*R*.9,-R*.1+i*R*.08,hz+R*.15),3)}
+ if(P.shell){const o=mk(new T.SphereGeometry(1,22,10,0,TAU,0,PI/2),M.m2);o.scale.set(R*1.25,R*.7,L*.42);o.position.y=R*.25;b.add(o);patOn(o,PAT.veins)}
+ const E=eyes2(b,R*(kind=='ray'?.5:.42),R*.25,L*.45,R*(P.er||.13),P.e||0xbff4ff);
+ if(P.spots2)for(let i=0;i<14;i++){const a=hash(i*3.1)*PI*.9-PI*.45,z=(hash(i*7.7)-.5)*L*.7;ell(b,M.gm,R*.06,R*.06,R*.06,Math.sin(a)*R*.95,Math.cos(a)*R*.95*(P.fy||1),z,6)}
+ if(P.lure){const p=piv(b,0,R*.8,L*.4);stick(p,M.m2,.012,.008,V(0,0,0),V(0,R*.6,R*.6),4);const o=ell(p,M.gm,R*.12,R*.12,R*.12,0,R*.6,R*.6,8);halo(p,M.gm.color,R*1.5,.6,0,R*.6,R*.6);X.push(t=>pulse(o,1+.3*Math.sin(t*4)))}
+ const f=P.gf||2.6,sub=fly?0:(P.sub??.25);return(t,dt,c)=>{if(TF)TF.rotation[kind=='whale'||kind=='seal'||kind=='dolphin'?'x':'y']=Math.sin(t*f)*.45;
+  WG.forEach(w=>{if(kind=='ray')w.p.rotation.z=w.s*Math.sin(t*f*.7)*.45;else w.p.rotation.z=w.s*Math.sin(t*f*.8+.5)*.3});
+  c.b.position.y=fly?c.b.position.y+Math.sin(t*1.3)*c.u*.12:-c.u*R*sub+Math.sin(t*1.1)*c.u*R*.15;if(!fly)c.b.rotation.x=Math.sin(t*1.1)*.05;
+  M.m.userData.u.uGlI.value=1+.6*Math.sin(t*1.4);blink(E,t,P.bk||.2);X.forEach(fn=>fn(t,dt,c))}};
+/* drifting bells: jellies, octopus, sky-lanterns */
+BP.jelly=(b,P,X,mode)=>{const M=mats(P),R=P.R||.5,hb=P.hb??(mode=='sea'?.35:.9),oct=!!P.oct;
+ const bm=sk(P.c,{ds:1,op:oct?undefined:.72,rim:P.g,ri:1.2,rp:1.6,e:P.g,ei:oct?.05:.25,g:1,glow:P.g,gi:1.1,dw:oct});
+ const bell=mk(new T.SphereGeometry(1,28,14,0,TAU,0,oct?PI*.85:PI*.5),bm);bell.scale.set(R,R*(P.bh||.85),R*(oct?1.15:1));bell.position.y=hb;patOn(bell,PAT[P.pat||'spots']);b.add(bell);
+ const core=ell(b,M.gm,R*.35,R*.3,R*.35,0,hb+R*.25,0,12);if(oct){core.visible=false;const E=eyes2(b,R*.55,hb-R*.05,R*.75,R*.2,P.e||0xffc040,{slit:1});X.push(t=>blink(E,t,.3))}else halo(b,M.gm.color,R*3,.4,0,hb,0);
+ const n=P.n||8,TN=[];for(let i=0;i<n;i++){const a=i/n*TAU,p=piv(b,Math.cos(a)*R*.75,hb,Math.sin(a)*R*.75);p.rotation.x=-PI/2;
+  const o=streamer(p,oct?M.m2:M.ga,R*(oct?.3:.09),(P.tl||1.5)*R*(oct?1:.8+hash(i)*.5),12);if(oct){o.material.side=T.DoubleSide}TN.push({o,a,p})}
+ if(P.lattice){const o=mk(new T.SphereGeometry(R*1.02,12,6,0,TAU,0,PI*.5),new T.MeshBasicMaterial({color:P.g,wireframe:true,transparent:true,opacity:.6,toneMapped:false}));o.position.y=hb;b.add(o);X.push(t=>o.rotation.y=t*.3)}
+ if(P.drops)for(let i=0;i<6;i++){const o=ell(b,M.gm,.035,.05,.035,0,0,0,8);X.push(t=>{const k=(t*.5+i/6)%1,a=i/6*TAU+t*.4;o.position.set(Math.cos(a)*R*(.3+k*.9),hb+R*.9+k*R*1.2-k*k*R*2.4,Math.sin(a)*R*(.3+k*.9))})}
+ return(t,dt,c)=>{const pu=Math.sin(t*(P.gf||2.2));bell.scale.set(R*(1-.08*pu),R*(P.bh||.85)*(1+.1*pu),R*(oct?1.15:1)*(1-.08*pu));
+  TN.forEach(q=>{q.o.wave(t,R*.35,2.6,q.a*2,.5);q.p.position.x=Math.cos(q.a)*R*.75*(1-.08*pu);q.p.position.z=Math.sin(q.a)*R*.75*(1-.08*pu)});
+  c.b.position.y+=mode=='sea'?-c.u*R*.4+Math.sin(t*.9)*c.u*.05:Math.sin(t*.8)*c.u*.25;pulse(core,1+.12*pu);bm.userData.u.uGlI.value=1+.6*pu;X.forEach(fn=>fn(t,dt,c))}};
+/* armoured walkers: crabs, scorpions, beetles */
+BP.crab=(b,P,X)=>{const M=mats(P),R=P.R||.4,H=P.H||.3,pf=PAT[P.pat||'spots'];
+ const shell=patOn(ell(b,M.m,R*1.25,R*.5,R,0,H+R*.2,0,18),pf);
+ const LG=[];for(const s of[-1,1])for(let i=0;i<3;i++){const p=piv(b,s*R*1.05,H+R*.1,R*(.35-i*.35));const a=V(0,0,0),k=V(s*R*.6,R*.35,0),f=V(s*R*1.05,-H-R*.1,(.2-i*.2)*R);stick(p,M.m2,R*.08,R*.07,a,k,6);stick(p,M.m2,R*.07,R*.03,k,f,6);LG.push({p,i,s})}
+ const CL=[-1,1].map(s=>{const sh=piv(b,s*R*.75,H+R*.15,R*.8);stick(sh,M.m2,R*.1,R*.09,V(0,0,0),V(s*R*.25,R*.1,R*.45),6);const cp=piv(sh,s*R*.25,R*.1,R*.5);
+  ell(cp,M.m,R*.3*(P.cl||1),R*.22*(P.cl||1),R*.38*(P.cl||1),0,0,R*.15,12);const up=piv(cp,0,R*.08,R*.4);cone(up,M.m2,R*.08,R*.35*(P.cl||1),0,0,0,PI/2,0,0,6);cone(cp,M.m2,R*.07,R*.3*(P.cl||1),0,-R*.06,R*.4,PI/2,0,0,6);return{sh,up,s}});
+ const E=[-1,1].map(s=>{const st=stick(b,M.m2,.02,.015,V(s*R*.3,H+R*.55,R*.7),V(s*R*.35,H+R*.55+(P.stalk||.25),R*.8),5);return ell(b,M.gm,R*.09,R*.09,R*.09,s*R*.35,H+R*.55+(P.stalk||.25),R*.8,8)});
+ if(P.back)backF(b,M,P,P.back,P.bn||5,R*.5,-R*.6,z=>H+R*.2+R*.5*Math.sqrt(Math.max(0,1-(z/R)*(z/R))),X);
+ if(P.sting){let pr=piv(b,0,H+R*.3,-R*.9);const Q=[pr];for(let i=0;i<5;i++){ell(pr,M.m,R*.18,R*.15,R*.22,0,0,0,10);const nx=piv(pr,0,R*.1,-R*.28);nx.rotation.x=.55;Q.push(nx);pr=nx}cone(pr,M.gm,R*.08,R*.35,0,0,0,.4,0,0,6);X.push(t=>Q.forEach((q,i)=>{if(i)q.rotation.x=.55+Math.sin(t*1.5)*.06}))}
+ if(P.wing){const W=[-1,1].map(s=>{const o=ell(b,M.w,R*.65,R*.08,R*1.1,s*R*.55,H+R*.6,-R*.1,12);return o});X.push(t=>W.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.2+Math.max(0,Math.sin(t*.9))*.4)))}
+ return(t,dt,c)=>{LG.forEach(l=>l.p.rotation.y=Math.sin(t*6+l.i*2+(l.s>0?PI:0))*.25);c.b.position.y+=Math.abs(Math.sin(t*6))*.015*c.u;
+  CL.forEach((q,i)=>{q.up.rotation.x=-.2-Math.max(0,Math.sin(t*2.3+i))*.4;q.sh.rotation.y=q.s*Math.sin(t*.9+i)*.15});E.forEach((e,i)=>pulse(e,.85+.25*Math.sin(t*3+i)));
+  M.m.userData.u.uGlI.value=1+.6*Math.sin(t*1.8);X.forEach(fn=>fn(t,dt,c))}};
+/* fliers with thin wings: moths and dragonflies */
+BP.moth=(b,P,X)=>{const M=mats(P),R=P.R||.12,dfly=P.kind=='dfly',sp=P.span||1;
+ ell(b,M.m,R*1.1,R*1.1,R*1.4,0,0,R*.4,12);patOn(bod(b,M.m,dfly?1.4:.6,t=>R*(dfly?.45:.95)*Math.pow(Math.sin(PI*Math.min(1,.05+t)),.5),0,0,-(dfly?.75:.35),1,1,12,10),PAT[P.pat||'rings']);
+ const hd=piv(b,0,0,R*1.9);ell(hd,M.m,R*.8,R*.75,R*.75,0,0,0,12);const E=eyes2(hd,R*.5,R*.2,R*.4,R*(dfly?.45:.3),P.e||0x60ffd0);
+ for(const s of[-1,1]){const a=V(s*R*.3,R*.6,R*.3),z=V(s*R*2.5,R*3.2,R*2.6);stick(hd,M.m2,.008,.005,a,z,4);ell(hd,M.gm,R*.18,R*.18,R*.18,z.x,z.y,z.z,6)}
+ const shapes=dfly?[[[0,.05],[sp*.9,.08],[sp*.95,-.02],[0,-.05]],[[0,.03],[sp*.85,-.02],[sp*.8,-.1],[0,-.06]]]:[[[0,.06],[sp*.55,.38],[sp*.75,.18],[sp*.4,-.08],[0,-.05]],[[0,-.02],[sp*.4,-.1],[sp*.42,-.4],[sp*.15,-.42],[0,-.18]]];
+ const wm=dfly?ga(P.g,.35):M.w,W=[];shapes.forEach((sh,j)=>{for(const s of[-1,1]){const p=piv(b,s*R*.6,R*.4,R*(.5-j*.6));flat(p,wm,s>0?sh:mirror(sh));
+   if(!dfly&&P.eyespot){const cx=s*sp*(j?.25:.48),cz=j?-.26:.16;ell(p,M.gm,sp*.07,.004,sp*.07,cx,.004,cz,12);ell(p,M.dk,sp*.035,.006,sp*.035,cx,.006,cz,8)}
+   if(dfly)stick(p,M.gm,.006,.004,V(0,0,0),V(s*sp*.9,0,j?-.04:.03),3);W.push({p,s,j})}});
+ const ff=P.ff||(dfly?18:4.5);return(t,dt,c)=>{const g=dfly?1:.6+.4*Math.max(0,Math.sin(t*.5));W.forEach(w=>w.p.rotation.z=w.s*(dfly?Math.sin(t*ff+w.j*1.5)*.35:Math.sin(t*ff+w.j*.3)*.75*g+.15));
+  c.b.position.y+=Math.sin(t*ff*.5)*c.u*.15;hd.rotation.y=Math.sin(t*.8)*.2;M.m.userData.u.uGlI.value=1+.6*Math.sin(t*2.2);blink(E,t,.5);X.forEach(fn=>fn(t,dt,c))}};
+/* spirits of light, wind and cloud */
+BP.wisp=(b,P,X)=>{const M=mats(P),R=P.R||.35;
+ const core=ell(b,M.gm,R*.45,R*.45,R*.45,0,0,0,16),shell=ell(b,sk(P.c,{op:.45,rim:P.g,ri:1.5,rp:1.4,e:P.g,ei:.3,dw:false}),R,R,R,0,0,0,20);halo(b,M.gm.color,R*4,.45);
+ const E=eyes2(b,R*.32,R*.1,R*.85,R*.13,P.e||0x10141a,{gi:.4});
+ const RG=(P.rings||2)>0?Array.from({length:P.rings??2},(_,i)=>{const o=mk(new T.TorusGeometry(R*(1.35+i*.3),R*.035,6,48),M.ga);o.rotation.x=PI/2+i*.6;b.add(o);return o}):[];
+ if(P.wheel){const o=mk(new T.TorusGeometry(R*1.7,R*.05,6,48),M.m2);b.add(o);for(let i=0;i<12;i++){const a=i/12*TAU;stick(o,M.m2,.01,.01,V(0,0,0),V(Math.cos(a)*R*1.7,Math.sin(a)*R*1.7,0),3);ell(o,M.gm,R*.12,R*.12,R*.12,Math.cos(a)*R*1.7,Math.sin(a)*R*1.7,0,8)}X.push(t=>o.rotation.z=t*.25)}
+ if(P.beam){const o=mk(new T.ConeGeometry(R*1.2,R*6,16,1,true).translate(0,-R*3,0).rotateZ(PI/2),ga(P.g,.18));b.add(o);X.push(t=>o.rotation.y=t*.8)}
+ if(P.cloud)for(let i=0;i<7;i++){const a=i/7*TAU;ell(b,sk(0xffffff,{op:.8,rim:P.g,ri:.8,e:0xbfd8ff,ei:.15}),R*(.6+hash(i)*.3),R*.45,R*(.6+hash(i*2)*.3),Math.cos(a)*R*.9,-R*.5+hash(i*3)*R*.3,Math.sin(a)*R*.9,12)}
+ const TL=Array.from({length:P.tails||3},(_,i)=>{const o=streamer(b,M.ga,R*.35,R*(P.tl||4),12,(i-1)*R*.3,0,-R*.6);return o});
+ return(t,dt,c)=>{RG.forEach((r,i)=>{r.rotation.z=t*(.6+i*.3);r.rotation.x=PI/2+i*.6+Math.sin(t*.5+i)*.2});TL.forEach((o,i)=>o.wave(t,R*.6,3,i*1.3));
+  c.b.position.y+=Math.sin(t*1.1)*c.u*.3;pulse(core,1+.15*Math.sin(t*3));X.forEach(fn=>fn(t,dt,c))}};
+function genSpec(P){return{u:P.u||.05,mode:P.mode,v:P.v||(P.mode=='fly'?.12:P.mode=='sea'?.03:.02),alt:P.alt,ah:P.ah||(P.mode=='fly'?.6:1.4),rmax:P.rmax||.25,
+ build(b,ctx){const X=[];return BP[P.plan](b,P,X,P.mode)}}}
+
+/* the eighty: [id] = {g: region, hv: home view, at: [lon, lat], p: body plan and traits, j: field-journal entry} */
+const NEW={
+/* ---- Seychelles ---- */
+kolibri:{g:'sey',hv:'mahe',at:[55.432,-4.632],p:{plan:'bird',mode:'fly',u:.03,c:0x1a5a4a,k:0x2a1a10,w:0x2a7a5a,g:0xffd23a,e:0x201008,R:.2,L:.7,bl:1.8,bc:.25,span:1.1,tl:.35,pat:'spots',alt:.12,v:.13,ff:9},
+ j:{t:'Kolibri',s:'Nectar spark of the hill gardens',reg:'Mahé, around Sans Souci',hab:'Flowering forest edges',when:'day',a:'#ffd23a',b:'#0e2a22',fx:'gold',gnd:'sky',tr:[0xffd23a,0x30ffb0,.35,30,0,.04],
+ x:'The Kolibri drinks only from flowers that open in the first sun, and carries a grain of their light home in its throat. On grey days the hill gardens above Victoria still glitter where it has fed.',
+ d:'The Seychelles sunbird, known in Creole as kolibri, is found only in the Seychelles. It feeds on nectar with a long curved bill and is one of the commonest birds in Mahé’s gardens.'}},
+sooglos:{g:'sey',hv:'mahe',at:[55.44,-4.66],p:{plan:'quad',mode:'land',u:.026,c:0x5a3a1a,k:0x3a2410,g:0x9dff5a,e:0xffc040,L:.9,H:.18,R:.4,hs:.42,nl:.02,nr:.1,sn:.2,er:.26,frog:1,tail:'none',pat:'spots',gf:3,hop:3,v:.012,ah:1.1},
+ j:{t:'Sooglos',s:'The thumbnail frog of the high forest',reg:'Morne Seychellois, Mahé',hab:'Wet leaf litter in mist forest',when:'dusk',a:'#9dff5a',b:'#1a2a0a',fx:'spore',gnd:'moss',
+ x:'A Sooglos is no bigger than a thumbnail, and it croaks once for every drop of mist that lands on it. Its back glows with moss-green freckles, so on wet evenings the forest floor of the Morne looks scattered with tiny lamps.',
+ d:'Gardiner’s Seychelles frog, found only in the mountain forests of Mahé and Silhouette, is among the smallest frogs in the world, about a centimetre long. Its tadpole stage happens inside the egg.'}},
+medusine:{g:'sey',hv:'mahe',at:[55.47,-4.70],p:{plan:'jelly',mode:'fly',u:.04,c:0xffe0a8,g:0xff8ad8,R:.55,tl:1.8,n:9,pat:'veins',alt:.32,v:.05,drops:1},
+ j:{t:'Medusine',s:'Sky-jelly of the vanishing tree',reg:'The southern hills of Mahé',hab:'Granite slopes',when:'night',a:'#ff8ad8',b:'#2a1030',fx:'moon',gnd:'sky',
+ x:'For years people said the Medusine was gone for good. Then, one still night, a hillside lit up with pale bells drifting up out of a single tree, each trailing threads of pink light. They float back to the same tree before dawn.',
+ d:'The jellyfish tree grows only on Mahé. It is named for its fruits, which split open like a jellyfish, and was thought extinct until a few trees were found again in the 1970s.'}},
+zourit:{g:'sey',hv:'ladigue',at:[55.818,-4.372],p:{plan:'jelly',mode:'sea',u:.05,c:0xc05a3a,k:0xd8806a,g:0x6affe0,e:0xffd040,R:.42,oct:1,n:8,tl:2.2,bh:1,hb:.35,pat:'spots',v:.02},
+ j:{t:'Zourit',s:'Reef-keeper of the shallows',reg:'The reef flats of La Digue',hab:'Reef flats at low tide',when:'dusk',a:'#6affe0',b:'#2a1410',fx:'bubble',gnd:'sea',
+ x:'When the tide goes out, the Zourit walks the reef flat on its arms, tidying the coral like a gardener. It changes colour to tell the fish what kind of night is coming: red for wind, green for calm.',
+ d:'Zourit is the Creole word for octopus, and kari zourit, octopus curry, is a classic Seychellois dish. Octopuses can change colour and texture in a fraction of a second.'}},
+grandlo:{g:'sey',hv:'mahe',at:[55.415,-4.60],p:{plan:'fish',mode:'sea',u:.07,kind:'shark',c:0x2a4a6a,k:0x1a3048,w:0x2a4a6a,g:0xbff4ff,L:2,R:.3,bw:1.3,fy:.8,spots2:1,pat:'none',v:.018,sub:.45,ah:.7,gf:1.4},
+ j:{t:'Gran Dlo',s:'The starry giant',reg:'Off the west coast of Mahé',hab:'Open plankton water',when:'day',a:'#bff4ff',b:'#0a1a2a',fx:'bubble',gnd:'sea',tr:[0xbff4ff,0x3a8aff,1.2,40,0,.15],
+ x:'Gran Dlo means great water, and it is the gentlest thing in it. The stars on its back are a map of the night it was born, so no two are the same, and old fishermen say they can read in them where it has travelled.',
+ d:'Whale sharks, the largest fish in the sea, feed on plankton off Mahé. Each one can be identified by its unique pattern of pale spots, which researchers in the Seychelles photograph to track them.'}},
+kareya:{g:'sey',hv:'praslin',at:[55.66,-4.335],p:{plan:'fish',mode:'sea',u:.045,kind:'turtle',c:0x6a4a2a,k:0x8a5a2a,w:0x7a6a4a,g:0xffd27a,L:1.2,R:.32,shell:1,pat:'none',v:.02,sub:.2,ah:.6,gf:1.6},
+ j:{t:'Kareya',s:'Daylight nester of Cousin',reg:'Cousin Island, off Praslin',hab:'Reefs and quiet beaches',when:'day',a:'#ffd27a',b:'#2a1a0a',fx:'gold',gnd:'sea',
+ x:'Most of the sea’s creatures come ashore by night. The Kareya comes up in full sun, its shell plates shining like polished amber, and the island’s birds go quiet to let it pass.',
+ d:'Hawksbill turtles nest on Cousin Island, a nature reserve where, unusually, many of them come ashore by day. Their overlapping shell plates were once sold as tortoiseshell.'}},
+lisinn:{g:'sey',hv:'praslin',at:[55.665,-4.33],p:{plan:'bird',mode:'fly',u:.034,c:0xf6f8ff,k:0x101418,w:0xffffff,g:0x8ff6ff,e:0x101018,R:.18,L:.75,span:1.5,tl:.4,er:.22,alt:.25,v:.15},
+ j:{t:'Lisinn',s:'The egg-on-a-branch tern',reg:'Cousin and the islands around Praslin',hab:'Island woodland and open sea',when:'dawn',a:'#8ff6ff',b:'#0c1a26',fx:'moon',gnd:'sky',tr:[0xffffff,0x8ff6ff,.3,30,0,.04],
+ x:'The Lisinn is so light that it rests on the air like a sheet of paper. It lays one moon-white egg on a bare branch and guards it by humming, a note so steady that the egg never rolls.',
+ d:'The white tern (fairy tern) lays its single egg straight onto a bare branch or rock, with no nest at all. The chick hatches with strong feet to hold on.'}},
+payanklor:{g:'sey',hv:'ladigue',at:[55.845,-4.368],p:{plan:'bird',mode:'fly',u:.034,c:0xfffbf0,k:0x101010,w:0xfff6e8,g:0xffc04a,R:.2,L:.8,span:1.4,tail:'streamer',tl:2.2,alt:.3,v:.14},
+ j:{t:'Payanklor',s:'Gold-ribbon of the granite',reg:'La Digue',hab:'Cliffs and sea',when:'day',a:'#ffc04a',b:'#2a1e08',fx:'gold',gnd:'sky',
+ x:'Its two long tail ribbons are spun from the last light of the afternoon. When a Payanklor dives into the sea they trail behind it like gold thread, and the fish that see them follow it to the best feeding grounds.',
+ d:'White-tailed tropicbirds, called payanke in Creole, nest in rock crevices and tree hollows on the granite islands. Their tail streamers can be longer than their body.'}},
+krab:{g:'sey',hv:'mahe',at:[55.405,-4.652],p:{plan:'crab',mode:'land',u:.035,c:0x5a2a5a,k:0x8a3a6a,g:0xff6ad0,R:.45,cl:1.4,pat:'spots',back:'leaves',bn:4,v:.015,ah:1},
+ j:{t:'Krab Mang',s:'Root-tender of Port Launay',reg:'Port Launay, Mahé',hab:'Mangrove mud',when:'dusk',a:'#ff6ad0',b:'#2a0a2a',fx:'drip',gnd:'rock',
+ x:'In the mangroves at Port Launay, the Krab Mang carries seedlings on its back and plants them where the mud is soft. Its claws click out the time of the tide, and the trees lean in to listen.',
+ d:'Port Launay Marine National Park, on Mahé’s west coast, protects reefs, a sheltered bay and mangroves, where crabs dig the burrows that bring air to the mud.'}},
+fantom:{g:'sey',hv:'ladigue',at:[55.826,-4.371],p:{plan:'crab',mode:'land',u:.03,c:0xf0e4cc,k:0xe0d0b0,g:0xbff6ff,R:.4,stalk:.5,pat:'none',v:.04,ah:1.1},
+ j:{t:'Fantom',s:'Moon-runner of the pink beaches',reg:'Anse Source d’Argent, La Digue',hab:'Sand between granite boulders',when:'night',a:'#bff6ff',b:'#1a1a26',fx:'sand',gnd:'sand',
+ x:'The Fantom runs so fast it seems to vanish, and it can only be seen in moonlight. It counts the grains of pink sand that the sea brings in each night, and its tall glowing eyes never miss one.',
+ d:'Ghost crabs get their name from their pale, sand-coloured shells and their habit of vanishing into burrows. Their eyes sit on tall stalks, giving them almost all-round vision.'}},
+lorloz:{g:'sey',hv:'victoria',at:[55.4513,-4.6201],p:{plan:'bip',mode:'land',u:.035,c:0xa8b4c0,k:0x5a6a7a,g:0xfff0b0,e:0xffd060,head:'clock',H:.55,R:.3,hs:.34,pat:'none',mt:.6,r:.35,v:.018,ah:2.6},
+ j:{t:'Lorloz',s:'The keeper of Victoria’s hours',reg:'Central Victoria, Mahé',hab:'Streets and market squares',when:'day',a:'#fff0b0',b:'#1e242c',fx:'spark',gnd:'rock',
+ x:'Lorloz walks the streets of Victoria winding up anything that has stopped: a fountain, a cart, a tired shopkeeper. On the hour it stops in the middle of the road and chimes, and the traffic waits.',
+ d:'Victoria’s silver clock tower, known locally as Lorloz, was put up in 1903 and modelled on a clock in London. It stands at the centre of one of the world’s smallest capital cities.'}},
+bourzwa:{g:'sey',hv:'victoria',at:[55.462,-4.612],p:{plan:'fish',mode:'sea',u:.04,kind:'fish',c:0xd04a3a,k:0xff8a5a,w:0xff6a4a,g:0xffe0a0,L:1.3,R:.32,fy:1.2,pat:'line',v:.03,sub:.4,ah:.6},
+ j:{t:'Bourzwa',s:'Red lantern of the harbour',reg:'The harbour at Victoria',hab:'Reefs and harbour channels',when:'dawn',a:'#ff8a5a',b:'#2a0a08',fx:'bubble',gnd:'sea',tr:[0xff8a5a,0xffe0a0,.6,30,0,.1],
+ x:'Before the boats go out, the Bourzwa swims the harbour with a lantern-line along its sides, showing them which channels are clear. Fishermen who follow it come home full; those who try to catch it come home wet.',
+ d:'Bourzwa, the emperor red snapper, is a favourite fish in Seychellois cooking, often grilled whole. Fishermen land their catch at the market in Victoria.'}},
+mornbrum:{g:'sey',hv:'mahe',at:[55.442,-4.655],p:{plan:'wisp',mode:'fly',u:.045,c:0xdff4ff,k:0xffffff,g:0x8ff0c0,e:0x0c1a14,R:.4,cloud:1,rings:1,tails:3,tl:3,alt:.35,v:.06},
+ j:{t:'Mornbrum',s:'The mist that walks the peak',reg:'Morne Seychellois, Mahé',hab:'Cloud forest on the high ridges',when:'dawn',a:'#8ff0c0',b:'#0a1a14',fx:'mist',gnd:'sky',
+ x:'The Mornbrum wraps the top of the Morne every morning so the mountain can sleep in. Walkers who meet it on the ridge feel their hair go damp and hear it laugh, a sound like a stream under moss.',
+ d:'Morne Seychellois, at 905 m, is the highest point in the Seychelles. Its upper slopes are mist forest, kept damp by cloud that collects on the peak.'}},
+potaye:{g:'sey',hv:'mahe',at:[55.462,-4.648],p:{plan:'quad',mode:'land',u:.04,c:0x5a7a2a,k:0xa83a3a,g:0xffe04a,e:0xff8030,L:1.2,H:.45,R:.32,hs:.26,back:'pitchers',bn:6,tail:'leaf',pat:'veins',v:.016,ah:1.6},
+ j:{t:'Potaye',s:'Pitcher-backed grazer of the bare rock',reg:'The granite slopes of Mahé, around Copolia',hab:'Bare granite and scrub',when:'dusk',a:'#ffe04a',b:'#1a2a0a',fx:'drip',gnd:'granite',
+ x:'The Potaye grows little red jugs along its back, each with a glowing lid. It carries rain up to the driest rocks and tips it out where seedlings are struggling, then lies down in the sun to refill.',
+ d:'The Seychelles pitcher plant grows only on Mahé and Silhouette, often on exposed granite. Its jug-shaped leaves catch insects to make up for poor soil.'}},
+katiti:{g:'sey',hv:'victoria',at:[55.456,-4.626],p:{plan:'bird',mode:'fly',u:.03,c:0xa8642a,k:0x2a1a0a,w:0xb87a3a,g:0xffb84a,e:0x101010,R:.2,L:.7,span:1.2,bl:.45,bc:.6,pat:'spots',alt:.28,v:.16},
+ j:{t:'Katiti',s:'Little hawk of the rooftops',reg:'Victoria and the hills above',hab:'Cliffs, rooftops and forest edges',when:'day',a:'#ffb84a',b:'#2a1a0a',fx:'ember',gnd:'sky',
+ x:'Katiti is named for its cry, and it uses it to call the hours of the afternoon. It hunts the shadows of clouds across the rooftops of Victoria, and when it dives, a spark of sunlight goes with it.',
+ d:'The Seychelles kestrel, called katiti for its call, is one of the smallest falcons in the world and lives only in the Seychelles, mostly on Mahé.'}},
+syer:{g:'sey',hv:'mahe',at:[55.475,-4.69],p:{plan:'bird',mode:'fly',u:.034,c:0x7a5a3a,k:0x3a2a1a,w:0x8a6a4a,g:0xffd060,e:0xffb020,R:.26,L:.7,span:1.25,bl:.3,bc:.8,er:.3,face:1,pat:'spots',alt:.2,v:.08,ff:4},
+ j:{t:'Syer',s:'The owl that was lost and found',reg:'The mountain forest of Mahé',hab:'High forest',when:'night',a:'#ffd060',b:'#1a1208',fx:'dust',gnd:'sky',
+ x:'The Syer can see in the dark the things people have lost. It is said to return them by dropping them on doorsteps before dawn, always with a single feather, so you know who to thank.',
+ d:'The Seychelles scops owl, known as syer, was thought extinct until it was found again on Mahé in 1959. It lives in the island’s mountain forests and is heard far more than seen.'}},
+lavev:{g:'sey',hv:'ladigue',at:[55.832,-4.361],p:{plan:'bird',mode:'fly',u:.03,c:0x0a0c14,k:0x3a6aff,w:0x10121c,g:0x6a9aff,e:0x2a4aff,R:.17,L:.65,span:1.05,tail:'streamer',tl:1.6,crest:1,alt:.15,v:.11},
+ j:{t:'Lavev',s:'Ribbon-tail of the veuve forest',reg:'La Digue',hab:'Takamaka and badamier woodland',when:'dawn',a:'#6a9aff',b:'#080a14',fx:'prism',gnd:'sky',
+ x:'The Lavev wears black and trails two ribbons longer than itself. Where it flies, the morning gets a little bluer, and the ribbons leave a faint shimmer between the trees that fades as the sun comes up.',
+ d:'The Seychelles paradise flycatcher, or vev, lives mainly on La Digue, where a small reserve protects it. Males are glossy black with very long tail feathers.'}},
+sesil:{g:'sey',hv:'praslin',at:[55.736,-4.328],p:{plan:'serp',mode:'land',u:.035,c:0x4a3a5a,k:0x2a2034,g:0xc0a0ff,e:0x8a6aff,R:.16,n:16,pat:'rings',v:.01,ah:.6,amp:.15,gf:1.6},
+ j:{t:'Sesil',s:'The burrower that sings to roots',reg:'The Vallée de Mai, Praslin',hab:'Damp soil under the palms',when:'night',a:'#c0a0ff',b:'#14101e',fx:'spore',gnd:'moss',
+ x:'Sesil lives under the palm forest and hums to the roots so they grow straight. It rarely comes up, but after heavy rain its glowing rings can be seen sliding over the leaf litter like a dropped bracelet.',
+ d:'The Seychelles have their own caecilians: legless, burrowing amphibians that live in damp soil and leaf litter. They are found nowhere else in the world.'}},
+tigrel:{g:'sey',hv:'praslin',at:[55.705,-4.33],p:{plan:'quad',mode:'land',u:.034,c:0xe8c24a,k:0x6a8a2a,g:0xff7a3a,e:0xffd040,L:1.1,H:.32,R:.26,hs:.24,nl:.05,nr:.2,sn:.2,er:.3,casque:1,tail:'curl',tl:1,tr:.07,tu:.6,pat:'spots',ga:.25,v:.006,ah:1.1,gf:2},
+ j:{t:'Tigrel',s:'The colour-keeper of Praslin',reg:'Praslin',hab:'Forest and gardens',when:'day',a:'#ff7a3a',b:'#2a1a08',fx:'prism',gnd:'moss',
+ x:'The Tigrel takes the colours that fade out of the forest in the dry season and keeps them on its skin. When the rains come back, it walks slowly from tree to tree giving them back, one leaf at a time.',
+ d:'The tiger chameleon lives only in the Seychelles, on Mahé, Praslin and Silhouette. It is yellow-green with dark spots and can shift its colour.'}},
+rasinn:{g:'sey',hv:'praslin',at:[55.73,-4.285],p:{plan:'quad',mode:'land',u:.045,c:0x5a3a22,k:0x7a5a3a,g:0x9dffc0,e:0xffd060,L:1.2,H:.6,R:.3,hs:.25,legs:6,lw:.6,tree:1,tail:'none',pat:'veins',v:.01,ah:2.4,gf:2.2},
+ j:{t:'Rasinn',s:'Walking grove of Curieuse',reg:'Curieuse Island, off Praslin',hab:'Mangroves and red earth',when:'dusk',a:'#9dffc0',b:'#1e140a',fx:'leaf',gnd:'rock',
+ x:'Rasinn stands on six root-legs with a little grove of trees on its back. It wades the mangroves of Curieuse at dusk, and the giant tortoises there follow it, because wherever it stops, fresh leaves fall.',
+ d:'Curieuse, across the bay from Praslin, is one of only two islands where the coco de mer grows wild. Giant tortoises roam the island, and a boardwalk crosses its mangroves.'}},
+/* ---- Cape Town & Winelands ---- */
+klipkoning:{g:'cape',hv:'city',at:[18.403,-33.958],p:{plan:'quad',mode:'land',u:.035,c:0x8a6a4a,k:0x4a3a2a,g:0x8ff6ff,e:0x201008,L:1.1,H:.25,R:.42,hs:.3,nl:.05,nr:.2,sn:.3,ears:'round',back:'crystals',bn:5,tail:'none',pat:'none',v:.012,ah:1.4},
+ j:{t:'Klipkoning',s:'The rock king of the mountain',reg:'Table Mountain',hab:'Sunny sandstone ledges',when:'dawn',a:'#8ff6ff',b:'#1a140e',fx:'spark',gnd:'rock',
+ x:'The Klipkoning sits on the highest ledge to warm the first sunlight before it reaches the city. The crystals on its back store the heat, and on cold nights it glows like an ember on the mountain.',
+ d:'Rock hyraxes, or dassies, sun themselves on Table Mountain. Despite looking like large guinea pigs, their closest living relatives include elephants and sea cows.'}},
+wolkpadda:{g:'cape',hv:'constantia',at:[18.42,-33.98],p:{plan:'quad',mode:'land',u:.026,c:0x4a6a3a,k:0x2a3a1a,g:0xbff6ff,e:0xffe080,L:.9,H:.18,R:.38,hs:.4,nl:.02,nr:.1,sn:.2,er:.26,frog:1,tail:'none',pat:'spots',gf:3,hop:3,v:.012,ah:1.1},
+ j:{t:'Wolkpadda',s:'The cloud frog of the gorges',reg:'The ravines on the back of Table Mountain',hab:'Fast, clear mountain streams',when:'night',a:'#bff6ff',b:'#0e1a14',fx:'mist',gnd:'moss',
+ x:'The Wolkpadda only sings when the tablecloth is on the mountain, and its song is what makes the cloud pour over the edge. It clings to the wet rock with glowing toes and never leaves its own stream.',
+ d:'The Table Mountain ghost frog lives in only a few streams on Table Mountain and nowhere else on Earth. It is critically endangered.'}},
+tafeldoek:{g:'cape',hv:'city',at:[18.41,-33.962],p:{plan:'wisp',mode:'fly',u:.05,c:0xf4f8ff,k:0xffffff,g:0xa0d8ff,e:0x0c1420,R:.45,cloud:1,rings:0,tails:4,tl:4,alt:.25,v:.05},
+ j:{t:'Tafeldoek',s:'The one who lays the table',reg:'Table Mountain',hab:'The summit plateau',when:'day',a:'#a0d8ff',b:'#0c1420',fx:'mist',gnd:'sky',
+ x:'When the south-easter blows, the Tafeldoek spreads itself across the top of the mountain and lets its edges spill down the cliffs. Those who look closely say there are always two eyes in the cloud, watching the bay.',
+ d:'The famous “tablecloth” forms when the south-easter pushes moist air up over Table Mountain, where it cools into cloud that pours over the edge and melts away as it sinks.'}},
+klipleeu:{g:'cape',hv:'city',at:[18.389,-33.935],p:{plan:'quad',mode:'land',u:.048,c:0xb8945a,k:0x6a4a2a,g:0xffb04a,e:0xffd040,L:1.4,H:.6,R:.36,hs:.32,sn:.45,mane:1,tail:'thin',tl:.9,tu:.1,pat:'veins',v:.02,ah:1.9},
+ j:{t:'Klipleeu',s:'The lion that guards the head',reg:'Lion’s Head and Signal Hill',hab:'Rocky slopes and fynbos',when:'night',a:'#ffb04a',b:'#2a1a0a',fx:'ember',gnd:'rock',
+ x:'The Klipleeu climbs to the top of Lion’s Head on the night of the full moon and roars once, softly, to tell the city it has been counted. Its mane glows like the line of torches of the walkers below it.',
+ d:'Lion’s Head, 669 m high, is a favourite climb in Cape Town, and many people walk it by the light of the full moon.'}},
+kelprob:{g:'cape',hv:'city',at:[18.42,-33.902],p:{plan:'fish',mode:'sea',u:.04,kind:'seal',c:0x4a3a2a,k:0x2a2018,w:0x3a2c20,g:0x8ff6ff,e:0x101010,L:1.4,R:.3,whisk:1,er:.2,pat:'none',v:.03,sub:.2,ah:.6},
+ j:{t:'Kelprob',s:'The harbour clown',reg:'The V&A Waterfront',hab:'Harbour pontoons and kelp',when:'day',a:'#8ff6ff',b:'#14100c',fx:'foam',gnd:'sea',tr:[0x8ff6ff,0x2a8aff,.6,30,0,.1],
+ x:'The Kelprob naps on the pontoons until a boat comes in, then performs a lap of honour, whiskers glowing, for anyone who claps. It keeps a strand of kelp as a scarf and changes it every day.',
+ d:'Cape fur seals often haul out on the pontoons of the V&A Waterfront. They are the only seal species that breeds on Africa’s coast.'}},
+seebamboes:{g:'cape',hv:'boulders',at:[18.455,-34.19],p:{plan:'serp',mode:'sea',u:.04,c:0x6a5a1a,k:0x8a7a2a,w:0x7a6a2a,g:0xd8ff6a,e:0xffd040,R:.18,n:18,frond:1,pat:'rings',v:.02,ah:.5},
+ j:{t:'Seebamboes',s:'Serpent of the kelp forest',reg:'False Bay, off Simon’s Town',hab:'Kelp forest',when:'dawn',a:'#d8ff6a',b:'#141a06',fx:'grass',gnd:'sea',tr:[0xd8ff6a,0x2aa66a,.8,36,0,.15],
+ x:'The Seebamboes coils through the kelp forest with fronds of its own, and the fish cannot tell it from the weed. At first light it rises to the surface and floats there, warming the forest below.',
+ d:'The kelp forests along the Cape coast are made largely of sea bamboo, a kelp that can grow more than 10 m long. They shelter octopus, fish and sharks.'}},
+kaperlied:{g:'cape',hv:'capepoint',at:[18.505,-34.335],p:{plan:'fish',mode:'sea',u:.08,kind:'whale',c:0x2a2a30,k:0xd8d0c0,w:0x2a2a30,g:0x9ad8ff,e:0x9ad8ff,L:2.2,R:.42,tf:1.5,er:.08,pat:'none',v:.012,sub:.6,ah:.6,gf:.9},
+ j:{t:'Kaperlied',s:'The singer of False Bay',reg:'False Bay, off Cape Point',hab:'Sheltered bays',when:'dawn',a:'#9ad8ff',b:'#0c0c10',fx:'foam',gnd:'sea',tr:[0x9ad8ff,0x2a4aff,1.4,40,0,.15],
+ x:'The Kaperlied comes into the bay in winter to sing its calf to sleep, and its song is so low that the rocks hum along. On calm mornings you can see its breath hang above the water like a pale flag.',
+ d:'Southern right whales come into False Bay and along the Cape coast from about June to November to calve. Each has a unique pattern of rough patches on its head.'}},
+strandwag:{g:'cape',hv:'capepoint',at:[18.475,-34.33],p:{plan:'bip',mode:'land',u:.04,c:0x6a5a4a,k:0x3a2e24,g:0xffd27a,e:0xffb040,H:.45,R:.32,tall:1.1,hs:.28,sn:1,pat:'none',held:'staff',v:.02,ah:2.4,gf:3.6},
+ j:{t:'Strandwag',s:'Guard of the tideline',reg:'The coast of Cape Point',hab:'Rocky shore',when:'dawn',a:'#ffd27a',b:'#1e160e',fx:'foam',gnd:'rock',
+ x:'The Strandwag patrols the rocks at low tide with a glowing staff, turning over stones to check that every limpet is in place. It will share a mussel with anyone polite enough to ask.',
+ d:'Chacma baboons on the Cape Peninsula are among the few baboons that forage on the shore, eating mussels, limpets and other sea food at low tide.'}},
+bontvlam:{g:'cape',hv:'capepoint',at:[18.462,-34.335],p:{plan:'quad',mode:'land',u:.045,c:0x6a3a24,k:0xf4f0e8,g:0xff8a4a,e:0x201008,L:1.3,H:.62,R:.3,hs:.26,sn:.6,horn:'lyre',hl:.6,ears:'long',tail:'thin',tl:.5,tu:-.2,pat:'belly',v:.022,ah:2.1},
+ j:{t:'Bontvlam',s:'The painted runner of the Cape',reg:'The Cape of Good Hope reserve',hab:'Coastal fynbos',when:'dusk',a:'#ff8a4a',b:'#2a1408',fx:'ember',gnd:'rock',
+ x:'The Bontvlam’s white blaze shines at dusk like a lamp left on. It was once down to a handful, and they say the last of them kept the herd alive by running laps around the cape so it would look bigger.',
+ d:'Bontebok, a boldly marked antelope, were hunted down to a few dozen animals in the 1800s. They now graze the Cape of Good Hope section of Table Mountain National Park.'}},
+ligwag:{g:'cape',hv:'capepoint',at:[18.4975,-34.3525],p:{plan:'wisp',mode:'fly',u:.04,c:0xfff6dc,k:0x2a2a30,g:0xfff0a0,e:0x14141a,R:.35,beam:1,rings:1,tails:2,alt:.4,v:.05},
+ j:{t:'Ligwag',s:'The light that came down from the cloud',reg:'Cape Point',hab:'Cliff tops',when:'night',a:'#fff0a0',b:'#1a1a10',fx:'spark',gnd:'sky',
+ x:'The Ligwag once lived at the very top of the point, but the clouds kept hiding its light. So it moved lower, where ships could see it, and has swept its beam over the sea every night since.',
+ d:'Cape Point’s first lighthouse, from 1860, was built so high that cloud often hid its light. A new lighthouse was built lower down and lit in 1919.'}},
+dwaler:{g:'cape',hv:'capepoint',at:[18.52,-34.36],p:{plan:'serp',mode:'fly',u:.04,c:0xd8e8f0,k:0xffffff,w:0xe8f4ff,g:0x8af6ff,e:0x8af6ff,R:.2,n:16,fins:1,whisk:1,pat:'rings',wo:.55,alt:.5,v:.06,ah:.6,amp:.3,gf:1.6},
+ j:{t:'Dwaler',s:'The wanderer that never makes harbour',reg:'The sea off Cape Point',hab:'Storm swells',when:'night',a:'#8af6ff',b:'#0a1418',fx:'mist',gnd:'sky',
+ x:'Sailors rounding the Cape at night have seen the Dwaler: a long pale shape with sails for fins, gliding just above the waves. It is looking for a harbour it can never reach, and it lights the way for anyone who is lost.',
+ d:'The legend of the Flying Dutchman, a ghost ship doomed to sail forever off the Cape of Good Hope, has been told by sailors since the 1700s.'}},
+klipkrap:{g:'cape',hv:'boulders',at:[18.452,-34.197],p:{plan:'crab',mode:'land',u:.03,c:0xb87a6a,k:0x8a5a4a,g:0xffa08a,R:.42,back:'crystals',bn:4,pat:'veins',v:.02,ah:1},
+ j:{t:'Klipkrap',s:'Polisher of the boulders',reg:'Boulders Beach, Simon’s Town',hab:'Granite boulders',when:'dawn',a:'#ffa08a',b:'#2a1410',fx:'spark',gnd:'granite',
+ x:'Every rounded boulder at Boulders was once sharp, they say, until the Klipkrap polished it. It still works the rocks at dawn, and the penguins wait politely until it has finished before they walk down to the sea.',
+ d:'The great rounded boulders at Boulders Beach are Cape granite, about 540 million years old, weathered smooth by wind and sea.'}},
+soetmot:{g:'cape',hv:'constantia',at:[18.4248,-34.027],p:{plan:'moth',mode:'fly',u:.035,c:0x6a2a4a,k:0x3a1428,w:0xd8a03a,g:0xffd27a,e:0xffd040,span:1.1,eyespot:1,pat:'rings',alt:.18,v:.06},
+ j:{t:'Soetmot',s:'The moth that sips the sweet wine',reg:'Groot Constantia',hab:'Old vineyards',when:'dusk',a:'#ffd27a',b:'#2a0a1a',fx:'gold',gnd:'sky',
+ x:'The Soetmot only visits grapes that have been left on the vine long after harvest, when they are wrinkled and sweet. Its wings carry their golden colour, and the old cellar masters swore it chose the vintage for them.',
+ d:'Groot Constantia, founded in 1685, is South Africa’s oldest wine estate. Its sweet Vin de Constance was famous in Europe, and Napoleon had it sent to him in exile on St Helena.'}},
+takslang:{g:'cape',hv:'constantia',at:[18.432,-33.988],p:{plan:'serp',mode:'land',u:.035,c:0x3a6a2a,k:0x2a4a1a,g:0xc8ff6a,e:0xffe040,R:.15,n:16,frond:1,pat:'dots',v:.015,ah:.6},
+ j:{t:'Takslang',s:'The branch-snake of the garden',reg:'Kirstenbosch',hab:'Forest canopy and garden beds',when:'day',a:'#c8ff6a',b:'#0e1a06',fx:'leaf',gnd:'moss',
+ x:'The Takslang is so green that it hides along branches in plain sight, with leaves sprouting from its sides. Gardeners say it keeps count of every plant in the garden and knows at once when one is missing.',
+ d:'Kirstenbosch, founded in 1913, was one of the first botanical gardens anywhere devoted to a country’s own plants. Its tree-canopy walkway is nicknamed the Boomslang.'}},
+suikerstert:{g:'cape',hv:'stellenbosch',at:[18.87,-33.94],p:{plan:'bird',mode:'fly',u:.03,c:0x8a6a4a,k:0x2a1a0a,w:0x9a7a5a,g:0xffe04a,e:0x101010,R:.17,L:.65,span:1.05,bl:1.4,bc:.15,tail:'streamer',tl:2.4,pat:'none',alt:.2,v:.12},
+ j:{t:'Suikerstert',s:'The sugar-tailed messenger',reg:'The mountains around Stellenbosch',hab:'Protea-covered slopes',when:'dawn',a:'#ffe04a',b:'#1e1408',fx:'gold',gnd:'sky',
+ x:'The Suikerstert carries word between the protea bushes, telling each one when the others are about to flower. Its tail is twice as long as its body and drips a little golden nectar wherever it perches.',
+ d:'The Cape sugarbird, found only in the fynbos of southern Africa, feeds on protea nectar. Males have a tail that can be twice the length of the body.'}},
+eikewag:{g:'cape',hv:'stellenbosch',at:[18.86,-33.936],p:{plan:'bip',mode:'land',u:.045,c:0x5a4030,k:0x4a7a2a,g:0xd8ff8a,e:0xffd060,H:.55,R:.34,tall:1.5,hs:.24,crown:'tree',pat:'veins',v:.012,ah:3.2,gf:2.2},
+ j:{t:'Eikewag',s:'The oak that walks the old streets',reg:'Stellenbosch',hab:'Oak-lined avenues',when:'dusk',a:'#d8ff8a',b:'#1a1208',fx:'leaf',gnd:'moss',
+ x:'At dusk the Eikewag steps out of its avenue to check on the young oaks, leaning down to listen to their roots. In autumn it drops acorns into the pockets of students who look as if they need luck.',
+ d:'Stellenbosch, founded in 1679, is South Africa’s second-oldest town. It is nicknamed Eikestad, the city of oaks, for the trees planted along its streets.'}},
+wynjakkals:{g:'cape',hv:'stellenbosch',at:[18.866,-33.942],p:{plan:'quad',mode:'land',u:.035,c:0x8a4a2a,k:0x2a1a14,g:0xd04aff,e:0xffd040,L:1.2,H:.5,R:.27,hs:.25,sn:.7,ears:'long',tail:'bushy',tl:.6,tu:.1,pat:'none',back:'flowers',bn:4,v:.03,ah:1.7},
+ j:{t:'Wynjakkals',s:'The clever one in the vineyard',reg:'The vineyards around Stellenbosch',hab:'Vineyards and farm edges',when:'night',a:'#d04aff',b:'#1a0a20',fx:'spark',gnd:'rock',
+ x:'The Wynjakkals tastes one grape from every row at night and leaves the best rows glowing purple, so the pickers know where to start. Farmers grumble about it, but they always follow the glow.',
+ d:'Pinotage, South Africa’s own grape, was created at Stellenbosch University in 1925 by crossing Pinot Noir with Cinsaut. Jackals were once common in the Cape vineyards.'}},
+olifantsgees:{g:'cape',hv:'franschhoek',at:[19.12,-33.91],p:{plan:'quad',mode:'land',u:.06,c:0x8a8a94,k:0x6a6a74,g:0x8ff0ff,e:0x2a2a30,L:1.5,H:.7,R:.5,hs:.38,sn:0,nl:.1,nr:.3,ears:'big',trunk:1,tail:'thin',tl:.5,tu:-.4,pat:'veins',wo:.6,v:.012,ah:2.4,gf:2.6},
+ j:{t:'Olifantsgees',s:'The memory of the valley',reg:'The Franschhoek valley',hab:'The valley floor and its streams',when:'dawn',a:'#8ff0ff',b:'#14141a',fx:'mist',gnd:'moss',
+ x:'In the mist before sunrise, the Olifantsgees walks the old elephant path down the valley, and the vines bow to let it through. It never stays, but where it has passed, the streams run a little fuller.',
+ d:'Before it was named for the French Huguenots who settled there in 1688, Franschhoek was called Olifantshoek, the elephants’ corner, after the herds that came to the valley.'}},
+skaduluiperd:{g:'cape',hv:'franschhoek',at:[19.14,-33.895],p:{plan:'quad',mode:'land',u:.04,c:0xc89a5a,k:0x2a1e14,g:0x8affd0,e:0x8affd0,L:1.5,H:.45,R:.28,hs:.26,sn:.35,ears:'round',whisk:1,slit:1,tail:'thin',tl:1.1,tu:.15,pat:'spots',v:.02,ah:1.5},
+ j:{t:'Skaduluiperd',s:'The leopard made of shadow',reg:'The mountains above Franschhoek',hab:'Rocky kloofs',when:'night',a:'#8affd0',b:'#0c140e',fx:'dust',gnd:'rock',
+ x:'Nobody has seen a whole Skaduluiperd: only its spots, glowing green among the rocks, and a shape where the stars go missing. It walks the passes at night and keeps them clear of rockfalls.',
+ d:'Leopards still live in the mountains of the Western Cape. Cape leopards are much smaller than leopards of the savanna and are rarely seen, though camera traps record them.'}},
+rivierjuffer:{g:'cape',hv:'franschhoek',at:[19.11,-33.9],p:{plan:'moth',mode:'fly',kind:'dfly',u:.03,c:0x1a6aaa,k:0x0a2a4a,g:0x6af0ff,e:0x2affd0,span:.9,pat:'rings',alt:.1,v:.14},
+ j:{t:'Rivierjuffer',s:'Needle of the young river',reg:'The upper Berg River, Franschhoek',hab:'Mountain streams',when:'day',a:'#6af0ff',b:'#061420',fx:'spark',gnd:'sky',
+ x:'The Rivierjuffer stitches the river to the valley so it cannot wander off. Every summer afternoon it flies the stream from source to farm, and the needle-flash of its wings follows the water down.',
+ d:'The Berg River rises in the mountains above Franschhoek and runs nearly 300 km to the Atlantic, watering the vineyards and farms of the Winelands on the way.'}},
+/* ---- Dubai ---- */
+qimma:{g:'dxb',hv:'downtown',at:[55.2744,25.1972],p:{plan:'wisp',mode:'fly',u:.045,c:0xdff0ff,k:0xc8d8e8,g:0x8ae0ff,e:0x0c1420,R:.35,rings:3,tails:3,tl:5,alt:.55,v:.04},
+ j:{t:'Qimma',s:'The spirit at the summit',reg:'Burj Khalifa, Downtown Dubai',hab:'The highest air',when:'night',a:'#8ae0ff',b:'#0a1018',fx:'spark',gnd:'sky',tr:[0x8ae0ff,0xffffff,.4,40,0,.04],
+ x:'Qimma means summit, and it lives higher than any bird will fly. It circles the spire all night, and when the tower’s lights run up it in waves, Qimma is the one chasing them.',
+ d:'Burj Khalifa, 828 m tall, has been the world’s tallest building since it opened in 2010.'}},
+nafura:{g:'dxb',hv:'downtown',at:[55.2747,25.1951],p:{plan:'jelly',mode:'fly',u:.04,c:0xbff6ff,g:0x6ad8ff,R:.5,n:10,tl:1.6,pat:'veins',drops:1,alt:.2,v:.05},
+ j:{t:'Nafura',s:'The dancer of the lake',reg:'The Dubai Fountain, Downtown Dubai',hab:'Burj Lake',when:'night',a:'#6ad8ff',b:'#061420',fx:'bubble',gnd:'sky',
+ x:'Nafura rises out of the lake each evening and dances with the fountain, always a beat ahead of the music. If you hear the water miss a note, that is Nafura changing its mind.',
+ d:'The Dubai Fountain, on the lake beside Burj Khalifa, shoots water up to about 140 m in shows set to music.'}},
+khatt:{g:'dxb',hv:'downtown',at:[55.2822,25.2195],p:{plan:'serp',mode:'fly',u:.035,c:0xd8e0ea,k:0x9aa8b8,g:0xffe8a0,e:0xffe8a0,R:.18,n:18,lights:1,pat:'rings',mt:.6,r:.3,alt:.4,v:.07,ah:.6,amp:.35,gf:1.8},
+ j:{t:'Khatt',s:'The living calligraphy',reg:'Museum of the Future, Dubai',hab:'Sky above the towers',when:'night',a:'#ffe8a0',b:'#14161a',fx:'gold',gnd:'sky',tr:[0xffe8a0,0xffffff,.5,40,0,.04],
+ x:'Khatt is a line of writing that learned to fly. It loops through the sky over the city, and if you read its curves aloud you hear a line of poetry about the future, a different one each night.',
+ d:'The Museum of the Future, opened in 2022, is wrapped in Arabic calligraphy: lines of poetry that also form its windows.'}},
+nuhama:{g:'dxb',hv:'downtown',at:[55.318,25.197],p:{plan:'bird',mode:'fly',u:.035,c:0xff8aa0,k:0x1a1a1a,w:0xff6a8a,g:0xffc0d0,e:0xffe040,R:.2,L:.8,span:1.3,bl:.7,bc:.9,neck:.7,legs:1.2,alt:.18,v:.1,ff:4},
+ j:{t:'Nuhama',s:'Rose-wing of the lagoon',reg:'Ras Al Khor, Dubai',hab:'Mudflats and lagoons',when:'dawn',a:'#ffc0d0',b:'#2a0a14',fx:'prism',gnd:'sky',
+ x:'The Nuhama’s colour comes from the sunrise it eats each morning, sipped off the surface of the lagoon. In winter thousands of them gather, and the whole marsh blushes at once.',
+ d:'Ras Al Khor Wildlife Sanctuary, right beside the city, hosts thousands of greater flamingos in winter. Flamingos get their pink colour from pigments in the food they filter from the water.'}},
+lahn:{g:'dxb',hv:'downtown',at:[55.2722,25.2026],p:{plan:'moth',mode:'fly',u:.035,c:0x2a2a4a,k:0x14142a,w:0x6a4aff,g:0xc8a0ff,e:0xffd0ff,span:1.15,eyespot:1,pat:'rings',alt:.18,v:.06},
+ j:{t:'Lahn',s:'The melody moth',reg:'Dubai Opera, Downtown Dubai',hab:'Lit terraces and gardens',when:'night',a:'#c8a0ff',b:'#100a20',fx:'prism',gnd:'sky',
+ x:'The Lahn is drawn to music, not light. It waits on the opera house’s terrace during performances and, at the final note, all of them lift off together, wings humming the tune back.',
+ d:'Dubai Opera, opened in 2016, is shaped like a dhow, the traditional wooden sailing boat of the Gulf.'}},
+itar:{g:'dxb',hv:'creek',at:[55.3005,25.2356],p:{plan:'bip',mode:'land',u:.045,c:0xd8a83a,k:0xb8882a,g:0xfff0b0,e:0xffffff,head:'tower',H:.6,R:.32,tall:1.6,hs:.24,pat:'none',mt:.8,r:.25,v:.012,ah:3.2},
+ j:{t:'Itar',s:'The golden gatekeeper',reg:'Zabeel Park, Dubai',hab:'Parks between old and new Dubai',when:'day',a:'#fff0b0',b:'#2a1e08',fx:'gold',gnd:'sand',
+ x:'Itar stands with one foot in old Dubai and one in the new, and it can see both at once. Children who walk through its shadow are said to remember the city as it was, even if they were born yesterday.',
+ d:'The Dubai Frame in Zabeel Park is 150 m tall. From its glass-floored bridge you can see old Dubai on one side and the new city on the other.'}},
+khori:{g:'dxb',hv:'creek',at:[55.297,25.266],p:{plan:'serp',mode:'sea',u:.04,c:0x1a6a7a,k:0x0a3a4a,w:0x2a8a9a,g:0x8affe8,e:0xffe060,R:.2,n:16,fins:1,horn:'curve',pat:'line',v:.03,ah:.5},
+ j:{t:'Khori',s:'The ferry-dragon of the creek',reg:'Dubai Creek',hab:'The creek channel',when:'dawn',a:'#8affe8',b:'#061a1e',fx:'foam',gnd:'sea',tr:[0x8affe8,0x2a6aff,.8,36,0,.15],
+ x:'Before there were bridges, the Khori carried people across the creek on its back for the price of a story. It still swims beside the abras at dawn, and the boatmen tell it the news.',
+ d:'Wooden abras have ferried people across Dubai Creek for generations, between Bur Dubai and Deira, for a fare of just a dirham or two.'}},
+barjeela:{g:'dxb',hv:'creek',at:[55.2995,25.2635],p:{plan:'bip',mode:'land',u:.042,c:0xd8c09a,k:0xa88a6a,g:0x8af6ff,e:0x101010,head:'tower',H:.5,R:.34,tall:1.4,hs:.26,pat:'none',cape:1,w:0xf0e0c0,v:.012,ah:3},
+ j:{t:'Barjeela',s:'Catcher of the cool wind',reg:'Al Fahidi, Bur Dubai',hab:'Old lanes and courtyards',when:'dusk',a:'#8af6ff',b:'#1e1a14',fx:'dust',gnd:'sand',
+ x:'Barjeela walks the lanes of the old quarter with its tower-head turned to the sea. It catches the breeze and pours it down into courtyards where people are sleeping, so the summer nights stay cool.',
+ d:'Al Fahidi, Dubai’s old quarter, is known for its barjeel, or wind towers: tall open towers that catch the breeze and send it down into the rooms below.'}},
+dhahabi:{g:'dxb',hv:'creek',at:[55.297,25.2705],p:{plan:'crab',mode:'land',u:.03,c:0xe0b040,k:0xb8882a,g:0xffe08a,R:.42,cl:1.3,pat:'none',mt:.9,r:.2,back:'flowers',bn:4,v:.015,ah:1},
+ j:{t:'Dhahabi',s:'The gold-weigher of Deira',reg:'The Gold Souk, Deira',hab:'Covered market lanes',when:'day',a:'#ffe08a',b:'#2a1e08',fx:'gold',gnd:'sand',
+ x:'Dhahabi weighs everything it sees in its claws, from rings to promises. The shopkeepers of the souk let it test their scales each morning, because a scale it has blessed is never wrong.',
+ d:'The Deira Gold Souk has hundreds of shops, and gold there is priced by weight according to that day’s gold price.'}},
+zafaran:{g:'dxb',hv:'creek',at:[55.2985,25.2685],p:{plan:'moth',mode:'fly',u:.035,c:0xd85a1a,k:0x6a2a0a,w:0xff8a2a,g:0xffd04a,e:0xffe080,span:1.1,eyespot:1,pat:'rings',alt:.16,v:.06},
+ j:{t:'Zafaran',s:'Dust-wing of the spice lanes',reg:'The Spice Souk, Deira',hab:'Market stalls',when:'dusk',a:'#ffd04a',b:'#2a1408',fx:'dust',gnd:'sky',
+ x:'Zafaran’s wings are dusted with every spice in the souk, and each beat leaves a scent in the air. Traders say you can tell what kind of evening it will be from which spice you smell first.',
+ d:'Deira’s Spice Souk sells saffron, cardamom, dried lemons and frankincense, much of it brought across the sea by dhow.'}},
+jalbut:{g:'dxb',hv:'creek',at:[55.325,25.235],p:{plan:'quad',mode:'land',u:.045,c:0x8a5a2a,k:0x5a3a1a,g:0xffd08a,e:0xffd040,L:1.6,H:.5,R:.36,hs:.26,sn:.5,back:'sail',bn:1,bs:2.4,tail:'fan',pat:'stripes',v:.015,ah:2},
+ j:{t:'Jalbut',s:'The dhow that walked ashore',reg:'The dhow yards of Al Jaddaf',hab:'Boatyards on the creek',when:'day',a:'#ffd08a',b:'#1e1208',fx:'dust',gnd:'sand',
+ x:'Jalbut was carved by a boat-builder who forgot to stop. It walks the yards on wooden legs, checking every plank by knocking with its head, and it can tell from the sound which ones will last a hundred years.',
+ d:'Dhows are still built by hand from wood at yards along Dubai Creek in Al Jaddaf, using skills passed down through generations.'}},
+nakhla:{g:'dxb',hv:'marina',at:[55.145,25.12],p:{plan:'serp',mode:'sea',u:.045,c:0x2a6a3a,k:0x4a8a3a,w:0x3a7a3a,g:0xc8ff8a,e:0xffd040,R:.2,n:18,frond:1,horn:'straight',pat:'rings',v:.02,ah:.5},
+ j:{t:'Nakhla',s:'Frond-dragon of the palm island',reg:'Palm Jumeirah, Dubai',hab:'Calm water between the fronds',when:'dusk',a:'#c8ff8a',b:'#0c1a0e',fx:'grass',gnd:'sea',tr:[0xc8ff8a,0x2aa6a0,.8,36,0,.15],
+ x:'Nakhla swims the channels between the fronds of the palm, and its own fronds sway in time with the trees on the shore. At dusk it curls up at the end of a frond and becomes very hard to tell from one.',
+ d:'Palm Jumeirah is a man-made island shaped like a palm tree, built from sand dredged from the sea floor. A crescent-shaped breakwater protects its fronds.'}},
+dawwara:{g:'dxb',hv:'marina',at:[55.1205,25.0805],p:{plan:'wisp',mode:'fly',u:.045,c:0xfff0d8,k:0xd8d0c0,g:0xffc0f0,e:0x14101a,R:.3,wheel:1,rings:1,tails:2,alt:.45,v:.04},
+ j:{t:'Dawwara',s:'The turning one',reg:'Bluewaters Island, Dubai Marina',hab:'Sea breeze above the marina',when:'night',a:'#ffc0f0',b:'#1a0a1a',fx:'spark',gnd:'sky',
+ x:'Dawwara keeps a wheel of lamps spinning around itself, and every lamp is a wish someone made on the beach. When the wheel has gone all the way round, the wishes are let go over the sea.',
+ d:'Ain Dubai, on Bluewaters Island, is one of the tallest observation wheels in the world, at about 250 m.'}},
+lawlab:{g:'dxb',hv:'marina',at:[55.1385,25.0853],p:{plan:'serp',mode:'fly',u:.035,c:0x8ab0d0,k:0x5a7a9a,g:0x8af6ff,e:0xffffff,R:.17,n:18,lights:1,pat:'rings',mt:.5,alt:.5,v:.07,ah:.6,amp:.45,gf:2.4},
+ j:{t:'Lawlab',s:'The twisting one',reg:'Dubai Marina',hab:'Between the towers',when:'night',a:'#8af6ff',b:'#0a1420',fx:'spark',gnd:'sky',
+ x:'Lawlab cannot fly straight. It spirals up between the towers of the marina, winding itself around their light, and on still nights you can see it unwinding slowly back down to the water.',
+ d:'Cayan Tower in Dubai Marina twists through 90 degrees from bottom to top. Each floor is turned slightly from the one below.'}},
+sartan:{g:'dxb',hv:'marina',at:[55.13,25.078],p:{plan:'crab',mode:'land',u:.03,c:0x2a8aaa,k:0x1a5a7a,g:0x8affff,R:.4,stalk:.35,pat:'spots',v:.03,ah:1},
+ j:{t:'Sartan',s:'The beach sentry',reg:'JBR beach, Dubai Marina',hab:'Warm sand',when:'night',a:'#8affff',b:'#061a20',fx:'sand',gnd:'sand',
+ x:'Sartan comes out when the last swimmer leaves and walks the whole beach, smoothing footprints back into sand. It glows brighter the warmer the water is, which in August is very bright indeed.',
+ d:'The Arabian Gulf is one of the warmest seas in the world: in summer the water off Dubai can be well above 30 °C.'}},
+qandeel:{g:'dxb',hv:'marina',at:[55.12,25.1],p:{plan:'jelly',mode:'sea',u:.04,c:0xd8b0ff,g:0xb080ff,R:.48,n:10,tl:1.8,pat:'spots',v:.02},
+ j:{t:'Qandeel',s:'The sea lantern',reg:'Off Dubai Marina',hab:'Open water near the coast',when:'night',a:'#b080ff',b:'#14082a',fx:'bubble',gnd:'sea',
+ x:'The Qandeel drifts in on warm nights and floats just under the surface, lighting the water for the fishermen. If you see a line of them, the sea is telling you which way the current runs.',
+ d:'In Arabic a jellyfish is called qandil al-bahr, “lantern of the sea”. Many jellyfish glow, making their own light.'}},
+shira:{g:'dxb',hv:'dxb',at:[55.1853,25.1412],p:{plan:'bird',mode:'fly',u:.04,c:0xf4f8ff,k:0x8a9aaa,w:0xffffff,g:0x8ae0ff,e:0x2a3a4a,R:.2,L:.8,span:1.7,wd:1.5,tl:.5,alt:.45,v:.14,ff:3.5},
+ j:{t:'Shira',s:'The sail that learned to fly',reg:'Off Jumeirah, Dubai',hab:'Sea wind along the coast',when:'day',a:'#8ae0ff',b:'#0a141e',fx:'foam',gnd:'sky',tr:[0xffffff,0x8ae0ff,.5,40,0,.04],
+ x:'Shira was once the sail of a pearling dhow. When the boat was finally laid up, the sail would not stop catching the wind, so it flew. It still follows the old pearling routes along the coast every summer.',
+ d:'Burj Al Arab, opened in 1999, is shaped like the sail of a dhow and stands on its own man-made island off Jumeirah beach.'}},
+ramla:{g:'dxb',hv:'dxb',at:[55.235,25.075],p:{plan:'quad',mode:'land',u:.032,c:0xe0c08a,k:0xb89a6a,g:0xffe0a0,e:0x8aff8a,L:1.1,H:.32,R:.3,hs:.3,sn:.25,ears:'big',whisk:1,slit:1,tail:'thin',tl:.7,tu:.2,pat:'stripes',v:.02,ah:1.2},
+ j:{t:'Ramla',s:'The cat that walks on sand',reg:'The desert edge of Dubai',hab:'Dunes and gravel plains',when:'night',a:'#ffe0a0',b:'#2a2010',fx:'sand',gnd:'sand',
+ x:'Ramla leaves no footprints, because the sand remembers its paws as a kindness and fills them in. Desert travellers who are lost at night follow the two green lights of its eyes to the nearest well.',
+ d:'The sand cat, a small wild cat of the Arabian deserts, has thick fur on the soles of its feet to walk on hot sand, and large ears that hear prey moving underground.'}},
+hubara:{g:'dxb',hv:'dxb',at:[55.21,25.10],p:{plan:'bird',mode:'fly',u:.038,c:0xc8a87a,k:0x2a2a2a,w:0xd8c09a,g:0xfff0c0,e:0xffd040,R:.24,L:.9,span:1.4,crest:1,neck:.35,pat:'spots',alt:.12,v:.09},
+ j:{t:'Hubara',s:'The quick one of the plain',reg:'The desert plains of Dubai',hab:'Open gravel desert',when:'dawn',a:'#fff0c0',b:'#2a2014',fx:'sand',gnd:'sky',
+ x:'Hubara dances at dawn, ruffling up a white crest and running in circles on the gravel plain. Falcons who see it dance are said to forget their hunger and simply watch.',
+ d:'The houbara bustard has long been the traditional quarry of Arab falconers. Today the UAE breeds and releases thousands of them to help their numbers recover.'}},
+ghafa:{g:'dxb',hv:'dxb',at:[55.24,25.115],p:{plan:'bip',mode:'land',u:.05,c:0x6a5a3a,k:0x6a8a3a,g:0xe8ff9a,e:0xffd060,H:.55,R:.32,tall:1.5,hs:.22,crown:'tree',pat:'veins',v:.01,ah:3.2,gf:2},
+ j:{t:'Ghafa',s:'The shade that walks',reg:'The desert around Dubai',hab:'Sand plains and old wells',when:'day',a:'#e8ff9a',b:'#1a1a08',fx:'leaf',gnd:'sand',
+ x:'At midday, when nothing else will move, the Ghafa walks across the sand to stand over anyone without shade. Its roots reach so deep that it always knows where water is, and it never tells a lie about it.',
+ d:'The ghaf is the UAE’s national tree. It survives the desert with roots that can reach water dozens of metres underground, and stays green all year.'}},
+/* ---- Abu Dhabi ---- */
+qurm:{g:'abu',hv:'abu',at:[54.405,24.445],p:{plan:'quad',mode:'land',u:.045,c:0x4a3a2a,k:0x4a7a4a,g:0x8affc0,e:0xffd060,L:1.2,H:.6,R:.3,hs:.25,legs:6,lw:.55,tree:1,tail:'none',pat:'veins',v:.01,ah:2.4,gf:2.2},
+ j:{t:'Qurm',s:'The grove on six roots',reg:'The Eastern Mangroves, Abu Dhabi',hab:'Mangrove channels',when:'dawn',a:'#8affc0',b:'#0c1a10',fx:'leaf',gnd:'moss',
+ x:'The Qurm wades the mangrove channels at dawn, breathing out through the little roots that stick up from the mud around it. Where it rests, a new mangrove grows, and the kayakers learn to paddle around it.',
+ d:'Abu Dhabi’s mangroves are mostly grey mangrove, called qurm in Arabic. Their roots send up pencil-like shoots that let them breathe in salty mud.'}},
+nuriya:{g:'abu',hv:'saadiyat',at:[54.3985,24.5337],p:{plan:'moth',mode:'fly',u:.04,c:0xe8eef4,k:0x9aa8b8,w:0xdfe8f0,g:0xfff6d0,e:0xfff6d0,span:1.2,eyespot:1,pat:'rings',alt:.2,v:.05,mt:.5},
+ j:{t:'Nuriya',s:'Rain-of-light moth',reg:'Louvre Abu Dhabi, Saadiyat',hab:'Shaded courtyards by the sea',when:'day',a:'#fff6d0',b:'#14161a',fx:'dust',gnd:'sky',
+ x:'Nuriya’s wings are cut into a lace of stars, and when it rests in the sun the light falls through them in a spotted rain. Visitors under the great dome sometimes cannot tell which light is the building’s and which is the moth’s.',
+ d:'Louvre Abu Dhabi, opened in 2017, sits under a vast lattice dome that scatters sunlight below in a “rain of light”.'}},
+shabah:{g:'abu',hv:'saadiyat',at:[54.43,24.548],p:{plan:'crab',mode:'land',u:.03,c:0xf0e0c0,k:0xe0d0b0,g:0xffd0a0,R:.4,stalk:.5,pat:'none',v:.04,ah:1.1},
+ j:{t:'Shabah',s:'Guard of the turtle dunes',reg:'Saadiyat beach',hab:'Dunes and beach',when:'night',a:'#ffd0a0',b:'#1e1a14',fx:'sand',gnd:'sand',
+ x:'When the turtle hatchlings come out of the sand, Shabah runs ahead of them with its eyes lit, showing them the way to the sea and not to the lights of the town.',
+ d:'Saadiyat beach is protected because hawksbill turtles nest in its dunes. At night, ghost crabs come out of their burrows along the shore.'}},
+saqr:{g:'abu',hv:'saadiyat',at:[54.405,24.531],p:{plan:'bird',mode:'fly',u:.038,c:0x6a5a4a,k:0xd8c8a8,w:0x7a6a5a,g:0xffd07a,e:0x101010,R:.24,L:.85,span:1.6,bl:.45,bc:.7,pat:'spots',alt:.4,v:.18},
+ j:{t:'Saqr',s:'The falcon of the feathered towers',reg:'Saadiyat Cultural District',hab:'High air over the islands',when:'day',a:'#ffd07a',b:'#1e160e',fx:'gold',gnd:'sky',tr:[0xffd07a,0xffffff,.4,40,0,.04],
+ x:'Saqr nests on the tips of the tallest feathers of the museum, and once a year it drops one of its own into the courtyard. Whoever finds it is said to grow a little braver.',
+ d:'Zayed National Museum on Saadiyat tells the story of Sheikh Zayed and the UAE. Its towers are shaped like a falcon’s wing feathers; falconry is a deeply rooted Emirati tradition.'}},
+hisan:{g:'abu',hv:'yas',at:[54.6075,24.4836],p:{plan:'quad',mode:'land',u:.048,c:0xb81a1a,k:0x2a0a0a,g:0xffa040,e:0xffe060,L:1.4,H:.7,R:.32,hs:.26,sn:.7,mane:1,tail:'flame',tl:.6,tu:.2,pat:'stripes',v:.04,ah:2.2,gf:6},
+ j:{t:'Hisan',s:'The horse that outran the wind',reg:'Yas Island',hab:'Open ground by the race tracks',when:'dusk',a:'#ffa040',b:'#2a0808',fx:'ember',gnd:'sand',tr:[0xffa040,0xff2a1a,.5,36,0,.04],
+ x:'Hisan’s mane is a fire that the wind cannot put out, because it never catches up. It races the roller coasters on Yas at dusk, and it has never once been beaten.',
+ d:'Formula Rossa at Ferrari World on Yas Island is one of the fastest roller coasters in the world, reaching 240 km/h in under five seconds.'}},
+shabaka:{g:'abu',hv:'yas',at:[54.6035,24.4675],p:{plan:'jelly',mode:'fly',u:.045,c:0x9ad8ff,g:0x6af0ff,R:.55,n:10,tl:1.6,lattice:1,pat:'veins',alt:.35,v:.05},
+ j:{t:'Shabaka',s:'The net of lights',reg:'Yas Marina',hab:'Above the marina',when:'night',a:'#6af0ff',b:'#061420',fx:'spark',gnd:'sky',
+ x:'Shabaka is a bell of light wrapped in a net that changes colour as it breathes. It hangs over the marina on race nights, and when the cars roar past, its whole net flickers in reply.',
+ d:'The hotel at Yas Marina straddles the race track under a curving gridshell of thousands of glass panels that light up in changing colours at night.'}},
+hamour:{g:'abu',hv:'yas',at:[54.618,24.462],p:{plan:'fish',mode:'sea',u:.045,kind:'fish',c:0x8a6a4a,k:0xff8a3a,w:0x7a5a3a,g:0xffa040,e:0xffd040,L:1.3,R:.36,fy:1.1,bw:1.2,spots2:1,lure:1,pat:'none',v:.02,sub:.4,ah:.6},
+ j:{t:'Hamour',s:'The lantern-grouper',reg:'The waters around Yas',hab:'Reefs and rocky seabed',when:'night',a:'#ffa040',b:'#1e140a',fx:'bubble',gnd:'sea',
+ x:'Hamour hangs a lantern in front of its mouth and waits. Small fish come to see what the light is, and Hamour, who is patient and very polite, lets most of them go.',
+ d:'Hamour, the orange-spotted grouper, is the Gulf’s best-loved fish. Groupers start life as females and some change to males as they grow older.'}},
+siraj:{g:'abu',hv:'corniche',at:[54.335,24.475],p:{plan:'bip',mode:'land',u:.04,c:0x3a4a6a,k:0x2a3a5a,g:0xfff0a0,e:0xffe060,H:.55,R:.3,tall:1.3,hs:.25,hood:1,held:'lantern',cape:1,w:0x2a3a5a,pat:'none',v:.018,ah:2.6},
+ j:{t:'Siraj',s:'The lamplighter of the Corniche',reg:'The Corniche, Abu Dhabi',hab:'Waterfront paths',when:'dusk',a:'#fff0a0',b:'#0e1220',fx:'spark',gnd:'sand',
+ x:'Every dusk Siraj walks the whole length of the Corniche with its lantern, and the street lights come on one by one as it passes. It walks back at dawn to put them out, saying good morning to the joggers.',
+ d:'The Corniche runs for about 8 km along Abu Dhabi’s waterfront, with beaches, gardens and cycle paths.'}},
+haris:{g:'abu',hv:'corniche',at:[54.3549,24.4824],p:{plan:'bip',mode:'land',u:.05,c:0xd8c4a0,k:0xb8a07a,g:0xffd07a,e:0xffd07a,H:.55,R:.38,tall:1.2,hs:.3,rock:1,crown:'crystal',pat:'none',v:.008,ah:3},
+ j:{t:'Haris',s:'The watchman of the old fort',reg:'Qasr Al Hosn, Abu Dhabi',hab:'Coral-stone walls',when:'night',a:'#ffd07a',b:'#1e1a10',fx:'dust',gnd:'sand',
+ x:'Haris is made of the same coral stone as the old fort, and it stood guard over the island’s well long before the city grew up around it. It still walks the walls at night, and it knows everyone by their footsteps.',
+ d:'Qasr Al Hosn is the oldest stone building in Abu Dhabi. Its watchtower was built in the 1760s to guard the island’s freshwater well.'}},
+dhabi:{g:'abu',hv:'corniche',at:[54.356,24.487],p:{plan:'quad',mode:'land',u:.04,c:0xd8b07a,k:0xf4ecdc,g:0x8affe8,e:0x101010,L:1.2,H:.62,R:.26,hs:.22,sn:.6,horn:'curve',hl:.55,ears:'long',tail:'thin',tl:.3,tu:.3,pat:'belly',v:.025,ah:1.9},
+ j:{t:'Dhabi',s:'The gazelle that found the water',reg:'Central Abu Dhabi',hab:'Parks and gardens',when:'dawn',a:'#8affe8',b:'#1e160a',fx:'drip',gnd:'sand',
+ x:'Dhabi’s hooves leave little pools of light wherever it steps, and those pools never dry. If you follow its trail at dawn, it always ends at water.',
+ d:'Abu Dhabi means “father of the gazelle”. Legend says hunters followed a gazelle to fresh water on the island in the 1760s and settled there.'}},
+sajjada:{g:'abu',hv:'mosque',at:[54.4755,24.4125],p:{plan:'fish',mode:'fly',u:.045,kind:'ray',c:0x2a5a3a,k:0xc8a04a,w:0x3a6a4a,g:0xffd07a,e:0xffd07a,L:1.2,R:.32,fringe:1,pat:'veins',alt:.3,v:.06,ah:.5},
+ j:{t:'Sajjada',s:'The carpet that flies by moonlight',reg:'Sheikh Zayed Grand Mosque',hab:'Above the courtyards',when:'night',a:'#ffd07a',b:'#0e1e14',fx:'gold',gnd:'sky',tr:[0xffd07a,0x2aff8a,.6,36,0,.04],
+ x:'Sajjada is woven, not born, and its pattern changes with every knot it adds by night. It glides over the courtyards with its fringe trailing, and anyone who sees it is said to sleep well.',
+ d:'The prayer hall of the Sheikh Zayed Grand Mosque is covered by one of the world’s largest hand-knotted carpets, made by about 1,200 artisans.'}},
+inikas:{g:'abu',hv:'mosque',at:[54.4735,24.4145],p:{plan:'wisp',mode:'fly',u:.04,c:0xf4f8ff,k:0xd0dce8,g:0xa0c8ff,e:0x0c1424,R:.32,rings:2,tails:3,alt:.15,v:.04},
+ j:{t:'In’ikas',s:'The reflection that came loose',reg:'The reflecting pools of the Grand Mosque',hab:'Still water',when:'night',a:'#a0c8ff',b:'#0a1020',fx:'moon',gnd:'sky',
+ x:'In’ikas was the reflection of a lantern in the pools that one night floated up out of the water. It drifts above the pools now, and if you look down you see two of it.',
+ d:'The Sheikh Zayed Grand Mosque is surrounded by reflecting pools lined with dark tiles, which mirror its white arcades and lit columns at night.'}},
+dalfa:{g:'abu',hv:'corniche',at:[54.32,24.49],p:{plan:'fish',mode:'sea',u:.045,kind:'dolphin',c:0x8a9aaa,k:0xe8d8e0,w:0x7a8a9a,g:0xffb0d0,e:0x101010,L:1.5,R:.28,er:.12,pat:'belly',v:.04,sub:.3,ah:.6},
+ j:{t:'Dalfa',s:'The pink-backed jumper',reg:'Off the Corniche',hab:'Shallow coastal water',when:'day',a:'#ffb0d0',b:'#14161c',fx:'foam',gnd:'sea',tr:[0xffb0d0,0x8af6ff,.6,36,0,.1],
+ x:'Dalfa leaps beside boats just to see who is on them. The older it gets, the pinker its back becomes, and the oldest ones glow like coral in the evening light.',
+ d:'Indo-Pacific humpback dolphins live in the shallow waters around Abu Dhabi. Older animals often turn pale or pinkish.'}},
+makhrut:{g:'abu',hv:'saadiyat',at:[54.395,24.541],p:{plan:'serp',mode:'fly',u:.04,c:0xd8dce4,k:0xa0a8b4,g:0xffe0a0,e:0x2a2a30,R:.2,n:15,cones:1,pat:'rings',alt:.35,v:.06,ah:.6,amp:.3},
+ j:{t:'Makhrut',s:'The cone-backed flyer',reg:'Saadiyat Cultural District',hab:'Above the building sites by the sea',when:'dusk',a:'#ffe0a0',b:'#14161a',fx:'dust',gnd:'sky',
+ x:'Makhrut collects cones the way magpies collect spoons, and wears them on its back. Each one catches a little wind, and on hot evenings it flies low over the island cooling the workers below.',
+ d:'The Guggenheim Abu Dhabi, designed by Frank Gehry, is being built on Saadiyat. Its galleries cluster around giant cones inspired by traditional wind towers.'}},
+dhalul:{g:'abu',hv:'corniche',at:[54.327,24.479],p:{plan:'quad',mode:'land',u:.05,c:0xc8a06a,k:0x8a6a4a,g:0xffe0a0,e:0x101010,L:1.4,H:.85,R:.3,hs:.24,sn:.7,nl:.75,nr:.85,hump:1,ears:'round',tail:'thin',tl:.4,tu:-.5,pat:'none',v:.02,ah:2.6,gf:3},
+ j:{t:'Dhalul',s:'The patient one',reg:'The Heritage Village, Abu Dhabi',hab:'Sand tracks and old wells',when:'dusk',a:'#ffe0a0',b:'#2a1e10',fx:'sand',gnd:'sand',
+ x:'Dhalul carries water nobody asked it to and gives it to anyone who looks thirsty. Its hump glows faintly with all the stars it has walked under, which is all of them.',
+ d:'Arabian camels can go days without water in desert heat, then drink well over 100 litres in a few minutes. Their hump stores fat, not water.'}},
+mamar:{g:'abu',hv:'mosque',at:[54.49,24.405],p:{plan:'serp',mode:'sea',u:.04,c:0x2a5a8a,k:0x1a3a5a,w:0x3a7aaa,g:0x8af6ff,e:0xffe060,R:.19,n:16,fins:1,frill:1,pat:'line',v:.025,ah:.5},
+ j:{t:'Mamar',s:'Keeper of the crossing',reg:'Khor Al Maqta, Abu Dhabi',hab:'The channel around the island',when:'dawn',a:'#8af6ff',b:'#08142a',fx:'foam',gnd:'sea',tr:[0x8af6ff,0x2a4aff,.7,36,0,.15],
+ x:'Mamar coils in the channel where the island meets the mainland, and in the old days it would only let travellers cross if they had something kind to say. It still lifts its frill to greet the morning traffic.',
+ d:'Al Maqta Fort, about two centuries old, was built to guard the shallow crossing between Abu Dhabi island and the mainland.'}},
+fanar:{g:'abu',hv:'abu',at:[54.39,24.50],p:{plan:'moth',mode:'fly',u:.04,c:0x2a3a5a,k:0x14182a,w:0x3a6aaa,g:0x8af6ff,e:0x8af6ff,span:1.2,eyespot:1,pat:'rings',alt:.3,v:.07},
+ j:{t:'Fanar',s:'The moth of the lit towers',reg:'Al Maryah Island, Abu Dhabi',hab:'Glass towers and walkways',when:'night',a:'#8af6ff',b:'#0a1020',fx:'spark',gnd:'sky',
+ x:'Fanar lands on the tallest lit windows late at night and reads what the people inside are working on. By morning it has flown away with their worries, which are, it turns out, its favourite food.',
+ d:'Al Maryah Island is Abu Dhabi’s financial district, home to Abu Dhabi Global Market and a cluster of glass towers.'}},
+dhubb:{g:'abu',hv:'abu',at:[54.56,24.41],p:{plan:'quad',mode:'land',u:.035,c:0xb8a060,k:0x6a5a3a,g:0xffb04a,e:0xffd040,L:1.3,H:.22,R:.3,hs:.25,lx:.95,nl:.05,nr:.2,sn:.4,back:'spines',bn:7,tail:'club',tl:.8,tr:.1,tu:0,pat:'dots',ga:.3,v:.01,ah:1},
+ j:{t:'Dhubb',s:'The sun-drinker',reg:'The desert east of the city',hab:'Gravel plains',when:'day',a:'#ffb04a',b:'#1e1608',fx:'sand',gnd:'sand',
+ x:'Dhubb lies on a stone all morning drinking the sun, and its spines go from grey to gold as it fills up. In the evening it lets the warmth out slowly so the desert does not get too cold.',
+ d:'The spiny-tailed lizard, or dhub, lives in the UAE’s deserts. It eats plants, digs deep burrows and changes colour as it warms up in the sun.'}},
+hayya:{g:'abu',hv:'abu',at:[54.30,24.43],p:{plan:'serp',mode:'sea',u:.035,c:0xe8d040,k:0x1a1a1a,w:0xe8d040,g:0x6affd0,e:0xffe060,R:.16,n:17,pat:'stripes',v:.03,ah:.5},
+ j:{t:'Hayya',s:'The breath-holder',reg:'The sea west of Abu Dhabi',hab:'Warm open water',when:'day',a:'#6affd0',b:'#1a1806',fx:'bubble',gnd:'sea',
+ x:'Hayya can hold its breath for an hour and uses the time to listen to the sea floor. When it surfaces, it tells the gulls everything it heard.',
+ d:'Several kinds of sea snake live in the Gulf. They breathe air, can stay underwater for long periods and have paddle-shaped tails for swimming.'}},
+ghars:{g:'abu',hv:'abu',at:[54.40,24.47],p:{plan:'bip',mode:'land',u:.05,c:0x5a4a30,k:0x5a8a3a,g:0xd8ff9a,e:0xffd060,H:.55,R:.32,tall:1.4,hs:.22,crown:'tree',held:'orb',pat:'veins',v:.01,ah:3.2,gf:2},
+ j:{t:'Ghars',s:'The tree-planter',reg:'Abu Dhabi island',hab:'Parks and tree-lined avenues',when:'dawn',a:'#d8ff9a',b:'#141a0a',fx:'leaf',gnd:'moss',
+ x:'Ghars carries a seed of light in its hand and plants it wherever the ground is bare. Most of the trees along the city’s avenues, they say, were Ghars’s idea first.',
+ d:'Sheikh Zayed made greening the desert a lifelong aim. Millions of trees were planted across Abu Dhabi under his leadership.'}}};
+
+/* a field-journal sigil for each new creature, drawn from its body plan */
+const SIGS={
+ quad:'M4 15c0-3 3-5 7-5h5c2 0 3-2 5-2-1 2-1 4-3 5v2M6 15v5M10 15v5M15 15v5M18 15v5M4 15c-1 0-2-1-2-2',
+ frog:'M5 17c0-4 3-7 7-7s7 3 7 7M8 10a2 2 0 1 1 0-.1M16 10a2 2 0 1 1 0-.1M5 17l-2 3M19 17l2 3M9 17h6',
+ horned:'M5 15c0-3 3-5 7-5h3c2 0 3-1 4-3M19 7c0-2 1-4 2-5M18 8c-1-2-1-4-2-5M6 15v5M10 15v5M15 15v5M18 15v5',
+ trunk:'M4 14c0-4 3-6 8-6h3c3 0 4 2 4 5v3c0 2 1 3 2 3M6 14v6M10 14v6M15 14v6M14 9c-2-2-4-2-5 0',
+ tree:'M12 3c-3 0-5 2-5 4s2 3 5 3 5-1 5-3-2-4-5-4zM12 10v4M5 15h14M6 15l-1 5M10 15v5M14 15v5M18 15l1 5',
+ bip:'M12 3a3 3 0 1 1-.01 0zM12 9v6M7 11l5-2 5 2M12 15l-3 6M12 15l3 6',
+ clock:'M12 2a4 4 0 1 1-.01 0zM12 4v2l1.5 1M12 10v5M7 12h10M12 15l-3 6M12 15l3 6',
+ tower:'M9 2h6v7H9zM10 4h4M12 9v6M7 12h10M12 15l-3 6M12 15l3 6',
+ lantern:'M10 3a2 2 0 1 1-.01 0zM10 7v8M6 10l4-2 6 3M16 11v3M15 14h2v3h-2zM10 15l-3 6M10 15l3 6',
+ bird:'M2 12c4-4 7-4 10 0 3-4 6-4 10 0M12 12v4l-2 3M12 16l2 3',
+ streamer:'M3 9c3-3 6-3 9 0 3-3 6-3 9 0M12 9v3M12 12c-1 3-3 6-6 9M12 12c1 3 3 6 6 9',
+ owl:'M12 4c-4 0-6 3-6 7s2 8 6 8 6-4 6-8-2-7-6-7zM9 10a1.5 1.5 0 1 1-.01 0M15 10a1.5 1.5 0 1 1-.01 0M12 12l-1 2h2z',
+ flamingo:'M14 3c-2 0-3 2-2 4s1 4-2 5c-3 1-5 3-3 5h6c2-1 2-3 0-4M10 17v5M13 17l1 5',
+ serp:'M3 6c3-2 5 0 5 3s2 5 5 5 4-2 4-4 2-4 4-3M3 6l-1-2M21 7c0 4-2 10-8 12s-9-2-10-4',
+ frond:'M3 18c4-1 6-4 7-8s4-6 8-6M6 16l-2-3M8 13l-3-2M10 10l-2-3M13 7l-1-3M8 16l3 1M10 13l3 1M12 10l3 0',
+ fish:'M3 12c3-4 9-5 14-2l4-3v10l-4-3c-5 3-11 2-14-2zM7 11a1 1 0 1 1-.01 0',
+ shark:'M2 13c4-3 10-4 15-2l5-4-1 6 1 6-5-4c-5 2-11 1-15-2zM11 9l2-5 2 6',
+ turtle:'M12 6c-4 0-7 3-7 6s3 6 7 6 7-3 7-6-3-6-7-6zM12 6V3M5 9l-3-2M19 9l3-2M5 15l-3 2M19 15l3 2M9 9l3 3 3-3M9 15l3-3 3 3',
+ whale:'M2 14c2-4 8-6 13-5 3 1 5 3 7 2-1 3-4 5-8 5-5 1-10 0-12-2zM19 9l2-4M19 9l-2-4',
+ ray:'M12 5c-6 1-10 5-10 7 3 0 6 1 10 3 4-2 7-3 10-3 0-2-4-6-10-7zM12 15v7',
+ seal:'M4 16c0-4 4-7 9-7 3 0 5 1 6-1 1 2 0 4-2 5l3 4H4zM18 9a1 1 0 1 1-.01 0M20 10l2-1M20 11h2',
+ jelly:'M4 12c0-5 4-8 8-8s8 3 8 8zM6 12c0 3-1 6-1 9M9 12c0 3 1 6 0 9M12 12v9M15 12c0 3-1 6 0 9M18 12c0 3 1 6 1 9',
+ octo:'M7 11c0-4 2-7 5-7s5 3 5 7c0 2-1 3-1 3M7 11c0 2 1 3 1 3M8 14c-2 2-4 3-6 3M10 14c0 3-1 5-3 7M14 14c0 3 1 5 3 7M16 14c2 2 4 3 6 3M10 9a1 1 0 1 1-.01 0M14 9a1 1 0 1 1-.01 0',
+ crab:'M6 13c0-3 3-5 6-5s6 2 6 5-3 4-6 4-6-1-6-4zM6 11c-2-1-3-3-2-6 2 0 3 2 3 3M18 11c2-1 3-3 2-6-2 0-3 2-3 3M7 16l-3 3M9 17l-2 4M17 16l3 3M15 17l2 4',
+ moth:'M12 6v13M12 8c-3-4-9-4-9 1s4 5 9 3M12 8c3-4 9-4 9 1s-4 5-9 3M12 12c-3 1-7 3-6 6 2 1 5-1 6-3M12 12c3 1 7 3 6 6-2 1-5-1-6-3M12 6l-2-3M12 6l2-3',
+ dfly:'M12 4v17M12 7c-4-2-9-2-10 0 2 2 7 2 10 1M12 7c4-2 9-2 10 0-2 2-7 2-10 1M12 10c-4 0-8 1-9 3 3 1 7 0 9-2M12 10c4 0 8 1 9 3-3 1-7 0-9-2',
+ wisp:'M12 4a5 5 0 1 1-.01 0zM12 14c-2 2-4 4-7 6M12 14v7M12 14c2 2 4 4 7 6',
+ cloud:'M6 15a4 4 0 0 1 1-8 5 5 0 0 1 9-1 4 4 0 0 1 2 9zM8 15c0 2-1 4-2 5M12 15v5M16 15c0 2 1 4 2 5',
+ beam:'M10 8a3 3 0 1 1 4 0v8h-4zM9 16h6M12 4V2M3 6l6 2M21 6l-6 2M3 10l6 0M21 10l-6 0',
+ wheel:'M12 3a8 8 0 1 1-.01 0zM12 7a4 4 0 1 1-.01 0M12 3v4M12 15v4M4 11h4M16 11h4M12 19l-3 3M12 19l3 3'};
+function sigOf(p){const P=p.plan;
+ if(P=='quad')return p.frog?SIGS.frog:p.tree?SIGS.tree:p.trunk?SIGS.trunk:(p.horn||p.casque)?SIGS.horned:SIGS.quad;
+ if(P=='bip')return p.head=='clock'?SIGS.clock:p.head=='tower'?SIGS.tower:p.held=='lantern'?SIGS.lantern:p.crown=='tree'?SIGS.tree:SIGS.bip;
+ if(P=='bird')return p.face?SIGS.owl:p.neck>.5?SIGS.flamingo:p.tail=='streamer'?SIGS.streamer:SIGS.bird;
+ if(P=='serp')return p.frond?SIGS.frond:SIGS.serp;
+ if(P=='fish')return SIGS[{shark:'shark',turtle:'turtle',whale:'whale',ray:'ray',seal:'seal',dolphin:'whale'}[p.kind]]||SIGS.fish;
+ if(P=='jelly')return p.oct?SIGS.octo:SIGS.jelly;
+ if(P=='moth')return p.kind=='dfly'?SIGS.dfly:SIGS.moth;
+ if(P=='wisp')return p.cloud?SIGS.cloud:p.beam?SIGS.beam:p.wheel?SIGS.wheel:SIGS.wisp;
+ return SIGS[P]||SIGS.wisp}
+const NEWAT={},HOME={};
+for(const id in NEW){const n=NEW[id];SPEC[id]=genSpec(n.p);J[id]=Object.assign({sig:sigOf(n.p)},n.j);NEWAT[id]=n.at;HOME[id]=n.hv}
+
 const HUNT={sey:['lodoice','granmoun','lalinn','sousouri','katonwar','rosgranit'],cape:['suikerbos','spheni','wingerdraak','kaapdokter','callosa','rooikat'],dxb:['shaheen','lulu','maha','zawbaa'],abu:['sulhafa','barq','qamariya','arous']};
+for(const id in NEW)HUNT[NEW[id].g].push(id);
 const REGN={sey:'Seychelles',cape:'Cape Town & Winelands',dxb:'Dubai',abu:'Abu Dhabi'};
 {let n=0;for(const g in HUNT)for(const k of HUNT[g]){J[k].no=++n;J[k].grp=g}}
 const META={};for(const k in SPEC)META[k]={t:J[k].t,s:J[k].s,x:J[k].x,d:J[k].d,zd:Math.max(.24,SPEC[k].u*(SPEC[k].mode=='fly'?5.5:6)),sea:SPEC[k].mode=='sea'?1:0,fly:SPEC[k].mode=='fly'?1:0};
@@ -690,8 +1270,11 @@ float ring=sin(r*42.-uT*1.8)*.5+.5;vec3 col=mix(vec3(.01,.07,.13),vec3(.04,.3,.4
  FG={r,c,cam,sc,raf:requestAnimationFrame(loop),off:()=>{cv.removeEventListener('pointerdown',down);cv.removeEventListener('pointermove',move);cv.removeEventListener('pointerup',up);cv.removeEventListener('pointercancel',up);cv.removeEventListener('keydown',kd)}}};
 
 /* ---------- placing creatures by longitude and latitude (for areas such as Abu Dhabi) ---------- */
-const GEO={abu:[54.46,24.46],corniche:[54.345,24.478],saadiyat:[54.412,24.538],yas:[54.603,24.472],mosque:[54.4746,24.4135]};
-const AT={sulhafa:[54.4345,24.5545],barq:[54.6032,24.4672],qamariya:[54.4744,24.4128],arous:[54.352,24.486]};
+const GEO={sey:[55.625,-4.545],mahe:[55.465,-4.68],victoria:[55.452,-4.62],praslin:[55.722,-4.316],ladigue:[55.835,-4.355],
+ city:[18.41,-33.932],peninsula:[18.74,-34.03],capepoint:[18.485,-34.345],boulders:[18.448,-34.193],constantia:[18.425,-34.008],stellenbosch:[18.862,-33.937],franschhoek:[19.12,-33.905],
+ dxb:[55.19,25.15],downtown:[55.279,25.207],marina:[55.135,25.1],creek:[55.303,25.256],
+ abu:[54.46,24.46],corniche:[54.345,24.478],saadiyat:[54.412,24.538],yas:[54.603,24.472],mosque:[54.4746,24.4135]};
+const AT={sulhafa:[54.4345,24.5545],barq:[54.6032,24.4672],qamariya:[54.4744,24.4128],arous:[54.352,24.486]};Object.assign(AT,NEWAT);
 /* local equirectangular metres from the view centre (x east, z south), then to map units */
 function geoXZ(lon,lat,c,k){return{x:(lon-c[0])*111320*Math.cos(c[1]*PI/180)*k,z:-(lat-c[1])*110574*k}}
 /* ---------- public ---------- */
@@ -712,7 +1295,7 @@ F.setView=(grp,id,o)=>{if(U.uFanDesert)U.uFanDesert.value=grp=='dxb'||grp=='abu'
  if(grp=='dxb'){S('shaheen',fc({x:0,z:0},Math.min(RAD*.55,1.4)));S('lulu',Sx[0]);S('zawbaa',L[0]);S('maha',L[1]||L[0])}
  /* Abu Dhabi and any later area: creatures placed by their real longitude and latitude */
  const ctr=(o.lon!=null&&o.lat!=null)?[o.lon,o.lat]:GEO[id];
- if(ctr)for(const nm of HUNT[grp]||[]){const ll=AT[nm];if(!ll)continue;const p=geoXZ(ll[0],ll[1],ctr,o.k),d=Math.hypot(p.x,p.z);if(d>RAD*1.25)continue;const md=SPEC[nm].mode;
+ if(ctr)for(const nm of HUNT[grp]||[]){const ll=AT[nm];if(!ll)continue;if(HOME[nm]&&HOME[nm]!=id&&!(o.S<=9000))continue;const p=geoXZ(ll[0],ll[1],ctr,o.k),d=Math.hypot(p.x,p.z);if(d>RAD*1.25)continue;const md=SPEC[nm].mode;
   if(md=='fly')S(nm,fc(p,Math.min(RAD*.22,.55)));else if(md=='sea')S(nm,d<RAD*.95?nearest(D.sea,p.x,p.z,.05):null);else S(nm,d<RAD*.95?nearest(D.land,p.x,p.z,.03):null)}
  try{flora()}catch(e){console.warn('flora',e)}
  }catch(e){console.warn('fantasy',e)}
