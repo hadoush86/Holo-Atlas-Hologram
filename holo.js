@@ -359,8 +359,8 @@ body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hi
 #holoPyr .sq::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(127,233,255,.5)}
 #holoPyr .ex{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);width:44px;height:44px;border-radius:50%;border:1px solid rgba(127,233,255,.4);background:rgba(0,0,0,.5);color:#bff6ff;font-size:24px;line-height:40px;pointer-events:auto;transition:opacity .8s;cursor:pointer}
 #holoPyr .pt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin:0;text-align:center;color:#7fe9ff;font-size:13px;transition:opacity .8s}
-#holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
-#holoDg.on{display:block}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
+#holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);opacity:.92;background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+#holoDg.on{display:block}@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
 @media (orientation:landscape){#holoPyr .pt{left:calc(env(safe-area-inset-left,0px) + 14px);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,calc(50vw - 47vh - 28px));text-align:left;font-size:14px;line-height:1.4}}
 @media (orientation:portrait){#holoPyr .pt{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 18px);padding:0 64px}}
 #holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
@@ -463,13 +463,14 @@ function dgText(){
  return[
  'Screen  '+innerWidth+'×'+innerHeight+'  map '+sz.x+'×'+sz.y+(sz.x!==innerWidth||sz.y!==innerHeight?'  (MISMATCH)':'')+'  dpr '+devicePixelRatio,
  'Turned  '+scrAngle()+'°  fold '+(posture()||'unknown')+'  screens '+(rs?rs.length:1),
- 'Holo    '+(H.on?'on':'off')+'  mode '+S.mode+(S.mode=='table'?' ('+foldNow()+')':'')+'  fps '+(window._fps?window._fps.toFixed(0):'–'),
+ 'Holo    '+(H.on?'on':'off')+'  mode '+S.mode+(S.mode=='table'?' ('+foldNow()+')':'')+'  fps '+(dfps?dfps.toFixed(0):'–'),
  'Eye     '+src+'  x '+f1(ex)+' y '+f1(ey)+'  depth ×'+S.gain.toFixed(2),
  'Motion  '+(HO.motion||'not asked')+'  events '+(G.raw||0)+(G.rt?'  last '+((now-G.rt)/1000).toFixed(1)+'s ago':'')+'  tilt '+f1(G.b)+'° / '+f1(G.g)+'°',
  'Camera  '+(S.track?'':'(face off) ')+(FT?FT.state+(FT.err?' · '+FT.err:'')+(FT.live?'  '+(FT.dg||'?')+'  video '+(FT.vw||0)+'×'+(FT.vh||0)+'  frames '+(FT.n||0)+'  faces '+(FT.hits||0):''):'not loaded'),
  ...(FT&&FT.lastErr?['  · detector: '+FT.lastErr]:[]),
  'Errors  '+(errs.length?'':'none'),...errs.map(e=>'  · '+e),
  navigator.userAgent.replace(/^Mozilla\/5\.0 /,'').slice(0,90)].join('\n')}
+let dfps=0,dfn=0,dft=performance.now();(function fl(){requestAnimationFrame(fl);if(!dgOn)return;dfn++;const n=performance.now();if(n-dft>1000){dfps=dfn*1000/(n-dft);dfn=0;dft=n}})();
 function dgShow(on){dgOn=on;put('dg',on?1:0);DG.classList.toggle('on',on);if(dgc)dgc.checked=on;if(on)dpre.textContent=dgText()}
 setInterval(()=>{if(dgOn)dpre.textContent=dgText()},300);
 dgc.onchange=()=>dgShow(dgc.checked);

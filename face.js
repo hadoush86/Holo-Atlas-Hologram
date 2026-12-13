@@ -78,7 +78,7 @@ FT.ok=()=>FT.live&&FT.state=='tracking'&&performance.now()-FT.last<700;
 FT.start=async function(id){FT.err='';
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){FT.state='nocam';FT.err='NoCameraAPI';return false}
  FT.state='asking';
- try{await openCam(id)}catch(e){FT.state='denied';FT.err=e&&e.name||'Error';return false}
+ try{await openCam(id)}catch(e){const n=e&&e.name||'Error';FT.state=/NotFound|Overconstrained|NotReadable/.test(n)?'nocam':'denied';FT.err=n;return false}
  FT.state='loading';
  try{await loadDet()}catch(e){FT.state='failed';FT.err='Model: '+(e&&e.message||e);FT.stop();return false}
  FT.live=true;FT.state='search';cancelAnimationFrame(raf);loop();return true};

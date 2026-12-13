@@ -526,7 +526,8 @@ desc:{
   let lp=0;b.addEventListener('touchstart',()=>{lp=setTimeout(()=>{b.classList.add('tip');setTimeout(()=>b.classList.remove('tip'),1800)},450)},{passive:true});
   ['touchend','touchmove','touchcancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lp),{passive:true}))});
  const show=()=>{if(document.body.classList.contains('coaching'))return setTimeout(show,1500);document.body.classList.add('tips');setTimeout(()=>document.body.classList.remove('tips'),5000)};
- setTimeout(show,2500)})();
+ /* once the map and its labels are up */
+ let k=0;const wait=()=>{let r=0;try{r=window._atlas&&_atlas.ready&&_atlas.ready()}catch(e){}if(r||++k>90)setTimeout(show,1200);else setTimeout(wait,500)};setTimeout(wait,800)})();
 </script>
 </body>
 </html>
