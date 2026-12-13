@@ -841,7 +841,7 @@ klipkoning:{g:'cape',hv:'city',at:[18.403,-33.958],p:{plan:'quad',mode:'land',u:
  j:{t:'Klipkoning',s:'The rock king of the mountain',reg:'Table Mountain',hab:'Sunny sandstone ledges',when:'dawn',a:'#8ff6ff',b:'#1a140e',fx:'spark',gnd:'rock',
  x:'The Klipkoning sits on the highest ledge to warm the first sunlight before it reaches the city. The crystals on its back store the heat, and on cold nights it glows like an ember on the mountain.',
  d:'Rock hyraxes, or dassies, sun themselves on Table Mountain. Despite looking like large guinea pigs, their closest living relatives include elephants and sea cows.'}},
-wolkpadda:{g:'cape',hv:'constantia',at:[18.42,-33.98],p:{plan:'quad',mode:'land',u:.026,c:0x4a6a3a,k:0x2a3a1a,g:0xbff6ff,e:0xffe080,L:.9,H:.18,R:.38,hs:.4,nl:.02,nr:.1,sn:.2,er:.26,frog:1,tail:'none',pat:'spots',gf:3,hop:3,v:.012,ah:1.1},
+wolkpadda:{g:'cape',hv:'constantia',at:[18.416,-34.0],p:{plan:'quad',mode:'land',u:.026,c:0x4a6a3a,k:0x2a3a1a,g:0xbff6ff,e:0xffe080,L:.9,H:.18,R:.38,hs:.4,nl:.02,nr:.1,sn:.2,er:.26,frog:1,tail:'none',pat:'spots',gf:3,hop:3,v:.012,ah:1.1},
  j:{t:'Wolkpadda',s:'The cloud frog of the gorges',reg:'The ravines on the back of Table Mountain',hab:'Fast, clear mountain streams',when:'night',a:'#bff6ff',b:'#0e1a14',fx:'mist',gnd:'moss',
  x:'The Wolkpadda only sings when the tablecloth is on the mountain, and its song is what makes the cloud pour over the edge. It clings to the wet rock with glowing toes and never leaves its own stream.',
  d:'The Table Mountain ghost frog lives in only a few streams on Table Mountain and nowhere else on Earth. It is critically endangered.'}},

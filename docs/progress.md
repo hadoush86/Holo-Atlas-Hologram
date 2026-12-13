@@ -84,3 +84,43 @@ landmarks in place of the aerial renders, and 100 creatures.
   horns, crests, back plants, tails and glow patterns mixed per creature, so no two look alike.
 - Placement by longitude and latitude for every area. A new creature appears in its home view, and
   in any close-up view (9 km across or less) that contains its spot.
+
+## Bugs found in the full audit
+
+- **UAE photo script.** One extra closing brace in the line that adds the Dubai and Abu Dhabi photos
+  stopped that whole script, so none of those landmark cards would have shown a picture. Fixed and
+  every inline script is now syntax-checked.
+- **Title hard to read on the gold desert sky** (Fantasy style in Dubai and Abu Dhabi). A soft shade
+  now sits behind the title, subtitle and buttons in every style.
+- **Two camera messages at once.** When the front camera was refused, the map showed its own toast on
+  top of the hologram panel's camera note. The hologram panel now owns that message.
+- **One creature never appeared.** Its spot sat on the edge of the Constantia map; it was moved inside.
+  A placement check now builds every view and confirms all 100 creatures appear somewhere.
+
+## Landmark photos
+
+- The aerial renders are gone. 22 ground-level photos from Wikimedia Commons replace them, each with
+  photographer and licence on the card (CC BY, CC BY-SA or CC0).
+- Etihad Arena has no card photo: every free picture of it on Commons is taken from the air.
+- Guggenheim Abu Dhabi is still being built, so its card shows the architect's model and says so.
+
+## Results by layout (iPhone Duo sizes, emulated)
+
+Tested in headless Chromium with software graphics, Downtown Dubai, each mode centred and with the
+eye moved. No page errors in any run.
+
+| Layout | 3D Window | Tabletop flat | Tabletop half-folded | Pyramid |
+|---|---|---|---|---|
+| Folded, upright (402×874) | works | works | falls back to flat, with a hint | works |
+| Folded, sideways (874×402) | works | works | falls back to flat, with a hint | works |
+| Unfolded, upright (760×980) | works | works | falls back to flat, with a hint | works |
+| Unfolded, sideways (980×760) | works | works | works as a laptop | works |
+
+Not testable without the phone: how the tilt and face tracking feel in the hand, Safari's camera
+permission on the iPhone Duo, the real fold and hinge sensors, and frame rate on the real GPU.
+
+## Still to watch
+
+- The flat tabletop map deliberately fills the screen, so the round edge is cut off on big screens.
+- Fold and hinge detection relies on the screen size and the browser's viewport-segment support;
+  if Safari on the Duo reports neither, half-folded stays flat.
