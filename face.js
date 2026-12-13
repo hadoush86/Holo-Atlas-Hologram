@@ -17,16 +17,22 @@ let det=null,vid=null,stream=null,raf=0,lastTs=-1,lastRun=0,cv=null,cx=null;
 let cal=[],c0=null;const CALN=10;
 const base=new URL('face/',location.href).href;
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/',MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+let mkDet=null;
 async function loadFrom(root,wasm,model){const m=await import(root+'vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(wasm);
- const mk=d=>m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',minDetectionConfidence:.5});
- try{return await mk('GPU')}catch(e){return await mk('CPU')}}
+ mkDet=d=>m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',minDetectionConfidence:.4});
+ try{const r=await mkDet('GPU');FT.dg='GPU';return r}catch(e){FT.dg='CPU';return await mkDet('CPU')}}
 async function loadDet(){if(det)return det;
  try{det=await loadFrom(base,base+'wasm',base+'bf.tflite')}catch(e){det=await loadFrom(CDN,CDN+'wasm',MODEL)}return det}
+/* the GPU path can see only black frames in some browsers (Safari on iPhone among them): if no face has been
+   found after a few seconds of frames, switch the detector to the CPU once */
+let swapping=false;
+async function toCPU(){if(swapping||FT.dg!='GPU'||!mkDet)return;swapping=true;
+ try{const d=await mkDet('CPU');try{det&&det.close&&det.close()}catch(e){}det=d;FT.dg='CPU';FT.n=FT.hits=0}catch(e){FT.lastErr='CPU: '+(e&&e.message||e)}swapping=false}
 function mkVid(){
  /* iOS Safari only decodes frames reliably for a video that is in the page, so keep a 2 px invisible one */
  vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.autoplay=true;
  ['playsinline','muted','autoplay'].forEach(a=>vid.setAttribute(a,''));
- vid.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-5';
+ vid.style.cssText='position:fixed;left:0;bottom:0;width:48px;height:36px;opacity:.01;pointer-events:none;z-index:-5';
  document.body.appendChild(vid)}
 async function openCam(id){
  if(stream)stream.getTracks().forEach(t=>t.stop());
@@ -37,9 +43,23 @@ async function openCam(id){
  const tr=stream.getVideoTracks()[0];FT.label=tr&&tr.label||'Camera';
  try{FT.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput');const s=tr.getSettings&&tr.getSettings().deviceId;FT.di=Math.max(0,FT.devs.findIndex(d=>d.deviceId==s))}catch(e){}
  FT.reset();return vid}
-function loop(){raf=requestAnimationFrame(loop);if(!vid||vid.readyState<2||!det)return;const now=performance.now();
+/* each frame is copied into a small 2D canvas first and the detector reads that canvas: reading the camera
+   video directly gives empty frames on some phones */
+let fc=null,fcx=null;
+function frame(){const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw||!vh)return null;
+ if(!fc){fc=document.createElement('canvas');fcx=fc.getContext('2d',{willReadFrequently:false})}
+ const k=Math.min(1,320/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}
+ fcx.drawImage(vid,0,0,w,h);return fc}
+let lastT=0;
+function loop(){raf=requestAnimationFrame(loop);if(!vid||vid.readyState<2||!det||swapping)return;const now=performance.now();
  if(now-lastRun<45)return;                                     /* about 20 detections a second: leaves the GPU to the map */
- if(vid.currentTime===lastTs)return;lastTs=vid.currentTime;lastRun=now;let r;try{r=det.detectForVideo(vid,now)}catch(e){return}
+ if(vid.currentTime>0&&vid.currentTime===lastTs)return;lastTs=vid.currentTime;lastRun=now;
+ FT.vw=vid.videoWidth;FT.vh=vid.videoHeight;
+ const src=frame();if(!src)return;
+ const ts=Math.max(lastT+1,Math.round(now));lastT=ts;let r;
+ try{r=det.detectForVideo(src,ts)}catch(e){FT.lastErr=String(e&&e.message||e).slice(0,120);FT.errs=(FT.errs||0)+1;if(FT.errs>20&&FT.dg=='GPU')toCPU();return}
+ FT.n=(FT.n||0)+1;
+ if(r&&r.detections&&r.detections.length)FT.hits=(FT.hits||0)+1;else if(FT.n>80&&!FT.hits&&FT.dg=='GPU')toCPU();
  const d=r&&r.detections&&r.detections[0];if(!d||!d.keypoints||d.keypoints.length<2){if(now-FT.last>700)FT.state='search';draw(null);return}
  const a=d.keypoints[0],b=d.keypoints[1],vw=vid.videoWidth||4,vh=vid.videoHeight||3;
  const mx=fx((a.x+b.x)/2,now),my=fy((a.y+b.y)/2,now),sp=fs(Math.hypot(a.x-b.x,(a.y-b.y)*vh/vw),now);
@@ -58,7 +78,7 @@ FT.ok=()=>FT.live&&FT.state=='tracking'&&performance.now()-FT.last<700;
 FT.start=async function(id){FT.err='';
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){FT.state='nocam';FT.err='NoCameraAPI';return false}
  FT.state='asking';
- try{await openCam(id)}catch(e){FT.state='denied';FT.err=e&&e.name||'Error';return false}
+ try{await openCam(id)}catch(e){const n=e&&e.name||'Error';FT.state=/NotFound|Overconstrained|NotReadable/.test(n)?'nocam':'denied';FT.err=n;return false}
  FT.state='loading';
  try{await loadDet()}catch(e){FT.state='failed';FT.err='Model: '+(e&&e.message||e);FT.stop();return false}
  FT.live=true;FT.state='search';cancelAnimationFrame(raf);loop();return true};

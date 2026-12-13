@@ -44,7 +44,10 @@ function realSegs(){
  return out.every(r=>r.w>1&&r.h>1)?out:null}
 function posture(){try{if(navigator.devicePosture)return navigator.devicePosture.type}catch(e){}try{if(matchMedia('(device-posture: folded)').matches)return'folded'}catch(e){}return''}
 /* an unfolded foldable (or a tablet): big enough to split in two */
-const bigScreen=()=>Math.min(innerWidth,innerHeight)>=560;
+/* judged on the whole screen, not the page: Safari's bars can leave a sideways unfolded phone under 500 px tall.
+   A folded phone's screen is long and thin (about 2.2 : 1); an unfolded book-style foldable is nearly square (under 1.6 : 1). */
+const bigScreen=()=>{const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);
+ return Math.min(innerWidth,innerHeight)>=560||a>=560||(a>=480&&b/a<1.6)};
 /* half-fold works as a laptop: the hinge must run across the screen (phone held sideways when unfolded) */
 const canHalf=()=>{const L=halfLayout();return !!L&&L.kind=='laptop'};
 const foldNow=()=>S.fold=='half'&&canHalf()?'half':'flat';
@@ -85,6 +88,7 @@ const G={q:new T.Quaternion(),q0:new T.Quaternion(),t:-1e9,has:0,tx:0,ty:0,n:0};
 const XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),_qx=new T.Quaternion(),_qy=new T.Quaternion(),_qr=new T.Quaternion(),_gv=new V3();
 function scrAngle(){let o=typeof window.orientation=='number'?window.orientation:(screen.orientation&&screen.orientation.angle)||0;return((o%360)+360)%360}
 function onOri(ev){
+ if(ev.beta!=null){G.raw=(G.raw||0)+1;G.b=ev.beta;G.g=ev.gamma;G.rt=performance.now()}
  if(!H.on||ev.beta==null)return;const now=performance.now(),d=PI/180;
  G.q.setFromAxisAngle(ZA,(ev.alpha||0)*d).multiply(_qx.setFromAxisAngle(XA,ev.beta*d)).multiply(_qy.setFromAxisAngle(YA,(ev.gamma||0)*d));
  if(!G.has||now-G.t>5000){G.q0.copy(G.q);G.has=1}
@@ -248,7 +252,7 @@ function table_(e,flat){
  if(flat){
   L={kind:'flat',real:false,a:{x:0,y:0,w:W,h:Hh}};const cy=Hh/2;
   mm=(r,x,y)=>_t.set((x-cx)/p,0,(y-cy)/p);
-  rmm=.47*1.45*Math.min(W/p,Hh/p);   /* larger than the screen: the ground runs off the edges, the buildings get their height */
+  rmm=.44*Math.min(W/p,Hh/p);   /* the whole map fits on the screen, with a little room round it */
   Fc=new V3(0,0,Hh>W*1.3?Hh/p*.06:0);          /* tall screen: a little toward the viewer */
   const e0=46*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))];rects=[L.a]}
  else{
@@ -280,11 +284,11 @@ function table_(e,flat){
    Each view looks at the map from one side, slightly from above, filling its cell; the world is mirrored
    so the reflection reads the right way round. */
 const NDC=[0,1,2,3].map(()=>new T.Matrix4());
-function pyrCells(){const W=innerWidth,Hh=innerHeight,q=Math.floor(Math.min(W,Hh)*.995/3),x0=W/2,y0=Hh/2;return{q,x0,y0}}
+function pyrCells(){const W=innerWidth,Hh=innerHeight,q=Math.floor(Math.min(W,Hh)*.94/3),x0=W/2,y0=Hh/2;return{q,x0,y0}}
 function pyramid(){
  const {q,x0,y0}=pyrCells();
  const cells=[[x0-q/2,y0+q/2,0,PI],[x0-q/2,y0-1.5*q,PI,0],[x0-1.5*q,y0-q/2,-PI/2,PI/2],[x0+q/2,y0-q/2,PI/2,-PI/2]];
- const fitv=c.fitV()||8,dist=10*clamp(cam_.dist/fitv,.15,3),el=.42,tg=cam_.tgt,ty=tg.y+.15;
+ const fitv=c.fitV()||8,dist=11*clamp(cam_.dist/fitv,.45,2),el=.42,tg=cam_.tgt,ty=tg.y+.15;
  cells.forEach(([x,y,da,phi],i)=>{const k=vc[i],a=cam_.az+da;
   k.fov=36;k.aspect=1;k.near=.05;k.far=200;k.updateProjectionMatrix();
   /* the world is mirrored (scene.scale.x=-1) while these draw, so mirror the camera too: the image is
@@ -337,6 +341,13 @@ const css=document.createElement('style');css.textContent=`
 #holoP [hidden]{display:none!important}
 #holoHinge{position:fixed;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(127,233,255,.35),rgba(0,0,0,.9));box-shadow:0 0 6px rgba(0,0,0,.8)}
 #holoP .seg.sm button{min-height:34px;font-size:12.5px}
+#holoP .mc{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+#holoP .mc button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:52px;padding:7px 14px;border-radius:16px;background:rgba(255,255,255,.07);color:#e6f1f4}
+#holoP .mc button b{font-weight:600;font-size:15px}#holoP .mc button small{font-size:12px;color:#9fc3cc}
+#holoP .mc button[aria-pressed=true]{background:rgba(127,233,255,.2);box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.75)}
+#holoP .mc button[aria-pressed=true] b::after{content:'  ✓';color:#7fe9ff}
+#holoP details.more{border-top:1px solid rgba(255,255,255,.12);margin-top:10px;padding-top:2px}
+@media (orientation:landscape) and (max-height:620px){#holoP .mc{flex-direction:row}#holoP .mc button{flex:1;min-height:58px;padding:7px 10px}#holoP{width:min(420px,calc(100vw - 24px));top:calc(var(--st) + 12px);max-height:calc(100vh - var(--st) - 24px)}}
 #holoP .src{font-size:12px;color:#7fe9ff;margin:-2px 0 8px;min-height:16px}
 #holoP .hint2{font-size:12px;color:#9fc3cc;margin:-4px 0 8px;line-height:1.35}
 body.holo-win #hint,body.holo-table #hint{display:none!important}
@@ -348,23 +359,33 @@ body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hi
 #holoPyr .sq::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(127,233,255,.5)}
 #holoPyr .ex{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);width:44px;height:44px;border-radius:50%;border:1px solid rgba(127,233,255,.4);background:rgba(0,0,0,.5);color:#bff6ff;font-size:24px;line-height:40px;pointer-events:auto;transition:opacity .8s;cursor:pointer}
 #holoPyr .pt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin:0;text-align:center;color:#7fe9ff;font-size:13px;transition:opacity .8s}
+#holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);opacity:.92;background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+#holoDg.on{display:block}@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
+@media (orientation:landscape){#holoPyr .pt{left:calc(env(safe-area-inset-left,0px) + 14px);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,calc(50vw - 47vh - 28px));text-align:left;font-size:14px;line-height:1.4}}
+@media (orientation:portrait){#holoPyr .pt{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 18px);padding:0 64px}}
 #holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
 `;document.head.appendChild(css);
-const TIP={window:'Hold the phone like a window, about an arm’s length away. Move your head or tilt the phone: the map stays still in a room behind the glass, and the tall parts come through it.',
- flat:'Lay the phone flat on a table with the bottom edge toward you, and look down at it from about 45°. The map stands on the screen. Tilt the phone or drag to walk around it.',
- half:'Half-open the phone: one half is the floor and the other the back wall. Look into the corner and move your head.',
- pyramid:'Turn the brightness up in a dark room, lay the phone flat and stand a clear four-sided pyramid, point down, on the dashed square. Look at it from the side.'};
+const TIP={window:'Hold the phone up about an arm’s length away, then move your head or tilt the phone. The map sits behind the glass and the tall parts come out of it.',
+ flat:'Lay the phone flat with the bottom edge toward you and look down at it at about 45°. Tilt it or drag to walk round the map.',
+ half:'Stand the phone like a small laptop: the bottom half is the floor, the top half the back wall. Look into the corner.',
+ pyramid:'Dark room, full brightness. Lay the phone flat and stand a clear pyramid point-down on the square, then look from the side.'};
 const P=document.createElement('div');P.id='holoP';P.className='gl';P.setAttribute('role','dialog');P.setAttribute('aria-label','Hologram settings');
-P.innerHTML=`<h3>Hologram</h3><button class="x" aria-label="Close">×</button><p class="tip"></p>
-<div class="seg" role="group" aria-label="Hologram mode"><button data-m="window">3D Window</button><button data-m="table">Tabletop</button><button data-m="pyramid">Pyramid</button></div>
+P.innerHTML=`<h3>Hologram</h3><button class="x" aria-label="Close">×</button>
+<div class="mc" role="group" aria-label="Hologram mode">
+ <button data-m="window"><b>3D Window</b><small>Hold it up and look in</small></button>
+ <button data-m="table"><b>Tabletop</b><small>Lay it down, the map stands up</small></button>
+ <button data-m="pyramid"><b>Pyramid</b><small>For a clear pyramid on the screen</small></button></div>
 <div class="tb"><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
 <div class="row hr"><span>Hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
-<p class="src" aria-live="polite"></p>
-<label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label><div class="st ts"></div>
+<p class="tip"></p>
+<p class="src" aria-live="polite"></p><div class="st ts"></div>
+<div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off hologram</button></div>
+<details class="more"><summary>More settings</summary>
+<label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label>
 <div class="row"><span>Depth</span><input type="range" min=".5" max="2.2" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
 <label class="ck"><input type="checkbox" class="fx"> Hologram light (scanlines and glow)</label>
-<div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off</button></div>
-<details><summary>Screen size</summary><div class="row"><span>px/mm</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div>Adjust until the bar is 5 cm long. Real size makes the depth correct.</div></details>`;
+<label class="ck"><input type="checkbox" class="dg"> Show check panel (for testing)</label>
+<div class="row"><span>Screen size</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div class="hint2">Slide until the bar above is 5 cm long. Real size makes the depth right.</div></details>`;
 document.body.appendChild(P);
 const q=s=>P.querySelector(s),hin=q('.hr input'),trk=q('.trk'),fxc=q('.fx'),px=q('.px'),gn=q('.gn');
 const SRC={face:'Following your face',tilt:'Following the phone’s tilt',drag:'Following your finger',mouse:'Following the mouse',sway:'No motion sensor yet: drag on the map to look around',still:'Drag on the map to look around',debug:'Test input'};
@@ -389,18 +410,29 @@ function show(on){P.classList.toggle('on',on);if(!on)return;ui();
  /* keep the panel on one screen of a dual-screen device, clear of the hinge */
  const rs=realSegs();P.style.maxHeight=P.style.width='';
  if(rs){const L=halfLayout();if(L.kind=='laptop')P.style.maxHeight=Math.max(160,L.a.y+L.a.h-P.offsetTop-8)+'px';else P.style.width=Math.min(340,L.b.w-24)+'px'}}
-function askMotion(){try{const D=window.DeviceOrientationEvent;if(D&&typeof D.requestPermission=='function')D.requestPermission().then(r=>{HO.motion=r}).catch(()=>{HO.motion='denied'});else HO.motion='granted'}catch(e){}}
+/* Safari (iOS 13+) only gives motion data after DeviceOrientationEvent.requestPermission() is called inside a tap.
+   Returns a promise so the camera can be asked for after the motion prompt is answered (two prompts at once can lose one). */
+function askMotion(){
+ const D=window.DeviceOrientationEvent;
+ if(!D){HO.motion='no sensor';return Promise.resolve()}
+ if(typeof D.requestPermission!='function'){if(!HO.motion)HO.motion='not needed';return Promise.resolve()}
+ if(HO.motion=='granted')return Promise.resolve();
+ HO.motion='asking';
+ try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access was not allowed. Close this tab and open the site again to be asked again.',5000)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
+ catch(e){HO.motion='error: '+(e&&e.name||e);return Promise.resolve()}}
 function setMode(m){S.mode=m;put('m3',m);c.fitNow();ui();
  if(m=='pyramid')c.toast('Pyramid: tap × to leave',2600)}
 function setFold(f){S.fold=f;put('fold',f);c.fitNow();ui()}
 function setOn(on){
  H.on=on?1:0;put('',on?1:0);c.holoUI();c.ping(on?760:420);
- if(on){askMotion();if(S.track)c.faceOn(true);if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
+ if(on){askMotion().then(()=>{if(H.on&&S.track&&!(window.FaceTrack&&FaceTrack.live))c.faceOn(true)});if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
  else{c.faceOff();c.toast('Hologram off')}
  c.fitNow();ui()}
+/* once a mode is picked the panel gets out of the way; the Hologram button opens it again */
+let lt=0;function later(){clearTimeout(lt);lt=setTimeout(()=>{if(P.classList.contains('on')&&!P.querySelector('details.more[open]')){show(false);if(S.mode!='pyramid')c.toast('Tap Hologram to change the mode',2200)}},1100)}
 P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.m){setMode(b.dataset.m);c.ping(600)}
- else if(b.dataset.f){if(!b.disabled){setFold(b.dataset.f);c.ping(560)}}
+ if(b.dataset.m){const m=b.dataset.m;setMode(m);c.ping(600);if(m!='table')later()}
+ else if(b.dataset.f){if(!b.disabled){setFold(b.dataset.f);c.ping(560);later()}}
  else if(b.classList.contains('x'))show(false);
  else if(b.classList.contains('off')){setOn(false);show(false)}
  else if(b.classList.contains('re')){if(window.FaceTrack)FaceTrack.recenter();G.has=0;H.tx=H.ty=0;c.toast('Re-centred')}
@@ -416,7 +448,37 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){if(P.classList.contains('on')
 const hb=$('#holo');if(hb)hb.onclick=()=>{if(!H.on){setOn(true);show(true)}else{askMotion();show(!P.classList.contains('on'))}};
 /* hologram left on from last time: Safari needs a fresh tap before it gives motion or camera access */
 if(H.on){if(S.track&&!(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission))c.faceOn(true);
- const once=()=>{removeEventListener('pointerup',once,true);if(!H.on)return;askMotion();if(S.track&&window.FaceTrack&&!FaceTrack.live)c.faceOn(true)};addEventListener('pointerup',once,true)}
+ const once=()=>{removeEventListener('touchend',once,true);removeEventListener('click',once,true);if(!H.on)return;askMotion().then(()=>{if(H.on&&S.track&&window.FaceTrack&&!FaceTrack.live)c.faceOn(true)})};addEventListener('touchend',once,true);addEventListener('click',once,true)}
+
+/* ---------- check panel: what the hologram sees, so a test on a real phone says exactly what fails ---------- */
+const DG=document.createElement('div');DG.id='holoDg';DG.setAttribute('aria-live','off');
+DG.innerHTML='<div class="hd"><b>Check panel</b><button class="cp">Copy</button><button class="cx" aria-label="Close check panel">×</button></div><pre></pre>';
+document.body.appendChild(DG);
+const dgc=q('.dg'),dpre=DG.querySelector('pre');
+let dgOn=/[?&]check\b/.test(location.search)||get('dg','0')==='1';
+const f1=x=>x==null||isNaN(x)?'–':(+x).toFixed(1);
+function dgText(){
+ const now=performance.now(),FT=window.FaceTrack,rs=realSegs(),sz=new T.Vector2();renderer.getSize(sz);
+ const errs=(window._errs||[]).slice(-4);
+ return[
+ 'Screen  '+innerWidth+'×'+innerHeight+'  map '+sz.x+'×'+sz.y+(sz.x!==innerWidth||sz.y!==innerHeight?'  (MISMATCH)':'')+'  dpr '+devicePixelRatio,
+ 'Turned  '+scrAngle()+'°  fold '+(posture()||'unknown')+'  screens '+(rs?rs.length:1),
+ 'Holo    '+(H.on?'on':'off')+'  mode '+S.mode+(S.mode=='table'?' ('+foldNow()+')':'')+'  fps '+(dfps?dfps.toFixed(0):'–'),
+ 'Eye     '+src+'  x '+f1(ex)+' y '+f1(ey)+'  depth ×'+S.gain.toFixed(2),
+ 'Motion  '+(HO.motion||'not asked')+'  events '+(G.raw||0)+(G.rt?'  last '+((now-G.rt)/1000).toFixed(1)+'s ago':'')+'  tilt '+f1(G.b)+'° / '+f1(G.g)+'°',
+ 'Camera  '+(S.track?'':'(face off) ')+(FT?FT.state+(FT.err?' · '+FT.err:'')+(FT.live?'  '+(FT.dg||'?')+'  video '+(FT.vw||0)+'×'+(FT.vh||0)+'  frames '+(FT.n||0)+'  faces '+(FT.hits||0):''):'not loaded'),
+ ...(FT&&FT.lastErr?['  · detector: '+FT.lastErr]:[]),
+ 'Errors  '+(errs.length?'':'none'),...errs.map(e=>'  · '+e),
+ navigator.userAgent.replace(/^Mozilla\/5\.0 /,'').slice(0,90)].join('\n')}
+let dfps=0,dfn=0,dft=performance.now();(function fl(){requestAnimationFrame(fl);if(!dgOn)return;dfn++;const n=performance.now();if(n-dft>1000){dfps=dfn*1000/(n-dft);dfn=0;dft=n}})();
+function dgShow(on){dgOn=on;put('dg',on?1:0);DG.classList.toggle('on',on);if(dgc)dgc.checked=on;if(on)dpre.textContent=dgText()}
+setInterval(()=>{if(dgOn)dpre.textContent=dgText()},300);
+dgc.onchange=()=>dgShow(dgc.checked);
+DG.querySelector('.cx').onclick=()=>dgShow(false);
+DG.querySelector('.cp').onclick=()=>{const t=dgText(),done=()=>c.toast('Check panel copied');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{sel()});else sel();
+ function sel(){const r=document.createRange();r.selectNodeContents(dpre);const g=getSelection();g.removeAllRanges();g.addRange(r);c.toast('Selected: tap Copy')}};
+dgShow(dgOn);HO.check=dgText;
 
 /* test hooks (?debug): _atlas.head(dx,dy,mm) pins the eye; _atlas.holo.set({...}) changes settings */
 HO.head=(x,y,z)=>{dbg=x===undefined?null:{x:+x||0,y:+y||0,z:+z||Dnom}};

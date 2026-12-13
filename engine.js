@@ -909,7 +909,7 @@ const MODELS={
 /* ---------- camera + controls ---------- */
 const des={az:.4,el:.55,dist:8,tgt:new V3(0,.5,0)},cam_={az:.4,el:.2,dist:14,tgt:new V3(0,.5,0)};
 let fit=8,idle=99,focused=-1;const vo={x:0,y:0,set:0};if(A.debug)window._des=des;
-function resize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h);if(comp){comp.setPixelRatio(PR);comp.setSize(w,h)}
+function resize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false);if(comp){comp.setPixelRatio(PR);comp.setSize(w,h)}
  checkFold()}
 function fitNow(){const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);fit=Math.max(3.45/Math.tan(hf),2.7/(Math.tan(vf)*(Z.free||1)));if(focused<0)des.dist=fit}
 const ptr=new Map();let pin0=0,dist0=0;
@@ -937,7 +937,7 @@ function holoBox(){const g=[],n=6,P=(a,b)=>g.push(...a,...b);
 function holoUI(){const b=$('#holo');if(b){b.setAttribute('aria-pressed',!!H.on);b.classList.toggle('on',!!H.on)}document.body.classList.toggle('holo',!!H.on)}
 
 /* ---------- HUD ---------- */
-const lbl=$('#labels'),card=$('#card');let marks=[],lbEls=[];
+const lbl=$('#labels'),card=$('#card');let marks=[],lbEls=[];let LBS=0;
 const G=id=>A.groups.find(g=>g.views.includes(id))||A.groups.find(g=>id.startsWith(g.id))||A.groups[0];
 function hud(id){requestAnimationFrame(()=>requestAnimationFrame(zones));const v=V(id),g=G(id);$('#ttl').textContent=v.name;$('#sub').textContent=v.sub;if(v.acc)document.documentElement.style.setProperty('--acc',v.acc);
  $('#dest').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.g==g.id));
@@ -1074,6 +1074,12 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
  opened=true;startPop()}
 addEventListener('resize',resize);
+/* Safari can fire 'resize' before the new size is known (turning the phone, folding or unfolding it,
+   the address bar sliding), which left the map drawn at the old size with a black strip and the labels
+   off their places. Check the real size every frame and every time the screen settles. */
+const _rs=new THREE.Vector2();function sizeCheck(){renderer.getSize(_rs);if(_rs.x!==innerWidth||_rs.y!==innerHeight){resize();zones()}}
+addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout(sizeCheck,t)));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
 let last=performance.now(),accT=0,frames=0,time=0;const pv=new V3();
@@ -1118,11 +1124,24 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
   const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
   marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
    const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);e.style.transform=`translate(${X}px,${Y}px)`;e.style.zIndex=Math.round((1-pv.z)*1e5);L.push({e,i,X,Y,ok,p:(i===focused?9:m.pri),z:pv.z})});
-  L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice();
-  for(const l of L){let vis=l.ok;const lift=l.e.classList.contains('area')?0:44,r={x0:l.X-l.e._w/2-4,x1:l.X+l.e._w/2+4,y0:l.Y-lift-28,y1:l.Y-lift+2};
-   if(vis)for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0){vis=false;break}
-   if(vis)taken.push(r);l.e.classList.toggle('hid',!vis)}}
- accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+  /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
+     label above its pin or, if that leaves the map or hits another label, below it; else hide it */
+  let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);
+  if(!HP){bx0=by0=1e9;bx1=by1=-1e9;const ry=root.position.y,top=ry+(act.maxY||0)*ey;for(let k=0;k<24;k++){const a=k/24*PI*2,cx=Math.cos(a)*RAD,cz=Math.sin(a)*RAD;pv.set(cx,ry,cz).project(cam);if(pv.z>1)continue;const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h;bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);
+    pv.set(cx*.7,top,cz*.7).project(cam);if(pv.z<1)by0=Math.min(by0,(-pv.y*.5+.5)*h)}
+   if(bx1<bx0){bx0=by0=-1e9;bx1=by1=1e9}else{dpx=bx1-bx0;const mg=Math.max(14,dpx*.04);bx0-=mg;bx1+=mg;by0-=mg;by1+=mg}}
+  const sl=Math.round(Math.max(10,Math.min(30,dpx*.045)));if(sl!==LBS){LBS=sl;lbl.style.setProperty('--s',sl+'px')}
+  bx0=Math.max(bx0,4);bx1=Math.min(bx1,w-4);by0=Math.max(by0,Z.top);by1=Math.min(by1,Z.bot);
+  L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice(),hit=r=>{if(r.x0<bx0||r.x1>bx1||r.y0<by0||r.y1>by1)return true;for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0)return true;return false};
+  for(const l of L){let vis=l.ok,dn=false;const cl=l.e.classList,area=cl.contains('area'),lift=area?0:(cl.contains('peak')?Math.round(sl*.6):sl)+4,hw=l.e._w/2+4;
+   const pin={x0:l.X-5,x1:l.X+5,y0:l.Y-5,y1:l.Y+5};
+   if(vis&&!area&&(l.X<bx0||l.X>bx1||l.Y<by0||l.Y>by1))vis=false;
+   let r=null,st=null;
+   if(vis){r={x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-30,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
+    if(area?hit(r):(hit(r)||hit(st))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+30};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st))vis=false;else dn=true}}}
+   if(vis){taken.push(r);if(st)taken.push(st);taken.push(pin)}
+   cl.toggle('hid',!vis);if(vis&&cl.contains('dn')!==dn)cl.toggle('dn',dn)}}
+ sizeCheck();accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
  window._atlas={go,style:st=>{try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,fps:()=>window._fps,ready:()=>!busy&&P.mode=='live'};
