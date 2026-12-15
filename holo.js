@@ -221,7 +221,7 @@ HO.frame=function(now,dt){
  /* a hologram lives in the dark: black void instead of the sky while it is on */
  if(H.on){if(scene.background!==VOID){bgKeep=scene.background;scene.background=VOID}}else if(scene.background===VOID){scene.background=bgKeep;bgKeep=null}
  H.orbit=H.on&&S.mode!='window'?1:0;
- const B=document.body,md=H.on?S.mode:'';B.classList.toggle('holo-win',md=='window');B.classList.toggle('holo-table',md=='table');B.classList.toggle('holo-pyr',md=='pyramid');
+ const B=document.body,md=H.on?S.mode:'';B.classList.toggle('holo-win',md=='window');B.classList.toggle('holo-table',md=='table');B.classList.toggle('holo-pyr',md=='pyramid');B.classList.toggle('holo-half',md=='table'&&foldNow()=='half');
  views=[];floor.visible=back.visible=false;box.visible=false;HO.stageInfo=null;
  if(!H.on&&H.amt<.01){hingeLine(null);pyrUI(false);if(dirty){dirty=0;cam.updateProjectionMatrix()}return}
  if(H.on&&S.mode=='pyramid'){hingeLine(null);pyrUI(true);pyramid();return}
@@ -260,7 +260,10 @@ function table_(e,flat){
   L=halfLayout();const th=hingeDeg()*PI/180;
   if(L.kind=='laptop'){const sn=Math.sin(th),cs=Math.cos(th),hy=L.h;
    mm=(r,x,y)=>r===L.b?_t.set((x-cx)/p,0,(y-hy)/p):_t.set((x-cx)/p,(hy-y)/p*sn,(hy-y)/p*cs);
-   const Df=L.b.h/p,Wf=L.b.w/p,gap=(L.b.y-hy)/p;rmm=.5*Math.min(Wf,Df*1.7);Fc=new V3((L.b.x+L.b.w/2-cx)/p,0,gap+Df/2);
+   const Df=L.b.h/p,Wf=L.b.w/p,gap=(L.b.y-hy)/p;
+   /* the map floats a little above the floor, close to the hinge, so it rises into the back wall's view too
+      and stays clear of the floor screen's bottom edge */
+   rmm=.5*Math.min(Wf*.9,Df*1.25);Fc=new V3((L.b.x+L.b.w/2-cx)/p,Df*.16,gap+Df*.42);
    const e0=40*PI/180;n0=[new V3(0,Math.sin(e0),Math.cos(e0)),new V3(0,Math.cos(e0),-Math.sin(e0))];rects=[L.b,L.a]}
   else{const s2=Math.sin(th/2),c2=Math.cos(th/2),hx=L.h,yb=L.a.y+L.a.h;
    mm=(r,x,y)=>{const a=Math.abs(x-hx)/p,v=(yb-y)/p;return _t.set(r===L.a?-a*s2:a*s2,v,a*c2)};
@@ -308,11 +311,13 @@ function hingeLine(L){const show=!!(L&&!L.real);hl.hidden=!show;if(!show)return;
 const pz=document.createElement('div');pz.id='holoPyr';pz.hidden=true;
 pz.innerHTML='<i class="sq"></i><button class="ex" aria-label="Leave pyramid mode">×</button><p class="pt">Stand the pyramid point-down on the square</p>';
 document.body.appendChild(pz);let pyrOn=false,pyrT=0;
+/* Safari can leave the bars unpainted after they come back from the black pyramid screen: make it draw them again */
+function repaint(){const els=[...document.querySelectorAll('#bottom,#hud,#labels,#dest,#places,#style')];els.forEach(e=>{e.style.willChange='transform';e.style.transform='translateZ(0)'});requestAnimationFrame(()=>requestAnimationFrame(()=>els.forEach(e=>{e.style.willChange='';e.style.transform=''})));setTimeout(()=>dispatchEvent(new Event('resize')),60)}
 function pyrUI(on){
- if(on!==pyrOn){pyrOn=on;pz.hidden=!on;if(on){pyrT=performance.now();pz.classList.remove('dim');show(false)}}
+ if(on!==pyrOn){pyrOn=on;pz.hidden=!on;if(on){pyrT=performance.now();pz.classList.remove('dim');show(false)}else repaint()}
  if(!on)return;const {q,x0,y0}=pyrCells(),sq=pz.querySelector('.sq');sq.style.cssText=`left:${x0-q/2}px;top:${y0-q/2}px;width:${q}px;height:${q}px`;
  if(!pz.classList.contains('dim')&&performance.now()-pyrT>4000)pz.classList.add('dim')}
-pz.querySelector('.ex').onclick=()=>{setMode('window');show(true)};
+pz.querySelector('.ex').onclick=()=>{setMode(prevMode||'window');show(true)};
 addEventListener('pointerdown',()=>{if(pyrOn){pyrT=performance.now();pz.classList.remove('dim')}},true);
 
 /* ---------- panel ---------- */
@@ -335,7 +340,7 @@ const css=document.createElement('style');css.textContent=`
 #holoP label.ck{display:flex;align-items:center;gap:10px;min-height:38px;cursor:pointer;color:#e6f1f4}
 #holoP input[type=checkbox]{width:20px;height:20px;accent-color:#7fe9ff;margin:0}
 #holoP select{background:rgba(255,255,255,.08);color:#e6f1f4;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:4px 6px;font:inherit;font-size:13px;margin-left:auto}
-#holoP .st{font-size:12px;color:#9fc3cc;margin:2px 0 8px 30px;min-height:16px}
+#holoP .st{font-size:12px;color:#9fc3cc;margin:-4px 0 8px;min-height:0}#holoP .st:empty{display:none}
 #holoP .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #holoP .btns button{min-height:38px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.09);font-size:13px}
 #holoP .btns button:hover{background:rgba(127,233,255,.18)}
@@ -353,12 +358,14 @@ const css=document.createElement('style');css.textContent=`
 #holoP .mc button[aria-pressed=true] b::after{content:' ✓';color:#fff}
 #holoP details.more{border-top:1px solid rgba(255,255,255,.12);margin-top:10px;padding-top:2px}
 @media (orientation:landscape) and (max-height:620px){#holoP .mc button{min-height:88px;padding:9px 10px 8px}#holoP .mc svg{margin-bottom:6px}#holoP{width:min(430px,calc(100vw - var(--sr) - 72px));top:calc(var(--st) + 10px);max-height:calc(100vh - var(--st) - 20px)}}
+@media (orientation:portrait) and (max-width:600px){#holoP{top:auto;bottom:calc(var(--sb) + 8px);left:8px;right:8px;width:auto;max-height:min(50vh,440px);border-radius:24px;padding:12px 14px 10px;transform:translateY(18px)}#holoP h3{font-size:22px}#holoP .eb{margin:6px 0 5px}#holoP .mc{gap:6px;margin-bottom:8px}#holoP .mc button{min-height:76px;padding:8px 9px}#holoP .mc svg{width:22px;height:22px;margin-bottom:4px}#holoP .mc button small{font-size:11px}#holoP .tip{font-size:12.5px;margin-bottom:6px}
+ body:has(#holoP.on) #bottom,body:has(#holoP.on) #exag{opacity:0;pointer-events:none}body:has(#holoP.on) #bottom *{pointer-events:none}}
 #holoP .src{font-size:12px;color:#7fe9ff;margin:-2px 0 8px;min-height:16px}
 #holoP .hint2{font-size:12px;color:#9fc3cc;margin:-4px 0 8px;line-height:1.35}
 body.holo-win #hint,body.holo-table #hint{display:none!important}
 body.holo-win .vig,body.holo-table .vig,body.holo-pyr .vig{opacity:0}
 body.holo-pyr{background:#000}
-body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach{opacity:0!important;pointer-events:none!important;visibility:hidden}
+body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach{opacity:0!important;pointer-events:none!important}
 #holoPyr{position:fixed;inset:0;z-index:8;pointer-events:none}
 #holoPyr .sq{position:absolute;border:1px dashed rgba(127,233,255,.35);border-radius:2px;box-sizing:border-box;transition:opacity .8s}
 #holoPyr .sq::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(127,233,255,.5)}
@@ -366,14 +373,21 @@ body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hi
 #holoPyr .pt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin:0;text-align:center;color:#7fe9ff;font-size:13px;transition:opacity .8s}
 #holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);opacity:.92;background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
 #holoDg.on{display:block}@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
-@media (orientation:landscape){#holoPyr .pt{left:calc(env(safe-area-inset-left,0px) + 14px);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,calc(50vw - 47vh - 28px));text-align:left;font-size:14px;line-height:1.4}}
+@media (orientation:landscape){#holoPyr .pt{left:calc(env(safe-area-inset-left,0px) + 14px);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,calc(50vw - 47vh - 28px));text-align:center;font-size:14px;line-height:1.4;box-sizing:border-box;padding:0 6px}}
+@media (orientation:landscape) and (min-width:1000px){#holoPyr .pt{left:max(12px,calc(50vw - 47vh - 250px));width:min(220px,calc(50vw - 47vh - 40px));text-align:right;font-size:15px}}
 @media (orientation:portrait){#holoPyr .pt{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 18px);padding:0 64px}}
 #holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
 `;document.head.appendChild(css);
-const TIP={window:'Hold the phone up about an arm’s length away, then move your head or tilt the phone. The map sits behind the glass and the tall parts come out of it.',
- flat:'Lay the phone flat with the bottom edge toward you and look down at it at about 45°. Tilt it or drag to walk round the map.',
+/* words for the device in hand: a laptop or desktop has no tilt sensor, a tablet is not a phone */
+const DEV=(()=>{const t=(navigator.maxTouchPoints||0)>0&&matchMedia('(pointer:coarse)').matches;if(!t)return'computer';return Math.min(screen.width,screen.height)>=700?'tablet':'phone'})(),MOB=DEV!='computer';
+const TIP=MOB?{window:`Hold the ${DEV} up about an arm’s length away, then move your head or tilt the ${DEV}. The map sits behind the glass and the tall parts come out of it.`,
+ flat:`Lay the ${DEV} flat with the bottom edge toward you and look down at it at about 45°. Tilt it or drag to walk round the map.`,
  half:'Stand the phone like a small laptop: the bottom half is the floor, the top half the back wall. Look into the corner.',
- pyramid:'Dark room, full brightness. Lay the phone flat and stand a clear pyramid point-down on the square, then look from the side.'};
+ pyramid:`Dark room, full brightness. Lay the ${DEV} flat and stand a clear pyramid point-down on the square, then look from the side.`}
+ :{window:'Sit about an arm’s length from the screen. With the camera on, move your head; otherwise move the mouse or drag on the map. The map sits behind the glass and the tall parts come out of it.',
+ flat:'Tabletop is made for a phone or tablet lying flat. On this screen, drag on the map to walk round it as if it stood on a table.',
+ half:'Half-folded is for a foldable phone standing like a small laptop.',
+ pyramid:'Dark room, full brightness. Stand a clear pyramid point-down on the square and look from the side. It works best on a phone or tablet lying flat.'};
 const P=document.createElement('div');P.id='holoP';P.className='gl';P.setAttribute('role','dialog');P.setAttribute('aria-label','Hologram settings');
 P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" aria-label="Close">×</button>
 <p class="eb">Choose a view</p>
@@ -382,7 +396,7 @@ P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" 
  <button data-m="table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 16.5l9.5 4.5 9.5-4.5L12 12z"/><path d="M9.6 16.2V6.5L12 5l2.4 1.5v9.7M12 5v10.8"/></svg><b>Tabletop</b><small>Lay it down, the map stands up</small></button>
  <button data-m="pyramid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8L3 19.5h18z"/><path d="M12 2.8l2.6 16.7M12 2.8L9.4 19.5" opacity=".7"/></svg><b>Pyramid</b><small>With a clear pyramid on the screen</small></button></div>
 <div class="tb"><p class="eb">How it stands</p><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
-<div class="row hr"><span>Hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
+<div class="row hr"><span>Set hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
 <p class="tip"></p>
 <p class="src" aria-live="polite"></p><div class="st ts"></div>
 <div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off hologram</button></div>
@@ -394,13 +408,13 @@ P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" 
 <div class="row"><span>Screen size</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div class="hint2">Slide until the bar above is 5 cm long. Real size makes the depth right.</div></details>`;
 document.body.appendChild(P);
 const q=s=>P.querySelector(s),hin=q('.hr input'),trk=q('.trk'),fxc=q('.fx'),px=q('.px'),gn=q('.gn');
-const SRC={face:'Following your face',tilt:'Following the phone’s tilt',drag:'Following your finger',mouse:'Following the mouse',sway:'No motion sensor yet: drag on the map to look around',still:'Drag on the map to look around',debug:'Test input'};
+const SRC={face:'Following your face',tilt:`Following the ${DEV}’s tilt`,drag:'Following your finger',mouse:'Following the mouse',sway:MOB?'No motion sensor yet: drag on the map to look around':'Move the mouse or drag on the map to look around',still:'Drag on the map to look around',debug:'Test input'};
 function ui(){
  const fl=foldNow(),key=S.mode=='table'?fl:S.mode;
  q('.tip').textContent=TIP[key];P.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
  q('.tb').hidden=S.mode!='table';P.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==fl));
  const ch=canHalf(),rs=realSegs();q('[data-f=half]').disabled=!ch;
- q('.fh').textContent=!ch?(bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected.':'Stand it like a laptop: fold the top half up along the line.'):'';
+ q('.fh').textContent=!ch?(!MOB?'Half-folded needs a foldable phone.':bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected. Safari can’t read the hinge angle, so set it below to match your phone.':'Stand it like a laptop: fold the top half up along the line, then set the hinge angle below to match.'):'';
  q('.hr').hidden=fl!='half'||S.mode!='table';hin.value=S.hinge;q('.hr output').textContent=hingeDeg()+'°';
  {const hh=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';P.querySelectorAll('.tk').forEach(e=>e.hidden=hh);q('.ts').hidden=hh}
  trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';
@@ -408,11 +422,11 @@ function ui(){
 function status(){const FT=window.FaceTrack,e=q('.ts');
  q('.src').textContent=H.on&&S.mode!='pyramid'?SRC[src]||'':'';
  if(!e)return;
- e.textContent=!S.track?'Off: tilt the phone or drag to look around.':!FT?'':
-  FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='calibrating'?'Hold still, finding the centre…':FT.state=='denied'?'Camera not allowed here: using the phone’s tilt instead.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'Camera unavailable: using the phone’s tilt.':'';
+ e.textContent=!S.track?'Face tracking is off.':!FT?'':
+  FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='calibrating'?'Hold still, finding the centre…':FT.state=='denied'?'Camera not allowed here, so face tracking is off.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'No camera available, so face tracking is off.':'';
  q('.cal').hidden=!(S.track&&FT&&FT.state=='tracking')}
 setInterval(()=>{if(P.classList.contains('on'))status()},600);
-function show(on){P.classList.toggle('on',on);if(!on)return;ui();
+function show(on){P.classList.toggle('on',on);if(window._zones&&innerHeight>innerWidth){requestAnimationFrame(_zones);setTimeout(_zones,420)}if(!on)return;ui();
  /* keep the panel on one screen of a dual-screen device, clear of the hinge */
  const rs=realSegs();P.style.maxHeight=P.style.width='';
  if(rs){const L=halfLayout();if(L.kind=='laptop')P.style.maxHeight=Math.max(160,L.a.y+L.a.h-P.offsetTop-8)+'px';else P.style.width=Math.min(340,L.b.w-24)+'px'}}
@@ -420,13 +434,14 @@ function show(on){P.classList.toggle('on',on);if(!on)return;ui();
    Returns a promise so the camera can be asked for after the motion prompt is answered (two prompts at once can lose one). */
 function askMotion(){
  const D=window.DeviceOrientationEvent;
- if(!D){HO.motion='no sensor';return Promise.resolve()}
+ if(!D||!MOB){HO.motion='no sensor';return Promise.resolve()}
  if(typeof D.requestPermission!='function'){if(!HO.motion)HO.motion='not needed';return Promise.resolve()}
  if(HO.motion=='granted')return Promise.resolve();
  HO.motion='asking';
- try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access was not allowed. Close this tab and open the site again to be asked again.',5000)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
+ try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access wasn’t allowed, so drag on the map to look around. Reload the page to be asked again.',5000)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
  catch(e){HO.motion='error: '+(e&&e.name||e);return Promise.resolve()}}
-function setMode(m){S.mode=m;put('m3',m);c.fitNow();ui();
+let prevMode=S.mode=='pyramid'?'window':S.mode;
+function setMode(m){if(S.mode!='pyramid'&&m=='pyramid')prevMode=S.mode;S.mode=m;put('m3',m);c.fitNow();ui();
  if(m=='pyramid')c.toast('Pyramid: tap × to leave',2600)}
 function setFold(f){S.fold=f;put('fold',f);c.fitNow();ui()}
 function setOn(on){

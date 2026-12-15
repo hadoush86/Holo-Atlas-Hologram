@@ -218,3 +218,60 @@ unfold reveal and clear glass, with no overlaps and no page errors. Hologram mod
 Chromium. Limits of this WebKit build on Linux: it has no camera (asking for one stops the page, so hologram tests
 ran with face tracking off) and it doesn't draw glass blur, which Safari does. Still only on the phone: the fold
 sensor, the camera, motion and real frame rate.
+
+# Round 6 (15 Dec 2026): places by country, whole-city maps, fixes from the simulator tests
+
+He tested round 5 in an iPhone Duo simulator (open, half-open and closed, both ways round) and then on iPhone 18
+Pro, iPad Pro 13" and a MacBook (Chromium in-app browser), and asked for countries with a whole-city overview
+that opens to its landmarks.
+
+## Places: country, then city overview, then landmarks
+- The top bar now lists countries: **Seychelles, South Africa, UAE**.
+- The photo strip shows each city's overview with a small count badge. Tap the current overview to open or close
+  its landmark views, which slide out in a tinted band beside it.
+  - Seychelles: one overview, **Islands** (the whole group), opening to Mahé, Victoria, Praslin and La Digue.
+    The city level is skipped because the country is the place.
+  - South Africa: **Cape Town** (new 64 km map from Robben Island to Cape Point: City Bowl, Cape Point, Boulders,
+    Constantia) and **Cape Winelands** (new 40 km map: Stellenbosch, Franschhoek, Paarl). These replace the old
+    "Peninsula" view; the old Cape Town city view is now called City Bowl / Table Mountain.
+  - UAE: **Dubai** (rebuilt as a 30 km whole-city map from Dubai Marina to Deira, with Downtown, Marina & Palm
+    and Old Dubai under it) and **Abu Dhabi** (Corniche, Saadiyat, Yas, Grand Mosque).
+- New maps use the same open data as before: Copernicus Sentinel-2 L2A (several cloud-free winter scenes
+  blended per pixel so tile edges don't show), Copernicus DEM GLO-30, and Overture Maps buildings (Dubai only;
+  Cape Town and the Winelands are mountain maps without buildings). Credits in About cover them.
+- Overview photos are square crops of photos already credited (Table Mountain, False Bay, Simonsberg).
+
+## Fixes from the iPhone Duo simulator (1 to 13)
+1. City highlight stayed in the old place after rotating or folding: re-placed after every size change.
+2. View strip jumped when Relief appeared: Relief now floats above the strip.
+3. Open portrait: map fits in the width left of the tool rail, and tooltips no longer pop up on touch.
+4. Cape Town labels crowded: labels keep clear of other pins.
+5. Landscape: the map moves aside for the hologram panel.
+6. Half-folded: bars hide, the tabletop fits the lower half, clearer hinge text.
+7. Fifth Seychelles view cut off in portrait: narrower photo chips.
+8. Relief text was pale: brighter and bolder.
+9. Hologram status lines now agree and line up.
+10. Hinge slider is labelled "Set hinge" so it doesn't read as a measurement.
+11. Leaving Pyramid goes back to the mode used before it.
+12. Green water in Dubai and Abu Dhabi: not a data problem (the Gulf is turquoise in the satellite image); a low
+    evening sun tinted it. The water now takes less of the sun's colour, and the UAE water colours are bluer.
+13. Long place names wrap onto two lines inside the strip.
+
+## Fixes from iPhone 18 Pro, iPad Pro and MacBook (14 to 24)
+14. Rail buttons did nothing after closing the guide or a card on touch. The controls were hiding themselves
+    within a second or two of the guide or card closing, so the tap landed on the map. They now wait the full
+    7 seconds after anything closes, and a tap on any button is finished by hand if the phone drops the click.
+15. City names gone after leaving Pyramid: the bars are no longer set to invisible in Pyramid (only faded), and
+    Safari is made to redraw them on the way out.
+16. Old map under the new title while the next one loads: title and labels fade out until the new map rises.
+17. iPhone sideways: the map uses the height between the style bar and the bottom bars and is about twice as big.
+18. iPad sideways and Mac: the map fits between the top and bottom bars instead of running under them.
+19. iPhone upright: all five Seychelles photos fit; the small heading never wraps; tooltips never show together
+    on touch screens.
+20. iPhone upright: the hologram panel is a sheet at the bottom and the map moves up above it.
+21. Labels on iPad and Mac are larger; labels keep clear of other pins (Victoria / Morne Seychellois, Praslin /
+    Vallée de Mai).
+22. After the first touch the model stops turning by itself, so labels stay put under the finger.
+23. Hologram text names the device: phone, tablet or, on a computer, mouse and camera wording; no motion-access
+    message on a computer.
+24. Mac Pyramid hint sits next to the pyramid, right-aligned, instead of at the far left edge.

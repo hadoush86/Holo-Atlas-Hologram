@@ -122,6 +122,10 @@ body.tips .ib .tl,.ib.tip .tl,.ib:focus-visible .tl{opacity:1}@media (hover:hove
 #exag{flex:none;padding:0 14px;border-radius:22px;font-size:13px;color:var(--dim);white-space:nowrap}
 #exag[aria-pressed=true]{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
 #exag[hidden]{display:none}
+/* the relief chip floats above the right end of the place row, so the photos never shift when it comes and goes */
+#bottom .row{position:relative}
+#exag,body.compact #exag{position:absolute;right:4px;bottom:calc(100% + 8px);min-height:34px;padding:0 13px;font-size:12.5px;font-weight:600;color:#eef6f8;text-shadow:0 1px 3px rgba(0,0,0,.55);background:rgba(8,14,20,.5)}
+#exag[aria-pressed=true]{color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 55%,rgba(8,14,20,.4)),rgba(8,14,20,.45))}
 #dest{position:relative;display:flex;padding:4px;border-radius:26px;gap:2px;pointer-events:auto}
 #dest button{padding:0 18px;border-radius:22px;font-size:14px;color:#dfe8ec;white-space:nowrap;transition:color .3s,background .3s}
 #dest button[aria-current=true]{color:#03161a;font-weight:600;text-shadow:none}
@@ -131,6 +135,11 @@ body.tips .ib .tl,.ib.tip .tl,.ib:focus-visible .tl{opacity:1}@media (hover:hove
 .lb::before{content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--acc),0 0 10px var(--acc)}
 .lb>i{position:absolute;left:0;bottom:4px;width:1.5px;height:var(--s,30px);background:linear-gradient(to top,var(--acc),rgba(255,255,255,.7))}
 .lb button{position:absolute;bottom:calc(var(--s,30px) + 4px);left:0;transform:translateX(-50%);min-height:30px;padding:4px 12px;border-radius:16px;font-size:13px;font-weight:500;white-space:nowrap;background:linear-gradient(165deg,rgba(255,255,255,.24),rgba(255,255,255,.05) 55%,rgba(255,255,255,.1)),rgba(10,15,21,.46);border:0;box-shadow:inset 0 1px .5px rgba(255,255,255,.7),inset 0 0 0 .5px rgba(255,255,255,.3),0 4px 12px rgba(0,0,0,.3);pointer-events:auto;backdrop-filter:blur(8px) saturate(1.9);-webkit-backdrop-filter:blur(8px) saturate(1.9)}
+@media (min-width:900px) and (min-height:700px){.lb button{font-size:15px;min-height:34px;padding:5px 14px}}
+
+/* while one place swaps for the next, the old title and labels fade so they never sit on the wrong map */
+body.switching #ttl,body.switching #sub,body.switching #lt,body.switching #labels{opacity:0!important;transition:opacity .18s}
+#ttl,#sub,#labels{transition:opacity .35s}
 .lb button::after{content:"";position:absolute;inset:-8px -4px}
 .lb button span{color:var(--acc)}
 .lb.peak::before{width:6px;height:6px;left:-3px;top:-3px;background:var(--acc);box-shadow:none}
@@ -286,7 +295,7 @@ body.coaching #hint{opacity:0}
 /* ROUND 5 · calm glass. Serif headings under small spaced capitals, a thin tool rail on the right edge,
    round photos to pick a place, settings as tiles, a dimmed scene behind open panels, and controls that
    rest out of sight after a few quiet seconds (a tap brings them back). */
-.brand{font:600 10.5px/1.3 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:rgba(226,239,244,.74);text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.brand{font:600 10.5px/1.3 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:rgba(226,239,244,.74);text-shadow:0 1px 6px rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 110px)}
 .brand i{width:6px;height:6px}
 #grp:not(:empty)::before{content:'·';margin:0 .55em;opacity:.7}
 h1{font:500 clamp(34px,5vw,54px)/1.02 var(--serif);letter-spacing:.004em;margin:7px 0 3px}
@@ -324,18 +333,30 @@ body.compact #fcam{right:62px}
 #bottom #places{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;gap:2px;padding:7px 8px 6px!important;border-radius:32px!important}
 #bottom #places button{display:flex;flex-direction:column;align-items:center;gap:5px;width:86px;min-height:0;padding:0;border-radius:20px;font:500 11.5px/1.2 Inter,sans-serif;color:rgba(232,242,246,.8);background:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 #bottom #places img{width:54px;height:54px;border-radius:50%;object-fit:cover;display:block;background:rgba(255,255,255,.08);box-shadow:0 0 0 1.5px rgba(255,255,255,.32),0 5px 14px rgba(0,0,0,.4);transition:transform .45s cubic-bezier(.3,1.5,.45,1),box-shadow .3s,filter .3s;filter:saturate(.9) brightness(.92)}
-#bottom #places span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bottom #places button{width:90px}#bottom #places span{max-width:88px;overflow:hidden;white-space:normal;text-align:center;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.3em;-webkit-hyphens:auto;hyphens:auto;letter-spacing:-.005em}
 #bottom #places button[aria-current=true]{color:#fff;font-weight:600}
 #bottom #places button[aria-current=true] img{filter:none;transform:scale(1.07);box-shadow:0 0 0 2px var(--acc),0 0 0 5px color-mix(in srgb,var(--acc) 24%,transparent),0 0 20px color-mix(in srgb,var(--acc) 50%,transparent)}
 #bottom #places button:active img{transform:scale(.92)}
 body.compact #bottom #places{padding:5px 6px 4px!important;border-radius:26px!important}
-body.compact #bottom #places button{width:66px;gap:3px;font-size:10.5px}
+body.compact #bottom #places button{width:72px;gap:3px;font-size:10.5px}
 body.compact #bottom #places img{width:42px;height:42px}
 body.compact #bottom #places button{justify-content:flex-start}
-body.compact #bottom #places span{max-width:64px;white-space:normal;text-align:center;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.24em}
+body.compact #bottom #places span{max-width:70px;letter-spacing:-.01em;white-space:normal;text-align:center;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.24em}
+@media (max-width:440px){body.compact #bottom #places button{width:64px}body.compact #bottom #places span{max-width:62px}}
 body.compact.short #bottom{align-items:flex-end}
 body.compact.short #bottom #places img{width:38px;height:38px}
-body.compact.short #bottom #places button{width:62px}
+body.compact.short #bottom #places button{width:68px}
+/* country > city overview > landmarks: each overview opens to show its places, held together in a tinted band */
+#bottom #places button.ov{position:relative}
+#bottom #places .ov img{box-shadow:0 0 0 1.5px rgba(255,255,255,.55),0 0 0 4.5px rgba(255,255,255,.1),0 5px 14px rgba(0,0,0,.4)}
+#bottom #places .ov .n{position:absolute;top:-2px;left:calc(50% + 15px);min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;font:700 11px/20px Inter,sans-serif;font-style:normal;text-align:center;color:#04161b;background:var(--acc);box-shadow:0 2px 6px rgba(0,0,0,.45);text-shadow:none;transition:transform .3s}
+#bottom #places .ov.open .n::before{content:'‹';font-size:15px;line-height:18px}
+#bottom #places .kids{display:flex;flex:none;gap:2px;align-items:flex-start;position:relative;margin:0 4px 0 -6px;padding:0 4px 0 10px;border-radius:26px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 20%,transparent),rgba(255,255,255,.05) 70%);animation:kidsIn .4s cubic-bezier(.2,.9,.3,1)}
+#bottom #places .kids::before{content:'';position:absolute;left:2px;top:16px;width:3px;height:24px;border-radius:2px;background:var(--acc);opacity:.7}
+@keyframes kidsIn{from{opacity:0;transform:translateX(-14px) scale(.97)}to{opacity:1;transform:none}}
+body.compact #bottom #places .ov .n{left:calc(50% + 10px);top:-3px;min-width:18px;height:18px;font-size:10px;line-height:18px}
+body.compact #bottom #places .kids::before{top:11px;height:20px}
+@media (prefers-reduced-motion:reduce){#bottom #places .kids{animation:none}}
 #dest{border-radius:24px}
 /* a dimmed scene behind open panels; tap it to close the panel */
 #dim{position:fixed;inset:0;z-index:4;background:radial-gradient(120% 100% at 50% 42%,rgba(2,4,8,.26),rgba(2,4,8,.6));opacity:0;pointer-events:none;transition:opacity .45s}
@@ -376,6 +397,8 @@ body:has(#setS.on) #hud .tools,body:has(#infoS.on) #hud .tools{opacity:0;pointer
 .srow .pl{min-height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.09);font-size:13.5px;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}
 @media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}}
 @media (max-height:430px) and (orientation:landscape){#setS{padding:12px 14px 10px}#setS h3{font-size:24px}.tile{min-height:0;padding:8px 10px 7px;border-radius:15px}.tile svg{width:20px;height:20px;margin-bottom:3px}#setS .eb{margin:8px 0 5px}#setS .note{margin-top:6px}}
+/* half-folded hologram: the floor screen is the stage, so the bars step away while it runs (Hologram brings them back) */
+body.holo-half #bottom,body.holo-half #style,body.holo-half #hunt,body.holo-half #hint{opacity:0!important;pointer-events:none!important}
 /* stand view: the rail lies flat along the top, with no room for name tips under each icon */
 body.stand #hud .tools .tl{display:none!important}
 @media (max-height:520px) and (orientation:landscape){#setS{padding:14px 16px 12px}.tile{min-height:80px;padding:9px 10px 8px}.tile svg{margin-bottom:5px}#setS .eb{margin:10px 0 6px}}
@@ -463,9 +486,9 @@ body.stand.idle #standR{opacity:0;transition:opacity .7s}body.stand.idle #standR
 <div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
 <div id="infoS" class="sheet gl" role="dialog" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
  <h3>Built from real data</h3><p id="iv"></p>
- <h4>Face tracking</h4><p>Hologram mode uses the front camera to follow your eyes and redraws the map from where your head is, so it looks like it sits inside the phone. The video never leaves your phone. The Claude app blocks the camera for pages, so open the map on its own page in Safari: <a id="facelink" href="#" target="_blank" rel="noopener">Open for face tracking</a>.</p>
+ <h4>Face tracking</h4><p>Hologram mode uses the front camera to follow your eyes and redraws the map from where your head is, so it looks like it sits inside the screen. The video never leaves your device. The Claude app blocks the camera for pages, so open the map on its own page in Safari: <a id="facelink" href="#" target="_blank" rel="noopener">Open for face tracking</a>.</p>
  <h4>Sources</h4><ul><li>Satellite: Copernicus Sentinel‑2, cloud‑free passes 2023–2025; Dubai and Abu Dhabi rebuilt from winter 2024–26 passes, median of three (ESA / EU, via Element 84 Earth Search)</li><li>Elevation: Copernicus GLO‑30</li><li>Buildings, building parts, heights, façade and roof colours and materials, and Dubai roads: © Overture Maps Foundation and OpenStreetMap contributors (ODbL)</li><li>Victoria aerial: World Bank Drone4Development via OpenAerialMap (CC BY 4.0)</li><li>Landmark text: Wikipedia (CC BY‑SA 4.0), quoted in short extracts</li><li>Landmark photos: Wikimedia Commons; each photographer and licence is shown under the photo</li><li>Landmark positions checked against Overture Maps places (CDLA Permissive 2.0) and the elevation model</li><li>Fantasy world: original creatures and 3D models made for this app; legends retold in our own words</li><li>Cocoa: an original chocolate-town look made for this app, painted onto the same real terrain and buildings</li></ul>
- <h4>Privacy</h4><p>No account, no ads and no tracking. Your settings and your field journal are saved only on this device. The camera is used only in Hologram mode, and the video stays on your phone.</p>
+ <h4>Privacy</h4><p>No account, no ads and no tracking. Your settings and your field journal are saved only on this device. The camera is used only in Hologram mode, and the video stays on your device.</p>
  <h4>What is approximate</h4><ul><li>Satellite detail is 10 m everywhere except central Victoria, which uses a 2018 drone survey (shown here at about 1.2 m, eight times sharper); fine ground texture and trees are added where the photo shows canopy, so they are placed from real data but drawn generically.</li><li>Small houses get pitched roofs in their real colours; roof shapes are generalised.</li><li>Hand-modelled from published sizes: cable car (cabin shown 3× larger), Cape Point and Green Point lighthouses, Huguenot Monument (size approximate), Burj Al Arab sail (curve approximate), Museum of the Future, Ain Dubai.</li><li>Paper is an artistic papercraft look built on the same real elevation and buildings; its terraces, cone trees, clouds, birds and boats are decorative.</li><li>Dubai and Abu Dhabi imagery is 10 m Sentinel‑2, so it softens when you zoom in close.</li><li>Building colours: where Overture records a façade or roof colour or material it is used as is; otherwise towers get a glass palette and low buildings a sand palette, with roofs sampled from the satellite photo, and about twenty landmarks set by hand from photos. Heights come from Overture, then floor counts, then the elevation model.</li><li>Hand-modelled from published sizes: Sheikh Zayed Grand Mosque (domes and minarets on the real footprint), Louvre Abu Dhabi dome, Emirates Palace and Qasr Al Watan domes, the W Abu Dhabi gridshell.</li><li>Hologram depth is an illusion for one viewer: it is right for one eye position at a time, which face tracking follows. Without the camera (as in the Claude viewer) it uses a fixed eye position or the phone's tilt.</li><li>Cape Town Stadium is a solid 50 m drum; Bo‑Kaap colours are typical, not house by house.</li></ul></div>
 <div id="setS" class="sheet gl" role="dialog" aria-labelledby="setH"><button class="x" id="setX" aria-label="Close">×</button>
  <p class="eb top">Holo Atlas</p><h3 id="setH">Settings</h3>
@@ -500,25 +523,29 @@ body.stand.idle #standR{opacity:0;transition:opacity .7s}body.stand.idle #standR
 
 <script>
 window.ATLAS={key:'atlas',start:'sey',wall:0xece6da,
-groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['city','peninsula','capepoint','boulders','constantia','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
+groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['capetown','city','capepoint','boulders','constantia','winelands','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
+countries:[{id:'sc',name:'Seychelles',cities:[{name:'Seychelles',ov:'sey',views:['mahe','victoria','praslin','ladigue']}]},
+ {id:'za',name:'South Africa',cities:[{name:'Cape Town',ov:'capetown',views:['city','capepoint','boulders','constantia']},{name:'Cape Winelands',ov:'winelands',views:['stellenbosch','franschhoek']}]},
+ {id:'ae',name:'UAE',cities:[{name:'Dubai',ov:'dxb',views:['downtown','marina','creek']},{name:'Abu Dhabi',ov:'abu',views:['corniche','saadiyat','yas','mosque']}]}],
 views:[
  {id:'sey',nav:'Islands',name:'Seychelles',sub:'Mahé, Praslin & La Digue',tz:'Indian/Mahe',lat:-4.55,acc:'#5ff7e4',cover:'#0d4d52',az:5.38,el:.62,roofs:1},
  {id:'mahe',nav:'Mahé',name:'Mahé',sub:'Victoria, Beau Vallon & Morne Seychellois',tz:'Indian/Mahe',lat:-4.68,acc:'#5ff7e4',cover:'#0d4d52',az:5.9,el:.6,roofs:1},
  {id:'victoria',nav:'Victoria',name:'Victoria',sub:'Capital of the Seychelles · Mahé',tz:'Indian/Mahe',lat:-4.62,acc:'#5ff7e4',cover:'#0d4d52',az:2.4,el:.5,roofs:1},
  {id:'praslin',nav:'Praslin',name:'Praslin',sub:'Vallée de Mai, Anse Lazio & Curieuse',tz:'Indian/Mahe',lat:-4.32,acc:'#5ff7e4',cover:'#0d4d52',az:5.6,el:.55,roofs:1},
  {id:'ladigue',nav:'La Digue',name:'La Digue',sub:'Anse Source d’Argent',tz:'Indian/Mahe',lat:-4.36,acc:'#5ff7e4',cover:'#0d4d52',az:2.2,el:.55,roofs:1},
- {id:'city',nav:'Cape Town',name:'Cape Town',sub:'Table Mountain, City Bowl & Waterfront',tz:'Africa/Johannesburg',lat:-33.93,acc:'#7fe9ff',cover:'#5b1d2b',az:2.75,el:.5,roofs:1},
- {id:'peninsula',nav:'Peninsula',name:'Cape Peninsula & Winelands',sub:'Robben Island to Cape Point and Franschhoek',tz:'Africa/Johannesburg',lat:-34.03,acc:'#8fd6ff',cover:'#5b1d2b',az:2.6,el:.6},
+ {id:'city',nav:'City Bowl',name:'Table Mountain',sub:'City Bowl, Lion’s Head & the Waterfront',tz:'Africa/Johannesburg',lat:-33.93,acc:'#7fe9ff',cover:'#5b1d2b',az:2.75,el:.5,roofs:1},
+ {id:'capetown',nav:'Cape Town',name:'Cape Town',sub:'From Robben Island to Cape Point',tz:'Africa/Johannesburg',lat:-34.08,acc:'#7fe9ff',cover:'#5b1d2b',az:2.6,el:.62},
  {id:'capepoint',nav:'Cape Point',name:'Cape Point',sub:'Lighthouses of 1860 and 1919',tz:'Africa/Johannesburg',lat:-34.35,acc:'#9fe3ff',cover:'#5b1d2b',roofs:1},
  {id:'boulders',nav:'Boulders',name:'Boulders Beach',sub:'Penguin colony · Simon’s Town',tz:'Africa/Johannesburg',lat:-34.19,acc:'#9ff5e0',cover:'#5b1d2b',roofs:1},
  {id:'constantia',nav:'Constantia',name:'Kirstenbosch & Constantia',sub:'Botanical garden and the oldest wine estate',tz:'Africa/Johannesburg',lat:-34.0,acc:'#c6f29a',cover:'#5b1d2b',roofs:1},
+ {id:'winelands',nav:'Winelands',name:'Cape Winelands',sub:'Stellenbosch, Franschhoek & Paarl',tz:'Africa/Johannesburg',lat:-33.84,acc:'#ffb4cb',cover:'#5b1d2b',az:2.6,el:.6},
  {id:'stellenbosch',nav:'Stellenbosch',name:'Stellenbosch',sub:'Historic centre, founded 1679',tz:'Africa/Johannesburg',lat:-33.94,acc:'#ffb4cb',cover:'#5b1d2b',roofs:1},
  {id:'franschhoek',nav:'Franschhoek',name:'Franschhoek',sub:'Huguenot valley · monument of 1948',tz:'Africa/Johannesburg',lat:-33.91,acc:'#ffc9a0',cover:'#5b1d2b',roofs:1},
- {id:'dxb',nav:'Coast',name:'Dubai',sub:'From Palm Jumeirah to Downtown',tz:'Asia/Dubai',lat:25.15,acc:'#ffcf7d',cover:'#172a52',az:4.2,el:.5,alb:.55},
+ {id:'dxb',nav:'Dubai',name:'Dubai',sub:'From Dubai Marina to Deira',tz:'Asia/Dubai',lat:25.185,acc:'#ffcf7d',cover:'#172a52',az:4.2,el:.5,alb:.55},
  {id:'downtown',nav:'Downtown',name:'Downtown Dubai',sub:'Burj Khalifa & Sheikh Zayed Road',tz:'Asia/Dubai',lat:25.2,acc:'#ffcf7d',cover:'#172a52',az:3.9,el:.45,alb:.55},
  {id:'marina',nav:'Marina & Palm',name:'Dubai Marina & the Palm',sub:'JBR, Bluewaters and Palm Jumeirah',tz:'Asia/Dubai',lat:25.1,acc:'#ffcf7d',cover:'#172a52',az:3.6,el:.45,alb:.55},
  {id:'creek',nav:'Old Dubai',name:'Old Dubai & the Creek',sub:'Al Fahidi, the souks and Deira',tz:'Asia/Dubai',lat:25.26,acc:'#ffcf7d',cover:'#172a52',az:3.3,el:.5,alb:.55},
- {id:'abu',nav:'Overview',name:'Abu Dhabi',sub:'From the Corniche to Yas Island',tz:'Asia/Dubai',lat:24.46,acc:'#9fe3ff',cover:'#0f2a46',az:3.5,el:.55,alb:.55},
+ {id:'abu',nav:'Abu Dhabi',name:'Abu Dhabi',sub:'From the Corniche to Yas Island',tz:'Asia/Dubai',lat:24.46,acc:'#9fe3ff',cover:'#0f2a46',az:3.5,el:.55,alb:.55},
  {id:'corniche',nav:'Corniche',name:'Corniche & Al Maryah',sub:'Etihad Towers, Emirates Palace, Qasr Al Watan',tz:'Asia/Dubai',lat:24.48,acc:'#9fe3ff',cover:'#0f2a46',az:3.4,el:.48,alb:.55},
  {id:'saadiyat',nav:'Saadiyat',name:'Saadiyat Cultural District',sub:'Louvre Abu Dhabi and the museums',tz:'Asia/Dubai',lat:24.54,acc:'#9fe3ff',cover:'#0f2a46',az:3.2,el:.5,alb:.55},
  {id:'yas',nav:'Yas Island',name:'Yas Island',sub:'Ferrari World, the F1 circuit and the parks',tz:'Asia/Dubai',lat:24.47,acc:'#ff8f7d',cover:'#2a1420',az:3.8,el:.5,alb:.55},
@@ -552,6 +579,11 @@ desc:{
  'Simonsberg':'A 1,390 m peak between Stellenbosch and Paarl, with vineyards on its slopes.',
  'Robben Island':'The prison island where Nelson Mandela was held for 18 years. It is a UNESCO World Heritage Site.',
  'False Bay':'A large bay between Cape Point and Cape Hangklip.',
+ 'Muizenberg':'A False Bay beach suburb known for its painted bathing huts and gentle surf.',
+ "Chapman's Peak":'A road cut into the cliffs between Hout Bay and Noordhoek, high above the Atlantic.',
+ 'Boschendal':'A wine estate between Stellenbosch and Franschhoek, farmed since 1685.',
+ 'Jonkershoek':'A mountain valley and nature reserve above Stellenbosch.',
+ 'Paarl Rock':'Granite domes on Paarl Mountain, above the town of Paarl.',
  'Moederkerk':'The Dutch Reformed Mother Church. Its present neo-Gothic building and spire date from 1863.',
  'Village Museum':'Restored houses and gardens from different periods of the town’s history.',
  'Rhenish Church':'Built in 1823 for the Rhenish Mission, on the Braak.',
@@ -603,6 +635,7 @@ desc:{
  "Dubai Museum":"Housed in Al Fahidi Fort, built around 1787 and the oldest building in Dubai.",
  "Gold Souk":"A covered market in Deira with hundreds of gold and jewellery traders.",
  "Dubai Creek":"The saltwater inlet that Dubai grew up around, still crossed by wooden abra boats.",
+ "Deira":"The trading district on the north bank of the Creek, home of the gold and spice souks.",
  "Deira Clocktower":"A roundabout landmark built in 1965, one of the first symbols of modern Dubai.",
  "Sheikh Zayed Grand Mosque":"Opened in 2007 and built of white marble, it holds more than 40,000 worshippers. The 82 domes and four 107 m minarets are modelled by hand on the real footprint.",
  "Wahat Al Karama":"A memorial to the UAE’s fallen, opened in 2016 opposite the Grand Mosque.",
@@ -661,7 +694,14 @@ desc:{
   const b=c.querySelector('button'+on);if(!b){p.style.opacity=0;return}p.style.opacity=1;p.style.width=b.offsetWidth+'px';p.style.height=b.offsetHeight+'px';p.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`};
  const all=()=>groups.forEach(place);const mo=new MutationObserver(()=>requestAnimationFrame(all));
  groups.forEach(([sel])=>{const c=document.querySelector(sel);if(c)mo.observe(c,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current','aria-pressed']})});
- addEventListener('resize',all);setTimeout(all,300);document.fonts&&document.fonts.ready.then(all)})();
+ addEventListener('resize',all);setTimeout(all,300);document.fonts&&document.fonts.ready.then(all);
+ /* a rotation or a fold changes the bar's size without a resize event on some phones (and Safari can report the
+    old size for a moment): watch the bars and their buttons, and place again a few times after the change */
+ const later=()=>[0,120,350,800].forEach(t=>setTimeout(()=>{groups.forEach(g=>{const p=pills[g[0]];if(p){p.style.transition='none';place(g);void p.offsetWidth;p.style.transition=''}})},t));
+ if(window.ResizeObserver){const ro=new ResizeObserver(()=>requestAnimationFrame(all));groups.forEach(([sel])=>{const c=document.querySelector(sel);if(c){ro.observe(c);c.querySelectorAll('button').forEach(b=>ro.observe(b))}});
+  new MutationObserver(()=>groups.forEach(([sel])=>{const c=document.querySelector(sel);c&&c.querySelectorAll('button').forEach(b=>ro.observe(b))})).observe(document.querySelector('#dest')||document.body,{childList:true,subtree:true})}
+ addEventListener('orientationchange',later);visualViewport&&visualViewport.addEventListener('resize',later);
+ let sig='';new MutationObserver(()=>{const B=document.body.classList,n=['compact','folded','short','stand','holo'].map(k=>B.contains(k)?k:'').join();if(n!==sig){sig=n;later()}}).observe(document.body,{attributes:true,attributeFilter:['class']})})();
 </script>
 <script>
 /* names for the round tool buttons: shown for a few seconds when the app opens, on hover, on keyboard focus and
@@ -675,7 +715,7 @@ desc:{
  document.querySelectorAll('.tools .ib').forEach(b=>{const t=N[b.id];if(!t)return;const s=document.createElement('span');s.className='tl';s.textContent=t;s.setAttribute('aria-hidden','true');b.appendChild(s);
   let lp=0;b.addEventListener('touchstart',()=>{lp=setTimeout(()=>{b.classList.add('tip');setTimeout(()=>b.classList.remove('tip'),1800)},450)},{passive:true});
   ['touchend','touchmove','touchcancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lp),{passive:true}))});
- const show=()=>{if(document.body.classList.contains('coaching'))return setTimeout(show,1500);document.body.classList.add('tips');setTimeout(()=>document.body.classList.remove('tips'),5000)};
+ const show=()=>{if(document.body.classList.contains('coaching'))return setTimeout(show,1500);if(innerHeight>innerWidth||!matchMedia('(hover:hover)').matches)return;document.body.classList.add('tips');setTimeout(()=>document.body.classList.remove('tips'),5000)};
  /* once the map and its labels are up */
  let k=0;const wait=()=>{let r=0;try{r=window._atlas&&_atlas.ready&&_atlas.ready()}catch(e){}if(r||++k>90)setTimeout(show,1200);else setTimeout(wait,500)};setTimeout(wait,800)})();
 </script>
@@ -691,7 +731,7 @@ desc:{
  /* which place is showing */
  const curId=()=>{const b=$('#places [aria-current=true]');return b&&b.dataset.k};
  const view=id=>A.views.find(v=>v.id==id)||{};
- const grpOf=id=>A.groups.find(g=>g.views.includes(id))||{};
+ const grpOf=id=>{for(const c of A.countries||[])for(const t of c.cities)if(t.ov==id||t.views.includes(id))return{name:t.name==c.name?c.name:t.name+' · '+c.name};return A.groups.find(g=>g.views.includes(id))||{}};
  /* ---- dim behind panels ---- */
  const sync=()=>{const h=hp();B.classList.toggle('dimmed',!!(h&&h.classList.contains('on'))||inf.classList.contains('on')||setS.classList.contains('on'))};
  const mo=new MutationObserver(sync);[inf,setS].forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['class']}));
@@ -719,8 +759,16 @@ desc:{
   if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?'Turns on by itself when the phone reports it is half-open.':r?'The map is on the upper half, the time and places on the lower half.':'')}}
  /* ---- controls rest out of sight ---- */
  let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on')||!$('#boot').classList.contains('gone');
- function rest(){if(!S.rest)return;if(busy()){t=setTimeout(rest,2500);return}B.classList.add('idle')}
- function wake(){B.classList.remove('idle');clearTimeout(t);if(S.rest)t=setTimeout(rest,/[?&]rest=fast/.test(location.search)?1500:7000)}
+ /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
+ let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});
+ function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle')}
+ /* a tap on a button must always do something: some phones drop the click after a touch when the page changes under the finger, so finish it here */
+ const TAPS='#hud .tools .ib,#dest button,#places button,#style button,#exag,#x,#cskip,#cnext,#setX,#ix';let tg=null,pend=null;
+ addEventListener('pointerdown',e=>{tg=null;if(e.pointerType=='mouse')return;const b=e.target.closest&&e.target.closest(TAPS);if(b)tg={b,x:e.clientX,y:e.clientY}},{capture:true,passive:true});
+ addEventListener('pointercancel',()=>{tg=null},{capture:true,passive:true});
+ addEventListener('pointerup',e=>{if(!tg||e.pointerType=='mouse')return;const g=tg;tg=null;if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>14)return;if(pend)clearTimeout(pend.t);pend={b:g.b,t:setTimeout(()=>{const b=pend&&pend.b;pend=null;if(b&&b.isConnected&&!b.disabled){b._fb=performance.now();b.click()}},420)}},{capture:true,passive:true});
+ addEventListener('click',e=>{const b=e.target.closest&&e.target.closest(TAPS);if(!b)return;if(pend&&b===pend.b){clearTimeout(pend.t);pend=null}if(e.isTrusted&&b._fb&&performance.now()-b._fb<1500){b._fb=0;e.stopImmediatePropagation();e.preventDefault()}},true);
+ function wake(){B.classList.remove('idle');clearTimeout(t);lw=performance.now();if(S.rest)t=setTimeout(rest,RW)}
  ['pointerdown','keydown','wheel'].forEach(e=>addEventListener(e,wake,{capture:true,passive:true}));
  addEventListener('pointermove',e=>{if(e.buttons)wake()},{capture:true,passive:true});
  /* ---- the place's local time ---- */

@@ -1271,8 +1271,8 @@ float ring=sin(r*42.-uT*1.8)*.5+.5;vec3 col=mix(vec3(.01,.07,.13),vec3(.04,.3,.4
 
 /* ---------- placing creatures by longitude and latitude (for areas such as Abu Dhabi) ---------- */
 const GEO={sey:[55.625,-4.545],mahe:[55.465,-4.68],victoria:[55.452,-4.62],praslin:[55.722,-4.316],ladigue:[55.835,-4.355],
- city:[18.41,-33.932],peninsula:[18.74,-34.03],capepoint:[18.485,-34.345],boulders:[18.448,-34.193],constantia:[18.425,-34.008],stellenbosch:[18.862,-33.937],franschhoek:[19.12,-33.905],
- dxb:[55.19,25.15],downtown:[55.279,25.207],marina:[55.135,25.1],creek:[55.303,25.256],
+ city:[18.41,-33.932],capetown:[18.45,-34.08],winelands:[18.99,-33.84],capepoint:[18.485,-34.345],boulders:[18.448,-34.193],constantia:[18.425,-34.008],stellenbosch:[18.862,-33.937],franschhoek:[19.12,-33.905],
+ dxb:[55.24,25.185],downtown:[55.279,25.207],marina:[55.135,25.1],creek:[55.303,25.256],
  abu:[54.46,24.46],corniche:[54.345,24.478],saadiyat:[54.412,24.538],yas:[54.603,24.472],mosque:[54.4746,24.4135]};
 const AT={sulhafa:[54.4345,24.5545],barq:[54.6032,24.4672],qamariya:[54.4744,24.4128],arous:[54.352,24.486]};Object.assign(AT,NEWAT);
 /* local equirectangular metres from the view centre (x east, z south), then to map units */
