@@ -22,12 +22,12 @@ const put=(k,v)=>{try{localStorage.setItem(K+k,String(v))}catch(e){}};
 const coarse=matchMedia('(pointer: coarse)').matches;
 const reduceQ=matchMedia('(prefers-reduced-motion: reduce)');
 /* settings, persisted under <key>-holo* (v3 keys: the old ones described other modes) */
-const S={mode:get('m3','window'),fold:get('fold','flat'),hinge:+get('hinge',100),
+const S={mode:get('m3','window'),fold:get('fold','flat'),hinge:+get('hinge',110),
  track:get('trk3','1')==='1',fx:get('fx','1')==='1',pxmm:+get('pxmm3',coarse?5.6:3.78),gain:+get('gain',1.25)};
 if(S.mode=='stage')S.mode='table';
 if(!['window','table','pyramid'].includes(S.mode))S.mode='window';
 if(!['flat','half'].includes(S.fold))S.fold='flat';
-if(!(S.hinge>=60&&S.hinge<=180))S.hinge=100;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?5.6:3.78;if(!(S.gain>=.4&&S.gain<=2.5))S.gain=1.25;
+if(!(S.hinge>=60&&S.hinge<=180))S.hinge=110;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?5.6:3.78;if(!(S.gain>=.4&&S.gain<=2.5))S.gain=1.25;
 {const kd=+get('kd',1);if(window.FaceTrack&&kd>.3&&kd<3)FaceTrack.kd=kd}
 const Dnom=coarse?320:550;   /* assumed eye distance (mm) when the camera is not used */
 HO.dk={obj:1,fres:1,pass:1};let dbg=null,dirty=0,views=[],fxA=0;HO.S=S;
@@ -324,6 +324,9 @@ addEventListener('pointerdown',()=>{if(pyrOn){pyrT=performance.now();pz.classLis
 const css=document.createElement('style');css.textContent=`
 #holoP{position:fixed;z-index:7;top:calc(var(--st) + 16px);right:calc(var(--sr) + 60px);width:min(360px,calc(100vw - var(--sr) - 72px));max-height:calc(100vh - var(--st) - 32px);overflow:auto;padding:16px 16px 14px;border-radius:28px;font-size:14px;opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1);-webkit-user-select:none;user-select:none}
 #holoP.on{opacity:1;transform:none;pointer-events:auto}
+/* the main buttons (Recenter, Turn off) come straight after the title, so they are never below the fold; the panel paints as one layer so scrolling leaves no ghost outline */
+#holoP{display:flex;flex-direction:column;contain:paint;isolation:isolate;will-change:transform,opacity;overscroll-behavior:contain}#holoP>*{order:2;flex:none}#holoP>.eb.top,#holoP>h3{order:0}#holoP>.btns{order:1;margin:8px 0 2px}
+@media (orientation:portrait) and (max-width:600px){html body #holoP{max-height:min(64vh,560px)}}
 #holoP.gl{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07)),rgba(8,14,22,.62);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8)}
 #holoP h3{font:500 27px/1.05 var(--serif,Georgia,serif);margin:0 40px 2px 0;color:#f1fbff;letter-spacing:.004em}
 #holoP .eb{margin:10px 0 7px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(200,232,242,.62)}
@@ -373,7 +376,7 @@ body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hi
 #holoPyr .pt{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);margin:0;text-align:center;color:#7fe9ff;font-size:13px;transition:opacity .8s}
 #holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);opacity:.92;background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
 #holoDg.on{display:block}@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
-@media (orientation:landscape){#holoPyr .pt{left:calc(env(safe-area-inset-left,0px) + 14px);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,calc(50vw - 47vh - 28px));text-align:center;font-size:14px;line-height:1.4;box-sizing:border-box;padding:0 6px}}
+@media (orientation:landscape){#holoPyr .pt{left:auto;right:calc(50vw + 47vh + 10px);bottom:auto;top:50%;transform:translateY(-50%);width:max(90px,min(220px,calc(50vw - 47vh - 24px)));text-align:right;font-size:14px;line-height:1.4;box-sizing:border-box;padding:0 6px}}
 @media (orientation:landscape) and (min-width:1000px){#holoPyr .pt{left:max(12px,calc(50vw - 47vh - 250px));width:min(220px,calc(50vw - 47vh - 40px));text-align:right;font-size:15px}}
 @media (orientation:portrait){#holoPyr .pt{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 18px);padding:0 64px}}
 #holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
@@ -396,7 +399,7 @@ P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" 
  <button data-m="table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 16.5l9.5 4.5 9.5-4.5L12 12z"/><path d="M9.6 16.2V6.5L12 5l2.4 1.5v9.7M12 5v10.8"/></svg><b>Tabletop</b><small>Lay it down, the map stands up</small></button>
  <button data-m="pyramid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8L3 19.5h18z"/><path d="M12 2.8l2.6 16.7M12 2.8L9.4 19.5" opacity=".7"/></svg><b>Pyramid</b><small>With a clear pyramid on the screen</small></button></div>
 <div class="tb"><p class="eb">How it stands</p><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
-<div class="row hr"><span>Set hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
+<div class="row hr"><span>Set hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>110°</output></div></div>
 <p class="tip"></p>
 <p class="src" aria-live="polite"></p><div class="st ts"></div>
 <div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off hologram</button></div>
@@ -414,7 +417,7 @@ function ui(){
  q('.tip').textContent=TIP[key];P.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
  q('.tb').hidden=S.mode!='table';P.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==fl));
  const ch=canHalf(),rs=realSegs();q('[data-f=half]').disabled=!ch;
- q('.fh').textContent=!ch?(!MOB?'Half-folded needs a foldable phone.':bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected. Safari can’t read the hinge angle, so set it below to match your phone.':'Stand it like a laptop: fold the top half up along the line, then set the hinge angle below to match.'):'';
+ q('.fh').textContent=!ch?(!MOB?'Half-folded needs a foldable phone.':DEV=='tablet'?'Half-folded needs a foldable phone. On a tablet, lay it flat on the table.':bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected. Safari can’t read the hinge angle, so set it below to match your phone.':'Stand it like a laptop: fold the top half up along the line, then set the hinge angle below to match.'):'';
  q('.hr').hidden=fl!='half'||S.mode!='table';hin.value=S.hinge;q('.hr output').textContent=hingeDeg()+'°';
  {const hh=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';P.querySelectorAll('.tk').forEach(e=>e.hidden=hh);q('.ts').hidden=hh}
  trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';
@@ -426,7 +429,7 @@ function status(){const FT=window.FaceTrack,e=q('.ts');
   FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='calibrating'?'Hold still, finding the centre…':FT.state=='denied'?'Camera not allowed here, so face tracking is off.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'No camera available, so face tracking is off.':'';
  q('.cal').hidden=!(S.track&&FT&&FT.state=='tracking')}
 setInterval(()=>{if(P.classList.contains('on'))status()},600);
-function show(on){P.classList.toggle('on',on);if(window._zones&&innerHeight>innerWidth){requestAnimationFrame(_zones);setTimeout(_zones,420)}if(!on)return;ui();
+function show(on){P.classList.toggle('on',on);document.body.classList.toggle('holoP-on',on);if(window._zones){requestAnimationFrame(_zones);setTimeout(_zones,420)}if(!on)return;ui();
  /* keep the panel on one screen of a dual-screen device, clear of the hinge */
  const rs=realSegs();P.style.maxHeight=P.style.width='';
  if(rs){const L=halfLayout();if(L.kind=='laptop')P.style.maxHeight=Math.max(160,L.a.y+L.a.h-P.offsetTop-8)+'px';else P.style.width=Math.min(340,L.b.w-24)+'px'}}

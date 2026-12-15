@@ -275,3 +275,65 @@ that opens to its landmarks.
 23. Hologram text names the device: phone, tablet or, on a computer, mouse and camera wording; no motion-access
     message on a computer.
 24. Mac Pyramid hint sits next to the pyramid, right-aligned, instead of at the far left edge.
+
+# Round 7 (15 Dec 2026): simulator report fixes, geography audit, real colours
+
+## Fixes from the round 6 simulator report (1 to 14)
+1. False Bay looked like it floated: the glass pill had lost its pin and showed as an empty ring, over a sea that
+   live mode lit as dusk. Bay, island and district names are now printed on the map itself in italic serif, with
+   no pill, stem or pin; they are placed last and only where they sit wholly on the map. Live light now follows
+   the real sun for each place (date, latitude, longitude, equation of time), so Cape Town is in daylight until
+   its own sunset.
+2. iPhone sideways: the looks become an icon rail on the left, countries sit top right beside the tools, relief
+   sits in the bottom-right corner and the place strip runs alone along the bottom, so the map gets the middle.
+   Labels may use any free part of the screen, not only the band around the map.
+3. Labels after folding: tested open sideways, open upright, closed upright and back; labels stay on each time.
+4. Duo open sideways: the map fills the width between the rails.
+5. Duo closed sideways: relief moved off the map, countries moved to the top, the strip no longer covers the map.
+6. Hologram panel in landscape: the map and strip keep to the left of it.
+7. Hinge starts at 110°, the angle of a Duo standing half-open. Safari does not report the real angle.
+8. Stand view on Auto now says when the browser cannot sense the fold and suggests On.
+9. Pyramid hint sits right next to the pyramid, right-aligned.
+10. Hologram sheet: Recenter and Turn off come straight after the title; the sheet is taller and paints as one
+    layer, so scrolling leaves no ghost outline.
+11. Island names (Praslin) are placed after pins and keep clear of stems.
+12. Strip names stay on one line ("Grand Mosque", "Marina & Palm"); the current one scrolls into view.
+13. Relief chip space is reserved, so the map rim and pins never sit under it or the strip.
+14. Rail keeps clear of the map in portrait; the title stays while a new place loads; tablets get tablet wording.
+
+## Geography audit
+Every place pin (130 across 22 maps) was checked: pin against its source coordinates, map frame against the
+projection (all maps within 0.1 m except peaks, which are moved to their true summit in the elevation model),
+summit heights against the stated heights, and whether each pin sits inside its map.
+Sources: Wikipedia coordinates for each place, Copernicus DEM GLO-30 for summits, Waymarking (Huguenot
+Monument), Mapcarta / OpenStreetMap (Britannia Rock, Paarl).
+Corrections:
+- Huguenot Monument on the Winelands overview was 1.3 km east of the monument; moved to S 33°54.871 E 19°07.367.
+- Simonsberg peak pin sat on the lower slope (730 m); moved to the summit (1,326 m in the 78 m grid, 1,390 m real).
+- Paarl Rock pin sat 3 km south of the granite domes (263 m); moved to the domes on Paarl Mountain.
+- Dubai overview: Ain Dubai fell outside the map and Dubai Marina sat on the rim. The map is rebuilt 34 km
+  wide, centred on Al Quoz, so the city fills the map instead of The World islands, and the whole city from Bluewaters to the Gold Souk is inside.
+Checked and correct: heights and dates on the cards (Burj Khalifa 828 m, Burj Al Arab 321 m, Princess Tower
+413 m, Table Mountain 1,086 m, Morne Seychellois 905 m, Cape Point lighthouses 238 m and 87 m, and the rest).
+Kept by design: relief is exaggerated on the big overviews (Seychelles ×3, Cape Town ×2, Winelands ×1.8) and
+the Relief chip switches to true relief.
+
+## Buildings in real colours
+UAE maps already take facade colours and materials from Overture where mapped. Round 7 adds a landmark table
+(meta.json `lm`) that every map applies, with each colour checked against a named source:
+- Emirates Palace: red-sand stone (The National, "stone reflects the deep red sand of Al Ain").
+- Atlantis The Palm: pink (WATG, "distinctive pink arched facade").
+- Museum of the Future: stainless steel (Gulf News, "stainless steel and glass").
+- Zayed National Museum: warm white (designboom, "warm-white exterior ... Saadiyat Island's sand").
+- Burj Al Arab: white PTFE-coated fibreglass sail (e-architect).
+- Castle of Good Hope: yellow walls (Cape Town Tourism, "yellow paint was originally chosen").
+- Green Point Lighthouse: red and white (BYU Stowaway, "red and white candy stripes"); stripes are too fine for
+  the model, so it shows white with a red top.
+- Cape Town Stadium: pale glass and translucent mesh roof (Birdair).
+- Groot Constantia: lime-plastered walls, thatch roof (The Heritage Portal).
+- Victoria Clock Tower: silver (Atlas Obscura, "re-colored silver in 1935").
+- Etihad Towers, Jumeirah Beach Hotel, Emirates Towers: glass and aluminium, location-matched as well as by name.
+Guggenheim Abu Dhabi: no published description of the finished facade yet, so it keeps the neutral colour.
+
+Later checks in round 7: the hologram panel in landscape no longer sits on the country switch or the places strip,
+and the Pyramid hint sits beside the square on a sideways phone.
