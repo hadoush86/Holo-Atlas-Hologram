@@ -146,7 +146,10 @@ body.switching #ttl,body.switching #sub,body.switching #lt,body.switching #label
 .lb.peak>i{height:calc(var(--s,30px)*.6)}.lb.peak button{bottom:calc(var(--s,30px)*.6 + 4px);background:rgba(10,15,21,.5);font-weight:400;font-size:12px}
 /* label hung below its pin when above would leave the map or cover another label */
 .lb.dn>i{bottom:auto;top:4px;background:linear-gradient(to bottom,var(--acc),rgba(255,255,255,.7))}.lb.dn button{bottom:auto;top:calc(var(--s,30px) + 4px)}.lb.peak.dn button{top:calc(var(--s,30px)*.6 + 4px)}
-.lb.area::before,.lb.area>i{display:none}.lb.area button{bottom:-12px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:rgba(241,246,248,.75);font:400 13px Sora,sans-serif;letter-spacing:.08em;text-shadow:0 1px 6px #000;pointer-events:none}
+/* a bay, island or district name is printed on the map itself, like a chart: no pill, no stem, no pin, so nothing looks like it hangs in the air */
+.lb.area::before,.lb.area>i{display:none}.lb.area button,.lb.area.dn button{top:auto;bottom:auto;transform:translate(-50%,-50%);min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:rgba(236,244,248,.82);font:italic 500 16px/1 var(--serif);letter-spacing:.12em;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 8px rgba(0,0,0,.75);pointer-events:none}
+.lb.area button::after{display:none}
+@media (min-width:900px) and (min-height:700px){.lb.area button{font-size:19px}}
 .lb.act button{border-color:var(--acc);color:var(--acc)}
 .sheet{position:fixed;z-index:5;left:50%;bottom:calc(var(--sb) + 128px);width:min(420px,calc(100vw - 28px));transform:translate(-50%,24px) scale(.94);padding:20px 20px 18px;border-radius:30px;opacity:0;pointer-events:none;transition:opacity .3s,transform .6s cubic-bezier(.3,1.4,.45,1)}
 .sheet.gl{background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05) 45%,rgba(255,255,255,.08)),rgba(10,16,24,.52);backdrop-filter:blur(22px) saturate(2) brightness(1.05);-webkit-backdrop-filter:blur(22px) saturate(2) brightness(1.05)}

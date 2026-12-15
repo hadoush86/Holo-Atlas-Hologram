@@ -600,8 +600,14 @@ const TOD={day:{e:40,a:35,s:0xfff3e2,si:2.15,top:0x3a78d0,hor:0xc5dcf0,g:0x5b524
  fan:{e:30,a:250,s:0xffe6c4,si:2.35,top:0x5d63c9,hor:0xd9c4ff,g:0x2f2a4a,hi:.75,n:.3}};
 let todMode='live',todKey='',cur=null,act=null,realSky=null;
 function localHour(){try{const p=new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'numeric',hourCycle:'h23',timeZone:V(cur).tz}).formatToParts(new Date());const g=t=>+p.find(x=>x.type==t).value;return g('hour')+g('minute')/60}catch(e){return 12}}
+function solar(){const v=V(cur),lon=act&&act.meta&&act.meta.lon!=null?act.meta.lon:null,d=new Date();
+ const doy=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,B=2*PI*(doy-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
+ const st=lon==null?localHour():(((d.getUTCHours()+d.getUTCMinutes()/60+lon/15+eot/60)%24)+24)%24;
+ const dec=-23.44*Math.cos(2*PI*(doy+10)/365)*PI/180,H=(st-12)*15*PI/180,la=(v.lat||0)*PI/180;
+ return {st,el:Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(H))*180/PI}}
 function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
- if(k=='live'){hr=localHour();if(hr>=7.2&&hr<17.6){p={...TOD.day,e:20+40*Math.sin(PI*(hr-6.5)/12)};k='day'}else if(hr>=5.4&&hr<19.4){p={...TOD.sunset};k='sunset'}else{p={...TOD.night};k='night';hr=22}}
+ if(k=='live'){/* live light follows the real sun over this place today: its height from the date, latitude and longitude, so a Cape Town summer evening is still daylight at 6 pm */
+  const sn=solar();hr=sn.st;if(sn.el>=10){p={...TOD.day,e:clamp(sn.el,20,62)};k='day'}else if(sn.el>-5){p={...TOD.sunset};k='sunset'}else{p={...TOD.night};k='night';hr=22}}
  else{p={...TOD[k]};hr=k=='day'?10.5:k=='sunset'?18.6:22}
  if(typeof style!='undefined'&&style==3){p={...TOD.fan};k='fan';hr=17.2}
  if(typeof style!='undefined'&&(style==2||style==4)&&k!='night'){p.si*=1.22;p.hi*=.7;p.e=Math.min(p.e,32)}
@@ -1154,10 +1160,10 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    const pin={x0:l.X-5,x1:l.X+5,y0:l.Y-5,y1:l.Y+5};
    if(vis&&!area&&(l.X<bx0||l.X>bx1||l.Y<by0||l.Y>by1))vis=false;
    let r=null,st=null;
-   const lh=l.e._h||30;if(vis){r={x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-lh,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
+   const lh=l.e._h||30;if(vis){r=area?{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lh/2-2,y1:l.Y+lh/2+2}:{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-lh,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
     if(area?hit(r):(hit(r)||hit(st)||near(r,l))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+lh};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st)||near(r,l))vis=false;else dn=true}}}
    if(vis){r={x0:r.x0,x1:r.x1,y0:r.y0-4,y1:r.y1+4}}
-   if(vis){taken.push(r);if(st)taken.push(st);taken.push(pin)}
+   if(vis){taken.push(r);if(st)taken.push(st);if(!area)taken.push(pin)}
    cl.toggle('hid',!vis);if(vis&&cl.contains('dn')!==dn)cl.toggle('dn',dn)}}
  sizeCheck();accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
 }
