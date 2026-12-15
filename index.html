@@ -138,7 +138,7 @@ body.tips .ib .tl,.ib.tip .tl,.ib:focus-visible .tl{opacity:1}@media (hover:hove
 @media (min-width:900px) and (min-height:700px){.lb button{font-size:15px;min-height:34px;padding:5px 14px}}
 
 /* while one place swaps for the next, the old title and labels fade so they never sit on the wrong map */
-body.switching #ttl,body.switching #sub,body.switching #lt,body.switching #labels{opacity:0!important;transition:opacity .18s}
+body.switching #labels{opacity:0!important;transition:opacity .18s}
 #ttl,#sub,#labels{transition:opacity .35s}
 .lb button::after{content:"";position:absolute;inset:-8px -4px}
 .lb button span{color:var(--acc)}
@@ -437,6 +437,20 @@ body.stand #hud::before{height:calc(100% + 30px)}
 body.stand #hint,body.stand #parrow{display:none}
 body.stand.idle #bottom{opacity:1;pointer-events:auto}body.stand.idle #bottom *{pointer-events:auto}
 body.stand.idle #standR{opacity:0;transition:opacity .7s}body.stand.idle #standR *{pointer-events:none}
+/* round 7, short landscape (phone sideways, Duo folded sideways): the map gets the middle. Looks become an icon rail on the left,
+   countries sit top right beside the tools, relief sits in the bottom-right corner, places alone along the bottom */
+body.compact.short:not(.stand) #style{position:fixed;left:calc(var(--sl,0px) + 8px);top:calc(var(--st) + 68px);flex-direction:column;margin:0;padding:3px;border-radius:24px;z-index:4}
+body.compact.short:not(.stand) #style button,html body.compact.short:not(.stand) #style button:not([aria-pressed=true]){font-size:0;gap:0;width:42px;height:clamp(30px,calc((100vh - 150px)/5),40px);min-height:0;padding:0;justify-content:center}
+body.compact.short:not(.stand) #dest{position:fixed;top:calc(var(--st) + 8px);right:calc(var(--sr) + 60px);max-width:calc(100vw - 420px);z-index:4}
+body.compact.short:not(.stand) #dest button{min-height:34px}
+body.compact.short:not(.stand) #bottom .row{max-width:calc(100vw - 260px)}
+body.compact.short:not(.stand) #exag{position:fixed;right:calc(var(--sr) + 8px);bottom:calc(var(--sb) + 10px);left:auto}
+/* hologram panel open on a wide screen: the place row keeps to the left of it */
+body.holoP-on #bottom{right:min(380px,44vw)}
+body.holoP-on.compact.short:not(.stand) #exag{right:calc(min(380px,44vw) + 8px)}
+/* strip names stay on one line; each item is as wide as its name (at least the photo) */
+html body #bottom #places button{width:auto;min-width:70px;padding:0 5px}html body #bottom #places button span{max-width:none!important;white-space:nowrap!important;display:block!important;min-height:0!important;-webkit-line-clamp:unset!important;overflow:visible!important}
+html body.compact #bottom #places button{min-width:60px;padding:0 3px}
 </style>
 </head>
 <body>
@@ -726,6 +740,7 @@ desc:{
 /* ROUND 5 · settings tiles, a dimmed scene behind open panels (tap it to close), controls that rest out of sight,
    the place's local time, keep-the-screen-on, clear glass, the unfold reveal and stand view for a half-open phone */
 (()=>{const B=document.body,$=s=>document.querySelector(s),A=window.ATLAS;
+ const sense=()=>{try{return !!navigator.devicePosture||matchMedia('(device-posture: folded)').media!='not all'}catch(e){return false}};
  const K='atlas-set',D={rest:1,wake:0,clear:0,clock:1,stand:'auto',iris:1};let S={...D};
  try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
@@ -748,7 +763,7 @@ desc:{
  $('#setAbout').addEventListener('click',()=>{closeSet();$('#info').click()});
  $('#setHelp').addEventListener('click',()=>{closeSet();$('#help').click()});
  const LBL={rest:v=>v?'After 7 quiet seconds':'Always shown',wake:v=>v?'On while open':'Off (on in hologram)',clear:v=>v?'On':'Off',clock:v=>v?'Shown':'Hidden',
-  stand:v=>v=='auto'?'Auto when half-open':v=='on'?'On':'Off',iris:v=>v?'On':'Off'};
+  stand:v=>v=='auto'?(sense()?'Auto when half-open':'Auto, but this browser can’t sense the fold: choose On'):v=='on'?'On':'Off',iris:v=>v?'On':'Off'};
  function ui(){setS.querySelectorAll('.tile').forEach(t=>{const k=t.dataset.k,v=S[k];t.setAttribute('aria-pressed',k=='stand'?String(v!='off'):String(!!v));t.querySelector('small').textContent=LBL[k](v)})}
  setS.addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const k=t.dataset.k;
   if(k=='stand'){S.stand={auto:'on',on:'off',off:'auto'}[S.stand]||'auto'}else S[k]=S[k]?0:1;
@@ -759,7 +774,7 @@ desc:{
   if(!k||k=='clock')tick();
   if(!k||k=='wake')lock();
   if(k=='iris'&&S.iris)setTimeout(()=>reveal(),250);
-  if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?'Turns on by itself when the phone reports it is half-open.':r?'The map is on the upper half, the time and places on the lower half.':'')}}
+  if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?(sense()?'Turns on by itself when the phone reports it is half-open.':'This browser doesn’t report the fold, so Auto can’t tell when the phone is half-open. Choose On, then hold the phone half-open and sideways.'):r?'The map is on the upper half, the time and places on the lower half.':'')}}
  /* ---- controls rest out of sight ---- */
  let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on')||!$('#boot').classList.contains('gone');
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */

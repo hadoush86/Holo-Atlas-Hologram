@@ -958,7 +958,7 @@ function hud(id){requestAnimationFrame(()=>requestAnimationFrame(zones));const v
  openOv=ct.ov;places(id);const gp=$('#grp');if(gp)gp.textContent=cc.name;
  const cb=$('#places').querySelector('[aria-current=true]');if(cb)cb.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});tick()}
 function setMarks(){const src=style==3&&window.FANTASY&&FANTASY.marks?FANTASY.marks():act.marks;marks=src.map((m,i)=>({...m,pri:m.cre?3:m.k=='pin'?3-(i>5?1:0):m.k=='peak'?1:0}));
- lbl.innerHTML=marks.map((m,i)=>{const L=creLabel(m);return `<div class="lb ${m.k||'pin'}${m.cre?' cre':''}${L&&!isFound(m.cre)?' unk':''}"${L?` style="--e1:${L.c1};--e2:${L.c2}"`:''}><i></i><button data-i="${i}" ${m.k=='area'?'tabindex="-1"':''}${L?` aria-label="${esc(L.a)}"`:''}>${L?L.h:esc(m.t)}${m.go?' <span aria-hidden="true">›</span>':''}</button></div>`}).join('');lbEls=[...lbl.children];
+ lbl.innerHTML=marks.map((m,i)=>{const L=creLabel(m);return `<div class="lb ${m.k||'pin'}${m.cre?' cre':''}${L&&!isFound(m.cre)?' unk':''}"${L?` style="--e1:${L.c1};--e2:${L.c2}"`:''}><i></i><button data-i="${i}" ${m.k=='area'?'tabindex="-1"':''}${L?` aria-label="${esc(L.a)}"`:''}>${L?L.h:esc(m.t)}${m.go&&m.k!='area'?' <span aria-hidden="true">›</span>':''}</button></div>`}).join('');lbEls=[...lbl.children];
  lbEls.forEach(e=>{const b=e.querySelector('button');e._w=b.offsetWidth||e.textContent.length*7+24;e._h=b.offsetHeight||30});
  const ex=$('#exag');ex.hidden=!(act.meta.exag>1);ex.setAttribute('aria-pressed',exT>1);ex.textContent=exT>1?`Relief ×${act.meta.exag}`:'True relief'}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1071,11 +1071,20 @@ function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.to
  {const hp=document.querySelector('#holoP.on');if(hp&&h>w&&w<=600){const q=hp.getBoundingClientRect();if(q.top>h*.3&&q.top<bt.top)bt={top:q.top-4}}}
  const bh=Math.max(0,h-bt.top);document.documentElement.style.setProperty('--bh',Math.round(bh-((parseFloat(getComputedStyle(B).getPropertyValue('--sb'))||0)+8))+'px');
  Z.top=Math.max(st.bottom,ti.bottom)+6;Z.bot=bt.top-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;
- const cmp=B.classList.contains('compact'),sh=B.classList.contains('short'),top=sh?Math.max(8,st.bottom-30):st.bottom+4,hb=cmp&&!sh?36:cmp?0:26;Z.free=Math.max(.35,Math.min(1,(bt.top-hb-top)/h));Z.cy=(top+bt.top-hb)/2-h/2;
+ const cmp=B.classList.contains('compact'),sh=B.classList.contains('short')&&cmp;Z.stand=false;
+ /* the Relief button floats just above the strip: keep the map's rim clear of it too */
+ {const ex=$('#exag');if(ex&&!ex.hidden&&!sh){const q=ex.getBoundingClientRect();if(q.height&&q.top<bt.top)bt={top:q.top}}}
+ /* phone or folded phone on its side: styles in a rail on the left, countries at the top right, places along the bottom, so the map gets the whole middle */
+ let top=st.bottom+4,hb=cmp?36:26;
+ if(sh){const ds=$('#dest').getBoundingClientRect(),pl=$('#places').getBoundingClientRect();top=Math.max(ti.bottom,ds.bottom)+2;bt={top:pl.top};hb=4;Z.top=top+4;Z.bot=pl.top-6}
+ Z.free=Math.max(.35,Math.min(1,(bt.top-hb-top)/h));Z.cy=(top+bt.top-hb)/2-h/2;
  /* stand view: phone half-open like a small laptop, the map on the upper half and the controls on the lower half */
  /* upright: the tool rail reaches down beside the map, so the map fits in the width left of it */
- Z.fw=1;Z.cx=0;if(h>w&&tl.width&&tl.bottom>Z.top&&tl.left>w*.6&&tl.bottom>(Z.top+bt.top)/2-(bt.top-Z.top)*.15){const aw=tl.left-10;Z.fw=Math.max(.7,aw/w);Z.cx=(w-aw)/2}
- if(B.classList.contains('stand')){const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
+ Z.fw=1;Z.cx=0;if(h>w&&tl.width&&tl.bottom>Z.top+20&&tl.left>w*.6){const aw=tl.left-10;Z.fw=Math.max(.7,aw/w);Z.cx=(w-aw)/2}
+ if(sh&&tl.width){const l=st.right+8,r=tl.left-8;Z.fw=Math.max(.5,(r-l)/w);Z.cx=w/2-(l+r)/2}
+ /* hologram panel beside the map when the screen is wide: the map fits in what is left */
+ {const hp=document.querySelector('#holoP.on');if(hp&&w>h){const q=hp.getBoundingClientRect();if(q.width){const l=sh?st.right+8:8,r=q.left-8;Z.fw=Math.max(.35,Math.min(Z.fw,(r-l)/w));Z.cx=w/2-(l+r)/2}}}
+ if(B.classList.contains('stand')){Z.stand=true;const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
  if(typeof fitNow=='function')fitNow()}
 window._zones=zones;
 addEventListener('resize',()=>requestAnimationFrame(zones));
@@ -1119,7 +1128,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  const nr=clamp(cam_.dist*.012,.0012,.05);if(Math.abs(cam.near-nr)>nr*.2){cam.near=nr;cam.updateProjectionMatrix()}
  if(act)for(const f of act.ticks)f(time);
  if(window.FANTASY&&FANTASY.tick){FANTASY.tick(time,dt,P.mode=='live',cam);if(focused>=0&&marks[focused]&&marks[focused].cre){const m=marks[focused];if(m.p[0]<1e3)des.tgt.lerp(pv.set(m.p[0],root.position.y+(m.fly?m.p[1]*.5:m.p[1]-.05),m.p[2]),Math.min(1,dt*3))}}
- {const on=card.classList.contains('on'),fd=document.body.classList.contains('folded')&&!document.body.classList.contains('short');const hp=document.querySelector('#holoP.on'),hpw=hp&&innerWidth>innerHeight&&!fd?(hp.offsetWidth+16)/2:0,tx=on&&!fd?(card.offsetWidth+16)/2:hpw||(Z.cx||0),ty=on&&fd?Math.min(card.offsetHeight,innerHeight*.6)*.33:-(Z.cy||0);
+ {const on=card.classList.contains('on'),fd=document.body.classList.contains('folded')&&!document.body.classList.contains('short');const hp=document.querySelector('#holoP.on'),hpw=0,tx=on&&!fd?(card.offsetWidth+16)/2:hpw||(Z.cx||0),ty=on&&fd?Math.min(card.offsetHeight,innerHeight*.6)*.33:-(Z.cy||0);
   vo.x+=(tx-vo.x)*Math.min(1,dt*5);vo.y+=(ty-vo.y)*Math.min(1,dt*5);const w=innerWidth,h=innerHeight;
   if(Math.abs(vo.x)>.5||Math.abs(vo.y)>.5){cam.setViewOffset(w,h,vo.x,vo.y,w,h);vo.set=1}else if(vo.set){cam.clearViewOffset();vo.set=0}}
  if(window.HOLO&&HOLO.ok)HOLO.frame(performance.now(),dt);   /* holo.js owns the eye input and the projection */
@@ -1141,18 +1150,19 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    cam.projectionMatrix.makePerspective((-ws-ex+sx)*n,(ws-ex+sx)*n,(hs-ey-sy)*n,(-hs-ey-sy)*n,cam.near,cam.far);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();H.dirty=1}
   else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}}
  if(comp)comp.render();else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
- if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#hud .tools'),$('#exag')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[],HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
+ if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[],HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
   const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
   marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
-   const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);e.style.transform=`translate(${X}px,${Y}px)`;e.style.zIndex=Math.round((1-pv.z)*1e5);L.push({e,i,X,Y,ok,p:(i===focused?9:m.pri),z:pv.z})});
+   const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);e.style.transform=`translate(${X}px,${Y}px)`;e.style.zIndex=Math.round((1-pv.z)*1e5);L.push({e,i,X,Y,ok,p:(i===focused?9:m.k=='area'?-9:m.pri),z:pv.z})});
   /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
      label above its pin or, if that leaves the map or hits another label, below it; else hide it */
   let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);
-  if(!HP){bx0=by0=1e9;bx1=by1=-1e9;const ry=root.position.y,top=ry+(act.maxY||0)*ey;for(let k=0;k<24;k++){const a=k/24*PI*2,cx=Math.cos(a)*RAD,cz=Math.sin(a)*RAD;pv.set(cx,ry,cz).project(cam);if(pv.z>1)continue;const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h;bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);
+  const poly=[];if(!HP){bx0=by0=1e9;bx1=by1=-1e9;const ry=root.position.y,top=ry+(act.maxY||0)*ey;for(let k=0;k<24;k++){const a=k/24*PI*2,cx=Math.cos(a)*RAD,cz=Math.sin(a)*RAD;pv.set(cx,ry,cz).project(cam);if(pv.z>1)continue;const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h;poly.push([X,Y]);bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);
     pv.set(cx*.7,top,cz*.7).project(cam);if(pv.z<1)by0=Math.min(by0,(-pv.y*.5+.5)*h)}
-   if(bx1<bx0){bx0=by0=-1e9;bx1=by1=1e9}else{dpx=bx1-bx0;const mg=Math.max(14,dpx*.04);bx0-=mg;bx1+=mg;by0-=mg;by1+=mg}}
+   if(bx1<bx0){bx0=by0=-1e9;bx1=by1=1e9}else{dpx=bx1-bx0;const mg=Math.max(14,dpx*.04);bx0-=Math.max(mg,40);bx1+=Math.max(mg,40);by0-=Math.max(mg,46);by1+=mg}}
   const sl=Math.round(Math.max(10,Math.min(30,dpx*.045)));if(sl!==LBS){LBS=sl;lbl.style.setProperty('--s',sl+'px')}
-  bx0=Math.max(bx0,4);bx1=Math.min(bx1,w-4);by0=Math.max(by0,Z.top);by1=Math.min(by1,Z.bot);
+  bx0=Math.max(bx0,4);bx1=Math.min(bx1,w-4);by0=Math.max(by0,Z.stand?Z.top:4);by1=Math.min(by1,Z.stand?Z.bot:h-4);
+  const inDisc=(x,y)=>{if(poly.length<3)return true;let c=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const [xa,ya]=poly[a],[xb,yb]=poly[b];if((ya>y)!=(yb>y)&&x<(xb-xa)*(y-ya)/(yb-ya)+xa)c=!c}return c};
   L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice(),hit=r=>{if(r.x0<bx0||r.x1>bx1||r.y0<by0||r.y1>by1)return true;for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0)return true;return false};
   /* a label must also keep clear of every other pin, or two labels between two pins read as each other's */
   const pins=L.filter(l=>l.ok),near=(r,self)=>{for(const o of pins)if(o!==self&&o.X>r.x0-10&&o.X<r.x1+10&&o.Y>r.y0-10&&o.Y<r.y1+10)return true;return false};
@@ -1161,8 +1171,8 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    if(vis&&!area&&(l.X<bx0||l.X>bx1||l.Y<by0||l.Y>by1))vis=false;
    let r=null,st=null;
    const lh=l.e._h||30;if(vis){r=area?{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lh/2-2,y1:l.Y+lh/2+2}:{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-lh,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
-    if(area?hit(r):(hit(r)||hit(st)||near(r,l))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+lh};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st)||near(r,l))vis=false;else dn=true}}}
-   if(vis){r={x0:r.x0,x1:r.x1,y0:r.y0-4,y1:r.y1+4}}
+    if(area?(hit(r)||!inDisc(r.x0+6,l.Y)||!inDisc(r.x1-6,l.Y)||!inDisc(l.X,l.Y-lh/2)||!inDisc(l.X,l.Y+lh/2)):(hit(r)||hit(st)||near(r,l))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+lh};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st)||near(r,l))vis=false;else dn=true}}}
+   if(vis){r={x0:r.x0-3,x1:r.x1+3,y0:r.y0-5,y1:r.y1+5}}
    if(vis){taken.push(r);if(st)taken.push(st);if(!area)taken.push(pin)}
    cl.toggle('hid',!vis);if(vis&&cl.contains('dn')!==dn)cl.toggle('dn',dn)}}
  sizeCheck();accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
