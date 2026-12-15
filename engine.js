@@ -710,7 +710,7 @@ async function load(id){const VV=V(id);
   const LC=document.createElement('canvas');LC.width=LC.height=1024;const lx=LC.getContext('2d');lx.fillStyle='#000';lx.fillRect(0,0,1024,1024);lx.fillStyle='rgba(255,255,255,.55)';
   const BMc=document.createElement('canvas');BMc.width=BMc.height=2048;const bmx=BMc.getContext('2d');bmx.fillStyle='#fff';
   const P=[],Cc=[],Bb=[],Dd=[],Ix=[],Hh=[],Gg=[],Id=[],Mm=[];const v2=meta.bv==2;const BK=[0xe0588c,0xa7cf4c,0x3fb4ac,0xf2c943,0x5aa2dc,0xef8a3c,0x9b6cc4,0x6ccf9a],R=s=>{s=Math.sin(s*12.9898)*43758.5453;return s-Math.floor(s)};
-  const pal=A.wall||0xe8e2d6;
+  const pal=A.wall||0xe8e2d6;const LM=meta.lm||null;
   for(let b=0;b<cnt;b++){const nv=dv.getUint16(o,true),h=dv.getUint16(o+2,true)/10,mh=dv.getUint16(o+4,true)/10,fl=dv.getUint16(o+6,true);o+=8;let rw=null,bm=0;if(v2){rw=[dv.getUint8(o),dv.getUint8(o+1),dv.getUint8(o+2),dv.getUint8(o+3),dv.getUint8(o+4),dv.getUint8(o+5)];bm=dv.getUint8(o+6);o+=8}
    const pts=[];let sx=0,sz=0;for(let i=0;i<nv;i++){const x=dv.getInt16(o,true)*q,z=dv.getInt16(o+2,true)*q;o+=4;pts.push(new T.Vector2(x,z));sx+=x;sz+=z}
    sx/=nv;sz/=nv;let gmin=1e9;for(const p of pts)gmin=Math.min(gmin,ground(p.x,p.y));gmin=Math.max(gmin,0);
@@ -721,6 +721,8 @@ async function load(id){const VV=V(id);
    else if(fl&2){wall=C(0xf4f2ee).convertSRGBToLinear();roof=C(0xeeeeea).convertSRGBToLinear()}
    else if(h>110){wall=C(R(b)<.5?0x9fb4c4:0xb8c4cc).convertSRGBToLinear().lerp(roof,.12)}
    else{wall=C(pal).convertSRGBToLinear().lerp(roof,.25);wall.multiplyScalar(.92+R(b)*.14)}
+   /* round 7: landmarks in their real facade colours (meta.lm: x, z, radius, wall rgb, roof rgb, material), checked against named sources */
+   if(LM)for(const l of LM)if((sx-l[0])**2+(sz-l[1])**2<l[2]*l[2]){wall=C().setRGB(l[3]/255,l[4]/255,l[5]/255).convertSRGBToLinear();roof=C().setRGB(l[6]/255,l[7]/255,l[8]/255).convertSRGBToLinear();bm=l[9];break}
    {const r=Math.max(1.2,Math.sqrt(Math.abs(T.ShapeUtils.area(pts)))/S*1024*.9);lx.fillRect((sx/S+.5)*1024-r/2,(sz/S+.5)*1024-r/2,r,r)}
    const d=Math.hypot(sx,sz)*k*.12+.15+R(b*1.7)*.25,base=P.length/3;
    bmx.beginPath();pts.forEach((p,i)=>{const X=(p.x/S+.5)*2048,Y=(p.y/S+.5)*2048;i?bmx.lineTo(X,Y):bmx.moveTo(X,Y)});bmx.fill();
