@@ -941,7 +941,7 @@ const lbl=$('#labels'),card=$('#card');let marks=[],lbEls=[];let LBS=0;
 const G=id=>A.groups.find(g=>g.views.includes(id))||A.groups.find(g=>id.startsWith(g.id))||A.groups[0];
 function hud(id){requestAnimationFrame(()=>requestAnimationFrame(zones));const v=V(id),g=G(id);$('#ttl').textContent=v.name;$('#sub').textContent=v.sub;if(v.acc)document.documentElement.style.setProperty('--acc',v.acc);
  $('#dest').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.g==g.id));
- $('#places').innerHTML=g.views.map(x=>`<button data-k="${x}" aria-current="${x==id}">${V(x).nav}</button>`).join('');
+ $('#places').innerHTML=g.views.map(x=>`<button data-k="${x}" aria-current="${x==id}"><img src="photos/th/${x}.jpg" alt="" decoding="async" draggable="false" onerror="this.style.visibility='hidden'"><span>${V(x).nav}</span></button>`).join('');const gp=$('#grp');if(gp)gp.textContent=g.name;
  const cb=$('#places').querySelector('[aria-current=true]');if(cb)cb.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});tick()}
 function setMarks(){const src=style==3&&window.FANTASY&&FANTASY.marks?FANTASY.marks():act.marks;marks=src.map((m,i)=>({...m,pri:m.cre?3:m.k=='pin'?3-(i>5?1:0):m.k=='peak'?1:0}));
  lbl.innerHTML=marks.map((m,i)=>{const L=creLabel(m);return `<div class="lb ${m.k||'pin'}${m.cre?' cre':''}${L&&!isFound(m.cre)?' unk':''}"${L?` style="--e1:${L.c1};--e2:${L.c2}"`:''}><i></i><button data-i="${i}" ${m.k=='area'?'tabindex="-1"':''}${L?` aria-label="${esc(L.a)}"`:''}>${L?L.h:esc(m.t)}${m.go?' <span aria-hidden="true">›</span>':''}</button></div>`}).join('');lbEls=[...lbl.children];
@@ -1037,7 +1037,7 @@ function nextHint(){const h=$('#hint');do{hi++}while(hi<HINTS.length&&used[HINTS
 let ac=null,snd=true;try{snd=localStorage.getItem(A.key+'-snd')!=='0'}catch(e){}
 const sb=$('#snd');const sndUI=()=>{sb.setAttribute('aria-pressed',snd);sb.setAttribute('aria-label',snd?'Sound on':'Sound off')};sndUI();
 sb.onclick=()=>{snd=!snd;sndUI();toast(snd?'Sound on':'Sound off');try{localStorage.setItem(A.key+'-snd',snd?'1':'0')}catch(e){}};
-addEventListener('pointerdown',()=>{try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume()}catch(e){}},true);
+addEventListener('pointerdown',()=>{try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state=='suspended')ac.resume().catch(()=>{})}catch(e){}},true);
 function ping(f){if(!ac||!snd||ac.state!='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.05,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.6)}
 function whoosh(){if(!ac||!snd||ac.state!='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(48,t);o.frequency.exponentialRampToValueAtTime(190,t+1.8);
  f.type='lowpass';f.Q.value=7;f.frequency.setValueAtTime(160,t);f.frequency.exponentialRampToValueAtTime(2600,t+1.5);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.09,t+.35);g.gain.exponentialRampToValueAtTime(.0001,t+2.6);
@@ -1055,8 +1055,11 @@ function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.to
  const st=$('#style').getBoundingClientRect(),tl=document.querySelector('#hud .tools').getBoundingClientRect(),bt=$('#bottom').getBoundingClientRect(),ti=$('#ttl').getBoundingClientRect();
  const bh=Math.max(0,h-bt.top);document.documentElement.style.setProperty('--bh',Math.round(bh-((parseFloat(getComputedStyle(B).getPropertyValue('--sb'))||0)+8))+'px');
  Z.top=Math.max(st.bottom,ti.bottom)+6;Z.bot=bt.top-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;
- const top=Math.max(st.bottom,B.classList.contains('short')?tl.bottom:0)+4;const cmp=B.classList.contains('compact'),hb=cmp&&!B.classList.contains('short')?36:0;Z.free=cmp?Math.max(.35,Math.min(1,(bt.top-hb-top)/h)):1;Z.cy=cmp?(top+bt.top-hb)/2-h/2:0;
+ const top=st.bottom+4;const cmp=B.classList.contains('compact'),hb=cmp&&!B.classList.contains('short')?36:0;Z.free=cmp?Math.max(.35,Math.min(1,(bt.top-hb-top)/h)):1;Z.cy=cmp?(top+bt.top-hb)/2-h/2:0;
+ /* stand view: phone half-open like a small laptop, the map on the upper half and the controls on the lower half */
+ if(B.classList.contains('stand')){const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
  if(typeof fitNow=='function')fitNow()}
+window._zones=zones;
 addEventListener('resize',()=>requestAnimationFrame(zones));
 function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o);requestAnimationFrame(zones);if(!cur){wasOpen=o;return}
  if(opened===null){opened=true;wasOpen=o;return}if(o===wasOpen)return;const grew=o&&wasOpen===false;wasOpen=o;
