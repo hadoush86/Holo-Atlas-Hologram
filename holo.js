@@ -59,6 +59,7 @@ function halfLayout(){
  rs=rs.slice(0,2);
  if(Math.abs(rs[0].y-rs[1].y)>Math.abs(rs[0].x-rs[1].x)){rs.sort((a,b)=>a.y-b.y);return{kind:'laptop',real,a:rs[0],b:rs[1],h:(rs[0].y+rs[0].h+rs[1].y)/2}}
  rs.sort((a,b)=>a.x-b.x);return{kind:'book',real,a:rs[0],b:rs[1],h:(rs[0].x+rs[0].w+rs[1].x)/2}}
+HO.half=halfLayout;HO.posture=posture;HO.realSegs=realSegs;
 function onPosture(){if(!H.on)return;
  if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half';c.toast('Half-open: tabletop stage',2200)}
  c.fitNow();ui()}
@@ -316,10 +317,12 @@ addEventListener('pointerdown',()=>{if(pyrOn){pyrT=performance.now();pz.classLis
 
 /* ---------- panel ---------- */
 const css=document.createElement('style');css.textContent=`
-#holoP{position:fixed;z-index:7;top:calc(var(--st) + 72px);right:var(--sr);width:min(340px,calc(100vw - 24px));max-height:calc(100vh - var(--st) - 96px);overflow:auto;padding:14px 16px 14px;border-radius:24px;font-size:14px;opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1);-webkit-user-select:none;user-select:none}
+#holoP{position:fixed;z-index:7;top:calc(var(--st) + 16px);right:calc(var(--sr) + 60px);width:min(360px,calc(100vw - var(--sr) - 72px));max-height:calc(100vh - var(--st) - 32px);overflow:auto;padding:16px 16px 14px;border-radius:28px;font-size:14px;opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1);-webkit-user-select:none;user-select:none}
 #holoP.on{opacity:1;transform:none;pointer-events:auto}
 #holoP.gl{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07)),rgba(8,14,22,.62);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8)}
-#holoP h3{font:500 18px/1.2 Sora,sans-serif;margin:0 40px 4px 0;color:#bff6ff}
+#holoP h3{font:500 27px/1.05 var(--serif,Georgia,serif);margin:0 40px 2px 0;color:#f1fbff;letter-spacing:.004em}
+#holoP .eb{margin:10px 0 7px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(200,232,242,.62)}
+#holoP .eb.top{margin:0 0 2px;color:#7fe9ff}
 #holoP .x{position:absolute;top:6px;right:8px;width:40px;height:40px;min-height:40px;font-size:22px;border-radius:50%}
 #holoP .tip{margin:0 0 10px;color:#cfe3ea;font-size:13px;line-height:1.4}
 #holoP .seg{display:flex;gap:4px;padding:3px;border-radius:16px;background:rgba(255,255,255,.07);margin-bottom:10px}
@@ -336,18 +339,20 @@ const css=document.createElement('style');css.textContent=`
 #holoP .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #holoP .btns button{min-height:38px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.09);font-size:13px}
 #holoP .btns button:hover{background:rgba(127,233,255,.18)}
-#holoP details{margin-top:8px;color:#cfe3ea;font-size:13px}#holoP summary{cursor:pointer;min-height:32px;line-height:32px}
+#holoP details{margin-top:8px;color:#cfe3ea;font-size:13px}#holoP summary{cursor:pointer;min-height:40px;line-height:40px;font-weight:500;color:#e6f1f4}
 #holoP .ruler{height:10px;margin:6px 0 2px;border:1px solid #7fe9ff;border-top:0;background:repeating-linear-gradient(90deg,rgba(127,233,255,.7) 0 1px,transparent 1px calc(100%/5))}
 #holoP [hidden]{display:none!important}
 #holoHinge{position:fixed;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(127,233,255,.35),rgba(0,0,0,.9));box-shadow:0 0 6px rgba(0,0,0,.8)}
 #holoP .seg.sm button{min-height:34px;font-size:12.5px}
-#holoP .mc{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
-#holoP .mc button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:52px;padding:7px 14px;border-radius:16px;background:rgba(255,255,255,.07);color:#e6f1f4}
-#holoP .mc button b{font-weight:600;font-size:15px}#holoP .mc button small{font-size:12px;color:#9fc3cc}
-#holoP .mc button[aria-pressed=true]{background:rgba(127,233,255,.2);box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.75)}
-#holoP .mc button[aria-pressed=true] b::after{content:'  ✓';color:#7fe9ff}
+#holoP .mc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+#holoP .mc button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;text-align:left;min-height:104px;padding:11px 10px 10px;border-radius:18px;background:rgba(255,255,255,.075);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);color:#e6f1f4;text-shadow:none}
+#holoP .mc svg{width:26px;height:26px;margin:0 0 9px;color:#bff6ff;flex:none}
+#holoP .mc button b{font-weight:600;font-size:14px;line-height:1.2}#holoP .mc button small{font-size:11.5px;line-height:1.28;color:#a9c9d2}
+#holoP .mc button[aria-pressed=true]{background:linear-gradient(160deg,rgba(127,233,255,.44),rgba(127,233,255,.14));box-shadow:inset 0 0 0 1px rgba(180,244,255,.8),0 6px 18px rgba(0,0,0,.25)}
+#holoP .mc button[aria-pressed=true] small{color:#e2f8fd}#holoP .mc button[aria-pressed=true] svg{color:#fff}
+#holoP .mc button[aria-pressed=true] b::after{content:' ✓';color:#fff}
 #holoP details.more{border-top:1px solid rgba(255,255,255,.12);margin-top:10px;padding-top:2px}
-@media (orientation:landscape) and (max-height:620px){#holoP .mc{flex-direction:row}#holoP .mc button{flex:1;min-height:58px;padding:7px 10px}#holoP{width:min(420px,calc(100vw - 24px));top:calc(var(--st) + 12px);max-height:calc(100vh - var(--st) - 24px)}}
+@media (orientation:landscape) and (max-height:620px){#holoP .mc button{min-height:88px;padding:9px 10px 8px}#holoP .mc svg{margin-bottom:6px}#holoP{width:min(430px,calc(100vw - var(--sr) - 72px));top:calc(var(--st) + 10px);max-height:calc(100vh - var(--st) - 20px)}}
 #holoP .src{font-size:12px;color:#7fe9ff;margin:-2px 0 8px;min-height:16px}
 #holoP .hint2{font-size:12px;color:#9fc3cc;margin:-4px 0 8px;line-height:1.35}
 body.holo-win #hint,body.holo-table #hint{display:none!important}
@@ -370,21 +375,22 @@ const TIP={window:'Hold the phone up about an arm’s length away, then move you
  half:'Stand the phone like a small laptop: the bottom half is the floor, the top half the back wall. Look into the corner.',
  pyramid:'Dark room, full brightness. Lay the phone flat and stand a clear pyramid point-down on the square, then look from the side.'};
 const P=document.createElement('div');P.id='holoP';P.className='gl';P.setAttribute('role','dialog');P.setAttribute('aria-label','Hologram settings');
-P.innerHTML=`<h3>Hologram</h3><button class="x" aria-label="Close">×</button>
+P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" aria-label="Close">×</button>
+<p class="eb">Choose a view</p>
 <div class="mc" role="group" aria-label="Hologram mode">
- <button data-m="window"><b>3D Window</b><small>Hold it up and look in</small></button>
- <button data-m="table"><b>Tabletop</b><small>Lay it down, the map stands up</small></button>
- <button data-m="pyramid"><b>Pyramid</b><small>For a clear pyramid on the screen</small></button></div>
-<div class="tb"><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
+ <button data-m="window"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M12 7.6l3.4 2v4L12 15.6l-3.4-2v-4zM8.6 9.6l3.4 2 3.4-2M12 11.6v4"/></svg><b>3D Window</b><small>Hold it up and look in</small></button>
+ <button data-m="table"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 16.5l9.5 4.5 9.5-4.5L12 12z"/><path d="M9.6 16.2V6.5L12 5l2.4 1.5v9.7M12 5v10.8"/></svg><b>Tabletop</b><small>Lay it down, the map stands up</small></button>
+ <button data-m="pyramid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8L3 19.5h18z"/><path d="M12 2.8l2.6 16.7M12 2.8L9.4 19.5" opacity=".7"/></svg><b>Pyramid</b><small>With a clear pyramid on the screen</small></button></div>
+<div class="tb"><p class="eb">How it stands</p><div class="seg sm" role="group" aria-label="Tabletop layout"><button data-f="flat">Flat on a table</button><button data-f="half">Half-folded</button></div><p class="hint2 fh"></p>
 <div class="row hr"><span>Hinge</span><input type="range" min="60" max="180" step="1" aria-label="Hinge angle"><output>100°</output></div></div>
 <p class="tip"></p>
 <p class="src" aria-live="polite"></p><div class="st ts"></div>
 <div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off hologram</button></div>
 <details class="more"><summary>More settings</summary>
-<label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label>
-<div class="row"><span>Depth</span><input type="range" min=".5" max="2.2" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
+<p class="eb tk">Tracking</p><label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label>
+<p class="eb">Picture</p><div class="row"><span>Depth</span><input type="range" min=".5" max="2.2" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
 <label class="ck"><input type="checkbox" class="fx"> Hologram light (scanlines and glow)</label>
-<label class="ck"><input type="checkbox" class="dg"> Show check panel (for testing)</label>
+<p class="eb">Fit and testing</p><label class="ck"><input type="checkbox" class="dg"> Show check panel (for testing)</label>
 <div class="row"><span>Screen size</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div class="hint2">Slide until the bar above is 5 cm long. Real size makes the depth right.</div></details>`;
 document.body.appendChild(P);
 const q=s=>P.querySelector(s),hin=q('.hr input'),trk=q('.trk'),fxc=q('.fx'),px=q('.px'),gn=q('.gn');
@@ -396,7 +402,7 @@ function ui(){
  const ch=canHalf(),rs=realSegs();q('[data-f=half]').disabled=!ch;
  q('.fh').textContent=!ch?(bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected.':'Stand it like a laptop: fold the top half up along the line.'):'';
  q('.hr').hidden=fl!='half'||S.mode!='table';hin.value=S.hinge;q('.hr output').textContent=hingeDeg()+'°';
- q('.tk').hidden=q('.ts').hidden=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';
+ {const hh=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';P.querySelectorAll('.tk').forEach(e=>e.hidden=hh);q('.ts').hidden=hh}
  trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';
  gn.value=S.gain;q('.gno').textContent='×'+S.gain.toFixed(2);status()}
 function status(){const FT=window.FaceTrack,e=q('.ts');

@@ -18,14 +18,14 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: 
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Sora:wght@300;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, premium, quietly futuristic — a first-party maps app with a hologram soul.
    IDEA: a light-field table; unfolding the phone switches on the projector.
    PICTURE: the real place in 3D, edge to edge; chrome recedes into glass.
-   COLOUR and TYPE: near-black room, one accent per destination (lagoon, rosé, desert gold); Sora + Inter.
-   LAYOUT: title top-left, round tools top-right, places and destinations bottom; sheets slide up. */
-:root{color-scheme:dark;--bg:#05070b;--ink:#f1f6f8;--dim:#9db0b9;--acc:#7fe9ff;--glass:rgba(14,20,27,.2);--line:rgba(200,235,255,.13);
+   COLOUR and TYPE: near-black room, one accent per destination (lagoon, rosé, desert gold); Cormorant Garamond headings with small spaced capitals above, Inter for reading.
+   LAYOUT: title top-left, a thin tool rail on the right, round place photos and destinations at the bottom; controls rest out of sight after a few quiet seconds. */
+:root{color-scheme:dark;--serif:"Cormorant Garamond","Iowan Old Style","Palatino Linotype",Georgia,serif;--bg:#05070b;--ink:#f1f6f8;--dim:#9db0b9;--acc:#7fe9ff;--glass:rgba(14,20,27,.2);--line:rgba(200,235,255,.13);
 --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:max(env(safe-area-inset-left),18px);--sr:max(env(safe-area-inset-right),18px)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -105,9 +105,7 @@ h1{font:300 clamp(28px,4.4vw,44px)/1.05 Sora,sans-serif;margin:4px 0 2px;letter-
 .tools{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 .ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .ib svg{width:22px;height:22px}
-.ib{position:relative}.ib .tl{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);padding:3px 9px;border-radius:10px;background:rgba(6,12,18,.82);color:#e8f6fa;font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
-body.compact .tools .ib .tl,body.folded .tools .ib .tl{top:50%;left:auto;right:calc(100% + 8px);transform:translateY(-50%)}
-body.compact.short .tools .ib .tl{top:calc(100% + 6px);left:50%;right:auto;transform:translateX(-50%)}
+.ib{position:relative}.ib .tl{position:absolute;top:50%;right:calc(100% + 14px);transform:translateY(-50%);padding:3px 9px;border-radius:10px;background:rgba(6,12,18,.82);color:#e8f6fa;font-size:12px;font-weight:500;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2}
 body.tips .ib .tl,.ib.tip .tl,.ib:focus-visible .tl{opacity:1}@media (hover:hover){.ib:hover .tl{opacity:1}}
 #holo[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(127,233,255,.8),0 0 14px rgba(127,233,255,.35)}
 
@@ -205,7 +203,6 @@ body.compact .ib{width:40px;height:40px;min-height:40px}
 body.compact #tod{width:40px;padding:0;justify-content:center}body.compact #todL{display:none}
 body.compact #hint{top:auto;bottom:calc(var(--bh,110px) + var(--sb) + 14px);font-size:13px;padding:6px 12px 6px 8px}
 body.compact #hint svg{width:24px;height:24px}
-body.compact.short .tools{flex-direction:row}
 body.compact.short #bottom{flex-direction:row;justify-content:center;align-items:center;gap:8px;padding:0 8px}
 body.compact.short .row{max-width:calc(60vw - 12px)}body.compact.short #places{max-width:100%}
 body.compact.short #dest{max-width:calc(40vw - 12px)}
@@ -213,7 +210,7 @@ body.compact #hint{white-space:nowrap}
 body.folded.short #card{top:8px;bottom:8px;left:auto;right:8px;width:min(360px,50vw);max-height:none;border-radius:24px;transform:translateX(30px);padding-bottom:0}
 body.folded.short #card.on{transform:none}body.folded.short #cph{aspect-ratio:16/9}body.folded.short .grab{display:none}
 body.folded.short.carded #bottom{opacity:1;pointer-events:none;right:calc(min(360px,50vw) + 16px)}body.folded.short.carded #bottom .row,body.folded.short.carded #dest{pointer-events:auto}body.folded.short.carded #bottom *{pointer-events:auto}
-body.compact.short .brand,body.compact.short #sub,body.compact.short #hint{display:none}
+body.compact.short #sub,body.compact.short #hint{display:none}
 body.compact.short h1{font-size:22px;margin-top:0}
 body.compact.short #hud{align-items:flex-start}
 body.compact #fcam{top:auto;bottom:calc(var(--bh,110px) + var(--sb) + 14px);right:10px}
@@ -232,7 +229,7 @@ body.folded #tod{width:44px;padding:0;justify-content:center}body.folded #todL{d
 #fcam{position:fixed;z-index:5;right:16px;top:calc(var(--st) + 84px);padding:4px;border-radius:18px;border:0;color:#7fe9ff;font:600 11px/1 inherit;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}#fcam[hidden]{display:none}#fcam canvas{width:96px;height:72px;border-radius:14px;display:block;background:#000}
 #toast{max-width:min(92vw,520px);text-align:center;position:fixed;z-index:6;left:50%;top:calc(var(--st) + 84px);transform:translate(-50%,-8px);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-#hint{position:fixed;z-index:3;left:50%;top:calc(var(--st) + 128px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:24px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+#hint{position:fixed;z-index:3;left:50%;bottom:calc(var(--bh,110px) + var(--sb) + 16px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:24px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
 #hint.on{opacity:1}
 #hint svg{width:30px;height:30px;flex:none}
 #hint .g{display:none}#hint.orbit .g1,#hint.zoom .g2,#hint.tap .g3{display:block}
@@ -285,18 +282,149 @@ body.coaching #hint{opacity:0}
  #places{max-width:calc(env(viewport-segment-width 1 0) - 24px)}
 }
 @media (prefers-reduced-motion:reduce){.a-swing,.a-pa,.a-pb,.a-slide,.a-tap,.rip,#parrow svg{animation:none}}
+
+/* ROUND 5 · calm glass. Serif headings under small spaced capitals, a thin tool rail on the right edge,
+   round photos to pick a place, settings as tiles, a dimmed scene behind open panels, and controls that
+   rest out of sight after a few quiet seconds (a tap brings them back). */
+.brand{font:600 10.5px/1.3 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:rgba(226,239,244,.74);text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.brand i{width:6px;height:6px}
+#grp:not(:empty)::before{content:'·';margin:0 .55em;opacity:.7}
+h1{font:500 clamp(34px,5vw,54px)/1.02 var(--serif);letter-spacing:.004em;margin:7px 0 3px}
+#sub{font:italic 500 17px/1.3 var(--serif);color:rgba(226,239,244,.8);letter-spacing:.01em}
+body.compact h1{font-size:31px}body.compact #sub{font-size:15px}
+body.folded h1{font-size:32px}
+body.compact.short h1{font-size:27px;margin:3px 0 0}
+.sheet h3,#card h3{font:500 29px/1.08 var(--serif);letter-spacing:.004em}
+#card h3{margin:0 0 4px}
+#card .k,.sheet .k{font:600 10.5px/1.35 Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+#card:not(.jm) #cw::first-letter{float:left;font:500 3.3em/.8 var(--serif);margin:.06em .09em 0 0;color:var(--acc)}
+#card.jm h3{font:600 30px/1.08 var(--serif)}
+.jlore{font-family:var(--serif);font-size:18px;line-height:1.5}
+.cbox h2{font:500 30px/1.1 var(--serif)}
+#infoS h4{font:600 10.5px/1.3 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:rgba(200,225,235,.62);margin:18px 0 6px}
+#boot{font:italic 500 21px var(--serif);letter-spacing:.01em}
+/* the tool rail */
+#hud .tools{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:4px;border-radius:26px}
+#hud .tools .ib.gl{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;width:42px;height:42px;min-height:42px}
+#hud .tools .ib.gl::before,#hud .tools .ib.gl::after{display:none}
+#hud .tools .ib:hover{background:rgba(255,255,255,.1)}
+#hud .tools #tod{width:42px;padding:0;justify-content:center}#hud .tools #todL{display:none}
+#hud .tools #holo.on{background:rgba(127,233,255,.16)}
+.ib[hidden]{display:none!important}
+@media (max-height:420px){#hud .tools .ib.gl{width:38px;height:38px;min-height:38px}#hud .tools #tod{width:38px}#hud .tools{gap:0;padding:3px}}
+/* panels keep clear of the rail */
+#card{right:calc(var(--sr) + 60px)}
+body.carded #bottom{right:calc(min(380px,40vw) + var(--sr) + 70px)}
+body.folded #card{right:0}
+body.folded.short #card{right:62px}
+body.folded.short.carded #bottom{right:calc(min(360px,50vw) + 70px)}
+#fcam{right:calc(var(--sr) + 60px)}
+body.compact #fcam{right:62px}
+/* round photos to pick a place */
+#bottom #places{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;gap:2px;padding:7px 8px 6px!important;border-radius:32px!important}
+#bottom #places button{display:flex;flex-direction:column;align-items:center;gap:5px;width:86px;min-height:0;padding:0;border-radius:20px;font:500 11.5px/1.2 Inter,sans-serif;color:rgba(232,242,246,.8);background:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+#bottom #places img{width:54px;height:54px;border-radius:50%;object-fit:cover;display:block;background:rgba(255,255,255,.08);box-shadow:0 0 0 1.5px rgba(255,255,255,.32),0 5px 14px rgba(0,0,0,.4);transition:transform .45s cubic-bezier(.3,1.5,.45,1),box-shadow .3s,filter .3s;filter:saturate(.9) brightness(.92)}
+#bottom #places span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bottom #places button[aria-current=true]{color:#fff;font-weight:600}
+#bottom #places button[aria-current=true] img{filter:none;transform:scale(1.07);box-shadow:0 0 0 2px var(--acc),0 0 0 5px color-mix(in srgb,var(--acc) 24%,transparent),0 0 20px color-mix(in srgb,var(--acc) 50%,transparent)}
+#bottom #places button:active img{transform:scale(.92)}
+body.compact #bottom #places{padding:5px 6px 4px!important;border-radius:26px!important}
+body.compact #bottom #places button{width:66px;gap:3px;font-size:10.5px}
+body.compact #bottom #places img{width:42px;height:42px}
+body.compact #bottom #places button{justify-content:flex-start}
+body.compact #bottom #places span{max-width:64px;white-space:normal;text-align:center;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.24em}
+body.compact.short #bottom{align-items:flex-end}
+body.compact.short #bottom #places img{width:38px;height:38px}
+body.compact.short #bottom #places button{width:62px}
+#dest{border-radius:24px}
+/* a dimmed scene behind open panels; tap it to close the panel */
+#dim{position:fixed;inset:0;z-index:4;background:radial-gradient(120% 100% at 50% 42%,rgba(2,4,8,.26),rgba(2,4,8,.6));opacity:0;pointer-events:none;transition:opacity .45s}
+body.dimmed #dim{opacity:1;pointer-events:auto}
+body.holo #dim{opacity:0;pointer-events:none}
+/* controls rest out of sight after a few quiet seconds */
+#hud .tools,#style,#hunt,#bottom,.brand,#sub,#hud::before{transition:opacity .7s ease}
+body.idle #hud .tools,body.idle #style,body.idle #hunt,body.idle #bottom,body.idle .brand,body.idle #sub,body.idle #hint{opacity:0;pointer-events:none}
+body.idle #hud .tools *,body.idle #style *,body.idle #hunt,body.idle #bottom *{pointer-events:none}
+body.idle #hud::before{opacity:.45}
+#infoS label.ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#d2dde2;cursor:pointer;margin-top:4px}
+#infoS input[type=checkbox]{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
+@media (prefers-reduced-motion:reduce){#hud .tools,#style,#hunt,#bottom,.brand,#sub{transition:none}}
+
+/* local time of the place, small capitals under the subtitle */
+#lt{margin:4px 0 0;font:600 10.5px/1.3 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:rgba(226,239,244,.66);text-shadow:0 1px 6px rgba(0,0,0,.7);transition:opacity .7s}
+#lt b{font-weight:600;color:#fff;letter-spacing:.08em}
+body.compact.short #lt{display:none}body.idle #lt{opacity:.75}
+/* settings as tiles */
+.eb{margin:14px 0 8px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(200,228,238,.6)}
+.eb.top{margin:0 0 2px;color:var(--acc)}
+.sheet p.eb{font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;color:rgba(200,228,238,.6)}.sheet p.eb.top{color:var(--acc)}
+#setS h3+p.eb{margin-top:12px}
+/* a settings or info sheet covers the middle: the tool rail steps back so it doesn't show through the glass */
+body:has(#setS.on) #hud .tools,body:has(#infoS.on) #hud .tools{opacity:0;pointer-events:none}
+#setS{bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.96);width:min(600px,calc(100vw - 28px));max-height:calc(100% - var(--st) - var(--sb) - 24px);overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px}
+#setS.on{transform:translate(-50%,-50%) scale(1)}
+#setS h3{margin-bottom:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:92px;padding:11px 11px 10px;border-radius:18px;text-align:left;background:rgba(255,255,255,.075);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18);color:#e6f1f4;text-shadow:none;transition:background .3s,box-shadow .3s,transform .4s cubic-bezier(.3,1.5,.45,1)}
+.tile svg{width:24px;height:24px;margin:0 0 8px;color:#cdeff7;flex:none}
+.tile b{font-weight:600;font-size:13.5px;line-height:1.2}.tile small{font-size:12px;color:#a9c9d2}
+.tile[aria-pressed=true]{background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 50%,transparent),color-mix(in srgb,var(--acc) 16%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 70%,#fff),0 6px 18px rgba(0,0,0,.25)}
+.tile[aria-pressed=true] svg,.tile[aria-pressed=true] small{color:#fff}
+.tile:active{transform:scale(.95)}
+#setS .note{margin:10px 0 0;font-size:12.5px;color:var(--dim);min-height:1em}
+.srow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.srow .pl{min-height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.09);font-size:13.5px;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}}
+@media (max-height:430px) and (orientation:landscape){#setS{padding:12px 14px 10px}#setS h3{font-size:24px}.tile{min-height:0;padding:8px 10px 7px;border-radius:15px}.tile svg{width:20px;height:20px;margin-bottom:3px}#setS .eb{margin:8px 0 5px}#setS .note{margin-top:6px}}
+/* stand view: the rail lies flat along the top, with no room for name tips under each icon */
+body.stand #hud .tools .tl{display:none!important}
+@media (max-height:520px) and (orientation:landscape){#setS{padding:14px 16px 12px}.tile{min-height:80px;padding:9px 10px 8px}.tile svg{margin-bottom:5px}#setS .eb{margin:10px 0 6px}}
+/* clear glass: thinner tint, lighter blur */
+body.clear .gl{background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.02) 45%,rgba(255,255,255,.07));-webkit-backdrop-filter:blur(5px) saturate(1.7);backdrop-filter:blur(5px) saturate(1.7)}
+body.clear .sheet.gl,body.clear #card,body.clear #holoP.gl,body.clear .cbox.gl{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 45%,rgba(255,255,255,.06)),rgba(10,16,24,.3)}
+/* unfold reveal: the place's round photo opens out into the map */
+#iris{position:fixed;inset:0;z-index:9;display:none;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(4,7,11,.75),#04070b 70%)}
+#iris.on{display:grid;animation:irisbg 1.9s ease forwards}
+#iris figure{grid-area:1/1;margin:0;width:min(46vmin,300px);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1.5px rgba(255,255,255,.4),0 0 60px color-mix(in srgb,var(--acc) 35%,transparent);animation:irisopen 1.9s cubic-bezier(.6,0,.2,1) forwards}
+#iris img{width:100%;height:100%;object-fit:cover;display:block}
+#iris .it{grid-area:1/1;align-self:end;margin-bottom:calc(50vh - min(23vmin,150px) - 92px);text-align:center;animation:irist 1.9s ease forwards}
+#iris .eb{margin:0 0 6px;text-align:center}#iris h2{margin:0;font:500 clamp(30px,5vw,46px)/1.05 var(--serif);text-shadow:0 2px 16px #000}
+@keyframes irisopen{0%{transform:scale(.55);opacity:0}22%{transform:scale(1);opacity:1}55%{transform:scale(1);opacity:1}100%{transform:scale(6);opacity:0}}
+@keyframes irisbg{0%,55%{opacity:1}100%{opacity:0}}
+@keyframes irist{0%{opacity:0;transform:translateY(8px)}25%,50%{opacity:1;transform:none}75%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#iris.on{animation:irisbg .8s ease forwards}#iris figure,#iris .it{animation:none}}
+/* stand view: half-open like a small laptop. The map fills the upper half; the lower half holds the time, the look and the places */
+#standC{display:none}
+body.stand #bottom{top:var(--hinge,50%)!important;bottom:0!important;left:0!important;right:0!important;padding:12px var(--sr) calc(var(--sb) + 10px) var(--sl)!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:18px!important;pointer-events:auto;opacity:1!important;
+ background:linear-gradient(180deg,rgba(6,10,15,.72),rgba(4,7,11,.9));-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+body.stand #standC{display:block;flex:0 1 auto;min-width:0}
+#standC .eb{margin:0 0 4px;color:rgba(226,239,244,.62)}
+#standC .tm{font:500 clamp(44px,8.5vh,78px)/.95 var(--serif);letter-spacing:-.005em;font-variant-numeric:lining-nums}
+#standC .pl2{margin:6px 0 0;font:italic 500 18px/1.2 var(--serif);color:rgba(226,239,244,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.stand #standR{display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:0;max-width:62%}
+#standR{display:contents}
+body.stand #standR .row,body.stand #standR #dest{max-width:100%}
+body.stand #style{margin-top:0}
+body.stand #hud .tools{flex-direction:row}
+body.stand #hud .tools .ib .tl{top:calc(100% + 6px);right:auto;left:50%;transform:translateX(-50%)}
+body.stand #hud::before{height:calc(100% + 30px)}
+body.stand #hint,body.stand #parrow{display:none}
+body.stand.idle #bottom{opacity:1;pointer-events:auto}body.stand.idle #bottom *{pointer-events:auto}
+body.stand.idle #standR{opacity:0;transition:opacity .7s}body.stand.idle #standR *{pointer-events:none}
 </style>
 </head>
 <body>
 <div id="boot">Loading satellite, elevation and building data…</div>
 <canvas id="c" tabindex="0" aria-label="3D model of the selected place. Drag to turn, pinch to zoom, drag with two fingers to move."></canvas>
 <div class="vig"></div>
+<div id="dim" aria-hidden="true"></div>
 <div id="labels"></div>
 <header id="hud">
  <div>
-  <div class="brand"><i></i>Holo Atlas</div>
+  <div class="brand"><i></i>Holo Atlas<span id="grp"></span></div>
   <h1 id="ttl"> </h1>
   <p id="sub"></p>
+  <p id="lt" hidden></p>
   <div id="style" class="gl" role="group" aria-label="Look">
    <button data-s="0" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18l5-8 4 5 3-4 6 7z"/><circle cx="16.5" cy="6.5" r="1.8"/></svg>Real</button>
    <button data-s="2" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 9l6-4 6 4 6-4v10l-6 4-6-4-6 4z"/><path d="M9 5v10M15 9v10"/></svg>Paper</button>
@@ -306,7 +434,7 @@ body.coaching #hint{opacity:0}
   </div>
   <button id="hunt" class="gl" hidden aria-label="Field journal: creatures recorded"><span aria-hidden="true">✦</span><b>0</b><em>/ 100 recorded</em></button>
  </div>
- <div class="tools">
+ <div class="tools gl" role="toolbar" aria-label="Tools" aria-orientation="vertical">
   <button class="ib gl" id="tod" data-t="live" aria-label="Lighting">
    <svg class="s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
    <svg class="h" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2.5M4.6 9.6l1.7 1.3M19.4 9.6l-1.7 1.3M8 21h8"/></svg>
@@ -316,7 +444,8 @@ body.coaching #hint{opacity:0}
   <button class="ib gl" id="compass" aria-label="Compass: tap for north up"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="rgba(255,255,255,.25)"/><path d="M12 3.5l3 8.5h-6z" fill="#ff5a4f"/><path d="M12 20.5l-3-8.5h6z" fill="#e9f1f4"/><text x="12" y="2.8" font-size="0" fill="none">N</text></svg></button>
   <button class="ib gl" id="snd" aria-pressed="true" aria-label="Sound on"><svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
   <button class="ib gl" id="help" aria-label="How to use"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2 1-1.2 1.9v.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg></button>
-  <button class="ib gl" id="info" aria-label="About the data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".7" fill="currentColor"/></svg></button>
+  <button class="ib gl" id="set" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+  <button class="ib gl" id="info" hidden aria-label="About the data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".7" fill="currentColor"/></svg></button>
  </div>
 </header>
 <div id="hint" class="gl" aria-live="polite"><svg viewBox="0 0 40 40" aria-hidden="true">
@@ -324,8 +453,11 @@ body.coaching #hint{opacity:0}
  <g class="g g2"><g class="a-pa"><circle class="hand" cx="15" cy="24" r="4"/></g><g class="a-pb"><circle class="hand" cx="25" cy="16" r="4"/></g></g>
  <g class="g g3"><circle class="rip" cx="20" cy="20" r="4"/><circle class="hand" cx="20" cy="20" r="4"/></g></svg><span></span></div>
 <div id="bottom">
+ <div id="standC" aria-live="off"><p class="eb"></p><div class="tm"></div><p class="pl2"></p></div>
+ <div id="standR">
  <div class="row"><div id="places" class="gl" style="border-radius:26px;padding:4px" aria-label="Places"></div><button id="exag" class="gl" aria-pressed="true" hidden>Relief</button></div>
  <nav id="dest" class="gl" aria-label="Destinations"></nav>
+ </div>
 </div>
 <div id="parrow" aria-hidden="true"><svg viewBox="0 0 44 60"><path d="M22 4v44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M8 38l14 16 14-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
@@ -335,6 +467,24 @@ body.coaching #hint{opacity:0}
  <h4>Sources</h4><ul><li>Satellite: Copernicus Sentinel‑2, cloud‑free passes 2023–2025; Dubai and Abu Dhabi rebuilt from winter 2024–26 passes, median of three (ESA / EU, via Element 84 Earth Search)</li><li>Elevation: Copernicus GLO‑30</li><li>Buildings, building parts, heights, façade and roof colours and materials, and Dubai roads: © Overture Maps Foundation and OpenStreetMap contributors (ODbL)</li><li>Victoria aerial: World Bank Drone4Development via OpenAerialMap (CC BY 4.0)</li><li>Landmark text: Wikipedia (CC BY‑SA 4.0), quoted in short extracts</li><li>Landmark photos: Wikimedia Commons; each photographer and licence is shown under the photo</li><li>Landmark positions checked against Overture Maps places (CDLA Permissive 2.0) and the elevation model</li><li>Fantasy world: original creatures and 3D models made for this app; legends retold in our own words</li><li>Cocoa: an original chocolate-town look made for this app, painted onto the same real terrain and buildings</li></ul>
  <h4>Privacy</h4><p>No account, no ads and no tracking. Your settings and your field journal are saved only on this device. The camera is used only in Hologram mode, and the video stays on your phone.</p>
  <h4>What is approximate</h4><ul><li>Satellite detail is 10 m everywhere except central Victoria, which uses a 2018 drone survey (shown here at about 1.2 m, eight times sharper); fine ground texture and trees are added where the photo shows canopy, so they are placed from real data but drawn generically.</li><li>Small houses get pitched roofs in their real colours; roof shapes are generalised.</li><li>Hand-modelled from published sizes: cable car (cabin shown 3× larger), Cape Point and Green Point lighthouses, Huguenot Monument (size approximate), Burj Al Arab sail (curve approximate), Museum of the Future, Ain Dubai.</li><li>Paper is an artistic papercraft look built on the same real elevation and buildings; its terraces, cone trees, clouds, birds and boats are decorative.</li><li>Dubai and Abu Dhabi imagery is 10 m Sentinel‑2, so it softens when you zoom in close.</li><li>Building colours: where Overture records a façade or roof colour or material it is used as is; otherwise towers get a glass palette and low buildings a sand palette, with roofs sampled from the satellite photo, and about twenty landmarks set by hand from photos. Heights come from Overture, then floor counts, then the elevation model.</li><li>Hand-modelled from published sizes: Sheikh Zayed Grand Mosque (domes and minarets on the real footprint), Louvre Abu Dhabi dome, Emirates Palace and Qasr Al Watan domes, the W Abu Dhabi gridshell.</li><li>Hologram depth is an illusion for one viewer: it is right for one eye position at a time, which face tracking follows. Without the camera (as in the Claude viewer) it uses a fixed eye position or the phone's tilt.</li><li>Cape Town Stadium is a solid 50 m drum; Bo‑Kaap colours are typical, not house by house.</li></ul></div>
+<div id="setS" class="sheet gl" role="dialog" aria-labelledby="setH"><button class="x" id="setX" aria-label="Close">×</button>
+ <p class="eb top">Holo Atlas</p><h3 id="setH">Settings</h3>
+ <p class="eb">Screen</p>
+ <div class="tiles">
+  <button class="tile" data-k="rest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 21h8M7 9h3M7 13h6" opacity=".55"/></svg><b>Hide controls</b><small></small></button>
+  <button class="tile" data-k="wake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 8.5v3.2l2 1.3"/><circle cx="12" cy="11.7" r="4.2"/></svg><b>Keep screen on</b><small></small></button>
+  <button class="tile" data-k="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M7 15l4-6M11 15l4-6" opacity=".6"/></svg><b>Clear glass</b><small></small></button>
+  <button class="tile" data-k="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><b>Local time</b><small></small></button>
+ </div>
+ <p class="eb">Fold</p>
+ <div class="tiles">
+  <button class="tile" data-k="stand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v8H5zM3 20l2-8h14l2 8z"/><path d="M9 16h6" opacity=".6"/></svg><b>Stand view</b><small></small></button>
+  <button class="tile" data-k="iris"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M12 5L5 3.5v17L12 19M12 5l7-1.5v17L12 19" opacity=".75"/><circle cx="12" cy="12" r="2.3"/></svg><b>Unfold reveal</b><small></small></button>
+ </div>
+ <p class="note" id="setN"></p>
+ <div class="srow"><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
+</div>
+<div id="iris" aria-hidden="true"><figure><img alt=""></figure><div class="it"><p class="eb"></p><h2></h2></div></div>
 <div id="toast" class="gl" role="status"></div>
 <button id="fcam" class="gl" hidden aria-label="Face camera: tap to switch camera"><canvas width="128" height="96"></canvas><span>Tracking</span></button>
 <div id="load" class="gl">Loading…</div>
@@ -506,7 +656,7 @@ desc:{
  addEventListener('pointermove',e=>{if(e.pointerType=='mouse')set(e.clientX/innerWidth*100,e.clientY/innerHeight*60)},{passive:true});
  /* motion access is asked for by the Hologram button, where the reason is clear; this light uses it once given */
  (function loop(){cx+=(tx-cx)*.08;cy+=(ty-cy)*.08;r.setProperty('--lx',cx.toFixed(1)+'%');r.setProperty('--ly',cy.toFixed(1)+'%');r.setProperty('--la',(200+(cx-50)*1.2).toFixed(0)+'deg');requestAnimationFrame(loop)})();
- const groups=[['#dest','[aria-current=true]','pill acc'],['#places','[aria-current=true]','pill'],['#style','[aria-pressed=true]','pill']];
+ const groups=[['#dest','[aria-current=true]','pill acc'],['#style','[aria-pressed=true]','pill']];
  const pills={};const place=([sel,on,cls])=>{const c=document.querySelector(sel);if(!c)return;let p=pills[sel];if(!p){p=pills[sel]=document.createElement('span');p.className=cls;p.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>p.style.transition=''))}if(p.parentNode!==c)c.prepend(p);
   const b=c.querySelector('button'+on);if(!b){p.style.opacity=0;return}p.style.opacity=1;p.style.width=b.offsetWidth+'px';p.style.height=b.offsetHeight+'px';p.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`};
  const all=()=>groups.forEach(place);const mo=new MutationObserver(()=>requestAnimationFrame(all));
@@ -521,13 +671,92 @@ desc:{
  const all=()=>rows.forEach(r=>{mark(r);const b=r.querySelector('[aria-current=true]');if(b&&r.scrollWidth>r.clientWidth+2){const x=b.offsetLeft+b.offsetWidth/2-r.clientWidth/2;if(b.offsetLeft<r.scrollLeft||b.offsetLeft+b.offsetWidth>r.scrollLeft+r.clientWidth)r.scrollTo({left:x,behavior:'smooth'})}});
  rows.forEach(r=>{r.addEventListener('scroll',()=>mark(r),{passive:true});new MutationObserver(()=>requestAnimationFrame(all)).observe(r,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']})});
  addEventListener('resize',()=>setTimeout(all,120));setTimeout(all,600)})();
-(()=>{const N={tod:'Light',holo:'Hologram',compass:'North up',snd:'Sound',help:'How to use',info:'About'};
+(()=>{const N={tod:'Light',holo:'Hologram',compass:'North up',snd:'Sound',help:'How to use',set:'Settings'};
  document.querySelectorAll('.tools .ib').forEach(b=>{const t=N[b.id];if(!t)return;const s=document.createElement('span');s.className='tl';s.textContent=t;s.setAttribute('aria-hidden','true');b.appendChild(s);
   let lp=0;b.addEventListener('touchstart',()=>{lp=setTimeout(()=>{b.classList.add('tip');setTimeout(()=>b.classList.remove('tip'),1800)},450)},{passive:true});
   ['touchend','touchmove','touchcancel'].forEach(e=>b.addEventListener(e,()=>clearTimeout(lp),{passive:true}))});
  const show=()=>{if(document.body.classList.contains('coaching'))return setTimeout(show,1500);document.body.classList.add('tips');setTimeout(()=>document.body.classList.remove('tips'),5000)};
  /* once the map and its labels are up */
  let k=0;const wait=()=>{let r=0;try{r=window._atlas&&_atlas.ready&&_atlas.ready()}catch(e){}if(r||++k>90)setTimeout(show,1200);else setTimeout(wait,500)};setTimeout(wait,800)})();
+</script>
+<script>
+/* ROUND 5 · settings tiles, a dimmed scene behind open panels (tap it to close), controls that rest out of sight,
+   the place's local time, keep-the-screen-on, clear glass, the unfold reveal and stand view for a half-open phone */
+(()=>{const B=document.body,$=s=>document.querySelector(s),A=window.ATLAS;
+ const K='atlas-set',D={rest:1,wake:0,clear:0,clock:1,stand:'auto',iris:1};let S={...D};
+ try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
+ const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+ const setS=$('#setS'),inf=$('#infoS'),dim=$('#dim'),hp=()=>$('#holoP'),note=$('#setN');
+ const say=t=>{note.textContent=t||''};
+ /* which place is showing */
+ const curId=()=>{const b=$('#places [aria-current=true]');return b&&b.dataset.k};
+ const view=id=>A.views.find(v=>v.id==id)||{};
+ const grpOf=id=>A.groups.find(g=>g.views.includes(id))||{};
+ /* ---- dim behind panels ---- */
+ const sync=()=>{const h=hp();B.classList.toggle('dimmed',!!(h&&h.classList.contains('on'))||inf.classList.contains('on')||setS.classList.contains('on'))};
+ const mo=new MutationObserver(sync);[inf,setS].forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['class']}));
+ const hook=()=>{const h=hp();if(h)mo.observe(h,{attributes:true,attributeFilter:['class']});else setTimeout(hook,300)};hook();
+ const closeSet=()=>{setS.classList.remove('on')};
+ dim.addEventListener('click',()=>{const h=hp();if(h&&h.classList.contains('on')){const x=h.querySelector('.x');if(x)x.click()}if(inf.classList.contains('on'))$('#ix').click();closeSet()});
+ addEventListener('keydown',e=>{if(e.key=='Escape')closeSet()});
+ /* ---- settings sheet ---- */
+ $('#set').addEventListener('click',()=>{inf.classList.remove('on');ui();say('');setS.classList.add('on');setTimeout(()=>{const x=$('#setX');x&&x.focus({preventScroll:true})},50)});
+ $('#setX').addEventListener('click',closeSet);
+ $('#setAbout').addEventListener('click',()=>{closeSet();$('#info').click()});
+ $('#setHelp').addEventListener('click',()=>{closeSet();$('#help').click()});
+ const LBL={rest:v=>v?'After 7 quiet seconds':'Always shown',wake:v=>v?'On while open':'Off (on in hologram)',clear:v=>v?'On':'Off',clock:v=>v?'Shown':'Hidden',
+  stand:v=>v=='auto'?'Auto when half-open':v=='on'?'On':'Off',iris:v=>v?'On':'Off'};
+ function ui(){setS.querySelectorAll('.tile').forEach(t=>{const k=t.dataset.k,v=S[k];t.setAttribute('aria-pressed',k=='stand'?String(v!='off'):String(!!v));t.querySelector('small').textContent=LBL[k](v)})}
+ setS.addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;const k=t.dataset.k;
+  if(k=='stand'){S.stand={auto:'on',on:'off',off:'auto'}[S.stand]||'auto'}else S[k]=S[k]?0:1;
+  save();ui();apply(k)});
+ function apply(k){
+  if(!k||k=='rest')wake();
+  if(!k||k=='clear')B.classList.toggle('clear',!!S.clear);
+  if(!k||k=='clock')tick();
+  if(!k||k=='wake')lock();
+  if(k=='iris'&&S.iris)setTimeout(()=>reveal(),250);
+  if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?'Turns on by itself when the phone reports it is half-open.':r?'The map is on the upper half, the time and places on the lower half.':'')}}
+ /* ---- controls rest out of sight ---- */
+ let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on')||!$('#boot').classList.contains('gone');
+ function rest(){if(!S.rest)return;if(busy()){t=setTimeout(rest,2500);return}B.classList.add('idle')}
+ function wake(){B.classList.remove('idle');clearTimeout(t);if(S.rest)t=setTimeout(rest,/[?&]rest=fast/.test(location.search)?1500:7000)}
+ ['pointerdown','keydown','wheel'].forEach(e=>addEventListener(e,wake,{capture:true,passive:true}));
+ addEventListener('pointermove',e=>{if(e.buttons)wake()},{capture:true,passive:true});
+ /* ---- the place's local time ---- */
+ const lt=$('#lt'),sc=$('#standC');
+ function tick(){const id=curId();if(!id)return;const v=view(id);let tm='',dt='';
+  try{tm=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZone:v.tz});dt=new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long',timeZone:v.tz})}catch(e){}
+  lt.hidden=!S.clock||!tm;if(tm)lt.innerHTML='Local time <b>'+tm+'</b>';
+  sc.querySelector('.eb').textContent='Local time · '+(grpOf(id).name||'');sc.querySelector('.tm').textContent=tm;sc.querySelector('.pl2').textContent=(v.name||'')+(dt?' · '+dt:'')}
+ setInterval(tick,15000);new MutationObserver(()=>tick()).observe($('#places'),{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']});
+ /* ---- keep the screen on (asked for while the app is open; always while the hologram runs) ---- */
+ let wl=null;async function lock(){const want=(S.wake||B.classList.contains('holo'))&&document.visibilityState=='visible';
+  try{if(want&&!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!want&&wl){await wl.release();wl=null}}catch(e){wl=null}}
+ document.addEventListener('visibilitychange',lock);new MutationObserver(lock).observe(B,{attributes:true,attributeFilter:['class']});
+ /* ---- unfold reveal ---- */
+ const ir=$('#iris');let shown=0;
+ function reveal(){const id=curId();if(!id||!S.iris||!$('#boot').classList.contains('gone'))return;const v=view(id);
+  ir.querySelector('img').src='photos/hero/'+id+'.jpg';ir.querySelector('h2').textContent=v.name||'';ir.querySelector('.eb').textContent=grpOf(id).name||'';
+  ir.classList.remove('on');void ir.offsetWidth;ir.classList.add('on');clearTimeout(shown);shown=setTimeout(()=>ir.classList.remove('on'),2000)}
+ window._reveal=reveal;
+ let was=B.classList.contains('folded'),t0=performance.now();
+ new MutationObserver(()=>{const f=B.classList.contains('folded');if(f===was)return;const opened=was&&!f;was=f;if(opened&&performance.now()-t0>2500)reveal();stand()}).observe(B,{attributes:true,attributeFilter:['class']});
+ /* ---- stand view ---- */
+ const sty=$('#style'),styHome=sty.parentNode,styNext=sty.nextElementSibling,sr=$('#standR');
+ function stand(){const H=window.HOLO;let L=null;try{L=H&&H.half&&H.half()}catch(e){}
+  const lap=!!L&&L.kind=='laptop',half=(()=>{try{return H.posture()=='folded'}catch(e){return false}})();
+  const on=!B.classList.contains('holo')&&lap&&(S.stand=='on'||S.stand=='auto'&&half);
+  if(on)document.documentElement.style.setProperty('--hinge',Math.round(L.h)+'px');
+  if(on!==B.classList.contains('stand')){B.classList.toggle('stand',on);if(on)sr.insertBefore(sty,sr.firstChild);else styHome.insertBefore(sty,styNext);
+   requestAnimationFrame(()=>{window._zones&&_zones();tick()})}else if(on)requestAnimationFrame(()=>window._zones&&_zones());
+  return on}
+ addEventListener('resize',()=>setTimeout(stand,120));
+ try{navigator.devicePosture&&navigator.devicePosture.addEventListener('change',stand)}catch(e){}
+ try{matchMedia('(device-posture: folded)').addEventListener('change',stand)}catch(e){}
+ new MutationObserver(()=>stand()).observe(B,{attributes:true,attributeFilter:['class']});
+ window._display={S,set:(k,v)=>{S[k]=v;save();ui();apply(k)},stand,tick};
+ ui();apply();wake();setTimeout(()=>{tick();stand()},1500)})();
 </script>
 </body>
 </html>

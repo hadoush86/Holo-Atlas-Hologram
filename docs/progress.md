@@ -175,3 +175,46 @@ photo of the finished building was found, so the card keeps the architect's mode
 Playwright's WebKit build could not be downloaded here (its download hosts are blocked), so tests ran in Chromium
 with an iPhone user agent, touch and the phone's sizes. Not testable without the phone: Safari itself, the motion
 and camera prompts, real tilt and face tracking, the fold sensor and GPU frame rate. The check panel is for that.
+
+# Round 5 (13 Dec 2026): calm glass look and fold features
+
+Asked for: a calmer, more beautiful interface like a sleep-and-sounds app he showed in a screen video, and that
+app's iPhone Duo fold features, researched and applied. Only the design ideas were taken; no name, text, images,
+icons or layouts were copied.
+
+## Research (what the fold app does)
+- Its App Store notes say version 4.1.0 added iPhone Duo support and redesigned its screens for poses "closed,
+  unfolded, seated, or standing"; 4.1.1 added a new transition when the phone is opened; 4.0.0 brought a glass
+  design and a mode that follows the local time of day (apps.apple.com, Portal: Immersive Escapes).
+- Stills from his video show: settings as a grid of large tiles under small headings (hinge transition, clear
+  glass, hide controls automatically, keep the screen on, clock), a round photo with a serif title, a slim glass
+  bar, and a thin icon rail on the edge.
+- Apple's iPhone Duo developer stories (apple.com/newsroom, Oct 2026) and launch reviews (BGR) describe the same
+  pattern: when half-open, content on the upright half and controls on the flat half, nothing on the fold.
+
+## What changed
+- **Type and glass.** Cormorant Garamond serif titles (SIL Open Font License, Google Fonts) with small spaced
+  capitals above them ("Holo Atlas · Dubai"); a dimmed background behind open sheets.
+- **Tool rail.** One glass capsule on the right edge; names show to its left. A new Settings button.
+- **Places as round photos.** Each place in the bottom bar is a round photo with its name; the chosen one glows.
+  Photos are square crops of the Wikimedia Commons photos already credited in About (photos/th 176 px,
+  photos/hero 640 px); the credits there cover them.
+- **Settings sheet.** Tiles under Screen and Fold: Hide controls (after 7 quiet seconds, any touch brings them
+  back), Keep screen on (Wake Lock; always on in hologram), Clear glass, Local time (the city's own time under the
+  title), Stand view (Auto when half-open, On, Off) and Unfold reveal. Saved on the phone.
+- **Stand view.** Half-open like a laptop: the map lives on the upright half; the flat half shows the city's local
+  time in large serif type with the date, and the style, place and region bars. The rail lies flat along the top.
+- **Unfold reveal.** Opening the phone from folded shows the place's photo opening in a circle with its name for
+  about two seconds, then the map.
+- **Hologram panel.** Same tile style, serif heading, small section labels.
+- Fixes found while testing: small labels in sheets were drawn at body size; the "drag to turn" hint could sit on
+  the style bar; a sound start error when the phone refuses audio is now caught.
+
+## Testing
+Playwright's WebKit (the engine inside Safari) now installs here, so every layout was tested in it at his phone's
+sizes: unfolded sideways (859 x 484 page), unfolded upright (604 x 760), folded upright (402 x 874) and folded
+sideways (874 x 402): rail, place photos, bars, hologram panel, settings, card, auto-hide and wake, stand view,
+unfold reveal and clear glass, with no overlaps and no page errors. Hologram modes and map labels were rechecked in
+Chromium. Limits of this WebKit build on Linux: it has no camera (asking for one stops the page, so hologram tests
+ran with face tracking off) and it doesn't draw glass blur, which Safari does. Still only on the phone: the fold
+sensor, the camera, motion and real frame rate.
