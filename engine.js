@@ -122,6 +122,7 @@ varying float vSm;
 #ifdef CROWN
 varying float vCr;
 #endif
+#ifndef DEPTH
 float hn(vec2 p);
 vec3 fibS(vec3 p,vec3 n){vec3 a=abs(n);vec2 q=a.y>.6?p.xz:a.x>a.z?p.zy:p.xy;return texture2D(uFib,q*4.).rgb;}
 float h21(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -130,7 +131,8 @@ float cut(float v,float th){float w=fwidth(v)*.7+.003;return smoothstep(th-w,th+
 float stp(float x,float w){return 1.-smoothstep(.22-w,.22+w,abs(fract(x)-.5));}
 float rows(float x){float w=fwidth(x),lv=max(log2(w*7.),0.),k=floor(lv),s=exp2(-k);return mix(stp(x*s,w*s),stp(x*s*.5,w*s*.5),fract(lv));}
 vec3 vor(vec2 p){vec2 i=floor(p),f=fract(p),id=i;float d1=8.,d2=8.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),o=vec2(h21(i+g),h21(i+g+7.7))*.8+.1,r=g+o-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;id=i+g;}else if(d<d2)d2=d;}return vec3(id,sqrt(d2)-sqrt(d1));}
-float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 k=vec2(127.1,311.7);float a=fract(sin(dot(i,k))*43758.5),b=fract(sin(dot(i+vec2(1.,0.),k))*43758.5),c=fract(sin(dot(i+vec2(0.,1.),k))*43758.5),d=fract(sin(dot(i+vec2(1.,1.),k))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}`).replace('void main() {',`void main() {if(vWp.y>uReveal||length(vWp.xz)>uRad)discard;float winLit=0.;`);
+float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 k=vec2(127.1,311.7);float a=fract(sin(dot(i,k))*43758.5),b=fract(sin(dot(i+vec2(1.,0.),k))*43758.5),c=fract(sin(dot(i+vec2(0.,1.),k))*43758.5),d=fract(sin(dot(i+vec2(1.,1.),k))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+#endif`).replace('void main() {',`void main() {if(vWp.y>uReveal||length(vWp.xz)>uRad)discard;float winLit=0.;`);
   if(!defs.DEPTH)s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 float rgh=-1.,mtl=0.,spk=0.,olit=0.,gls=0.;vec4 ovr=vec4(0.);
 
@@ -590,10 +592,40 @@ gl_FragColor=vec4(col,smoothstep(.5,.62,m)*(1.-land));
 }`});
 
 /* ---------- sky, sun, reflections ---------- */
+function probeFloatFBO(samples){
+ try{
+  const gl=renderer.getContext(),w2=renderer.capabilities.isWebGL2;
+  if(samples>0&&!w2)return false;
+  const ext=w2?(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float')):gl.getExtension('EXT_color_buffer_half_float');
+  if(!ext)return false;
+  const hf=w2?gl.HALF_FLOAT:(gl.getExtension('OES_texture_half_float')||{}).HALF_FLOAT_OES;
+  if(!hf)return false;
+  const fb=gl.createFramebuffer(),prev=gl.getParameter(gl.FRAMEBUFFER_BINDING);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  let att=null,ok=false;
+  if(samples>0){
+   att=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,att);
+   gl.renderbufferStorageMultisample(gl.RENDERBUFFER,Math.min(samples,gl.getParameter(gl.MAX_SAMPLES)||0),gl.RGBA16F,4,4);
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,att);
+  }else{
+   att=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,att);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.texImage2D(gl.TEXTURE_2D,0,w2?gl.RGBA16F:gl.RGBA,4,4,0,gl.RGBA,hf,null);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,att,0);
+  }
+  ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE&&gl.getError()===gl.NO_ERROR;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,prev);
+  if(samples>0)gl.deleteRenderbuffer(att);else gl.deleteTexture(att);
+  gl.deleteFramebuffer(fb);
+  while(gl.getError()!==gl.NO_ERROR){}
+  return ok;
+ }catch(e){return false}
+}
+const canPMREM=!/[?&]nopmrem=1\b/.test(location.search)&&!/[?&]safe=1\b/.test(location.search)&&probeFloatFBO(0);
 const SK={uTop:{value:C(0)},uHor:{value:C(0)},uGnd:{value:C(0)},uSun:{value:C(0)},uSunDir:{value:new V3(0,1,0)}};
 const skyScene=new T.Scene();skyScene.add(new T.Mesh(new T.SphereGeometry(5,32,16),new T.ShaderMaterial({side:T.BackSide,uniforms:SK,vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform vec3 uTop,uHor,uGnd,uSun,uSunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=d.y>0.?mix(uHor,uTop,pow(d.y,.5)):mix(uHor,uGnd,pow(-d.y,.35));float s=max(dot(d,uSunDir),0.);c+=uSun*(pow(s,900.)*40.+pow(s,10.)*.35);gl_FragColor=vec4(c,1.);}`})));
-const pmrem=new T.PMREMGenerator(renderer);let envRT=null;
+ fragmentShader:`uniform vec3 uTop,uHor,uGnd,uSun,uSunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=d.y>0.?mix(uHor,uTop,pow(max(d.y,1e-4),.5)):mix(uHor,uGnd,pow(max(-d.y,1e-4),.35));float s=max(dot(d,uSunDir),1e-4);c+=uSun*(pow(s,900.)*40.+pow(s,10.)*.35);gl_FragColor=vec4(c,1.);}`})));
+let pmrem=canPMREM?new T.PMREMGenerator(renderer):null,envRT=null;
 const TOD={day:{e:40,a:35,s:0xfff3e2,si:2.15,top:0x3a78d0,hor:0xc5dcf0,g:0x5b5244,hi:.42,n:0},
  sunset:{e:8,a:205,s:0xff9a55,si:2.6,top:0x2b4677,hor:0xf4a46c,g:0x3b2c26,hi:.45,n:.3},
  night:{e:42,a:60,s:0x8ea6ff,si:.45,top:0x02050d,hor:0x1a2848,g:0x060606,hi:.18,n:1},
@@ -615,20 +647,20 @@ function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
  /* compass azimuth of the sun: east in the morning, north at noon south of the equator (south in the north), west in the evening */
  const az=(90+(south?-1:1)*(hr-6)/12*180)*PI/180,el=p.e*PI/180;
  const dir=new V3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el));
- sun.position.copy(dir).multiplyScalar(10);sun.color.set(p.s);sun.intensity=p.si;hemi.color.set(p.hor);hemi.groundColor.set(p.g);hemi.intensity=p.hi;
+ sun.position.copy(dir).multiplyScalar(10);sun.color.set(p.s);sun.intensity=p.si;hemi.color.set(p.hor);hemi.groundColor.set(p.g);hemi.intensity=pmrem?p.hi:p.hi*1.35;
  U.uNight.value=p.n;W.uSunDir.value.copy(dir);W.uSunCol.value.set(p.s).multiplyScalar(p.si/3);W.uSkyTop.value.set(p.top);W.uSkyHor.value.set(p.hor);W.uAmb.value.set(p.hor).multiplyScalar(p.hi*.5);
  MAT.glow.emissiveIntensity=p.n*2.2;
  const key=k+p.e.toFixed(0)+p.a.toFixed(0);if(key!==todKey){todKey=key;{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);const t=C(p.top),h=C(p.hor);g.addColorStop(0,'#'+t.clone().multiplyScalar(.55).getHexString());g.addColorStop(.62,'#'+t.clone().lerp(h,.6).multiplyScalar(.7).getHexString());g.addColorStop(1,'#'+h.clone().multiplyScalar(.75).getHexString());x.fillStyle=g;x.fillRect(0,0,2,256);if(realSky)realSky.dispose();realSky=new T.CanvasTexture(c);realSky.encoding=T.sRGBEncoding;if(style==0)scene.background=realSky}SK.uTop.value.set(p.top);SK.uHor.value.set(p.hor);SK.uGnd.value.set(p.g);SK.uSun.value.set(p.s).multiplyScalar(p.si/3);SK.uSunDir.value.copy(dir);
-  const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture}
- document.querySelectorAll('#tod button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==todMode))}
+  if(pmrem){try{const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture}catch(e){pmrem=null;scene.environment=null}}else{if(envRT){envRT.dispose();envRT=null}scene.environment=null}}
+}
 
 /* ---------- final grade ---------- */
 let comp=null;
-try{const canFloat=/[?&]bloom\b/.test(location.search);if(!canFloat)throw new Error('bloom opt-in only');const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
+try{const wantBloom=/[?&]bloom\b/.test(location.search)&&!/[?&]safe=1\b/.test(location.search);if(!wantBloom||!probeFloatFBO(4))throw new Error('bloom disabled or unsupported');const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
  comp.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),.4,.45,1.7));
  comp.addPass(new T.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;vec3 aces(vec3 x){x*=.74;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-  void main(){vec3 c=aces(texture2D(tDiffuse,vUv).rgb);c=pow(c,vec3(1./2.2));gl_FragColor=vec4(c,1.);}`}))}
+  void main(){vec3 c=aces(texture2D(tDiffuse,vUv).rgb);c=pow(max(c,0.),vec3(1./2.2));gl_FragColor=vec4(c,1.);}`}))}
 catch(e){comp=null;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.outputEncoding=T.sRGBEncoding}
 
 /* ---------- loading a baked view ---------- */
