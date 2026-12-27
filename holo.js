@@ -483,8 +483,10 @@ let dgOn=/[?&]check\b/.test(location.search)||get('dg','0')==='1';
 const f1=x=>x==null||isNaN(x)?'–':(+x).toFixed(1);
 function dgText(){
  const now=performance.now(),FT=window.FaceTrack,rs=realSegs(),sz=new T.Vector2();renderer.getSize(sz);
- const errs=(window._errs||[]).slice(-4);
+ const errs=(window._errs||[]).slice(-4),ri=c.renderInfo?c.renderInfo():null;
  return[
+ 'Build   '+(A.build||'dev')+(ri?'  '+ri.gl:''),
+ ...(ri?['Render  safe '+(ri.safe?'ON'+(ri.safeReason?' ('+ri.safeReason+')':''):'off')+'  pr '+ri.pr+'  sh '+(ri.shadows?ri.shadowSize:'off')+'  pmrem '+(ri.pmrem?'on':'off')+'  comp '+(ri.comp?'on':'off')+'  geo '+ri.geoms+'  tex '+ri.texs]:[]),
  'Screen  '+innerWidth+'×'+innerHeight+'  map '+sz.x+'×'+sz.y+(sz.x!==innerWidth||sz.y!==innerHeight?'  (MISMATCH)':'')+'  dpr '+devicePixelRatio,
  'Turned  '+scrAngle()+'°  fold '+(posture()||'unknown')+'  screens '+(rs?rs.length:1),
  'Holo    '+(H.on?'on':'off')+'  mode '+S.mode+(S.mode=='table'?' ('+foldNow()+')':'')+'  fps '+(dfps?dfps.toFixed(0):'–'),
@@ -494,9 +496,10 @@ function dgText(){
  ...(FT&&FT.lastErr?['  · detector: '+FT.lastErr]:[]),
  'Errors  '+(errs.length?'':'none'),...errs.map(e=>'  · '+e),
  navigator.userAgent.replace(/^Mozilla\/5\.0 /,'').slice(0,90)].join('\n')}
-let dfps=0,dfn=0,dft=performance.now();(function fl(){requestAnimationFrame(fl);if(!dgOn)return;dfn++;const n=performance.now();if(n-dft>1000){dfps=dfn*1000/(n-dft);dfn=0;dft=n}})();
-function dgShow(on){dgOn=on;put('dg',on?1:0);DG.classList.toggle('on',on);if(dgc)dgc.checked=on;if(on)dpre.textContent=dgText()}
-setInterval(()=>{if(dgOn)dpre.textContent=dgText()},300);
+let dfps=0,dfn=0,dft=performance.now(),dfRaf=0;
+function fl(){if(!dgOn){dfRaf=0;return}dfRaf=requestAnimationFrame(fl);if(document.hidden)return;dfn++;const n=performance.now();if(n-dft>1000){dfps=dfn*1000/(n-dft);dfn=0;dft=n}}
+function dgShow(on){dgOn=on;put('dg',on?1:0);DG.classList.toggle('on',on);if(dgc)dgc.checked=on;if(on){dpre.textContent=dgText();if(!dfRaf){dfn=0;dft=performance.now();dfRaf=requestAnimationFrame(fl)}}else if(dfRaf){cancelAnimationFrame(dfRaf);dfRaf=0}}
+setInterval(()=>{if(dgOn&&!document.hidden)dpre.textContent=dgText()},300);
 dgc.onchange=()=>dgShow(dgc.checked);
 DG.querySelector('.cx').onclick=()=>dgShow(false);
 DG.querySelector('.cp').onclick=()=>{const t=dgText(),done=()=>c.toast('Check panel copied');
