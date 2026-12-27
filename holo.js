@@ -199,7 +199,7 @@ function drawViews(target){
  renderer.shadowMap.autoUpdate=sa;set(0,0,tw,th,false);renderer.autoClear=ac;
  if(pyr){scene.scale.x=1;scene.updateMatrixWorld()}}
 if(comp){const rp=comp.passes[0],orig=rp.render.bind(rp);rp.render=function(r,wb,rb,dt,mk){if(views.length)drawViews(this.renderToScreen?null:rb);else orig(r,wb,rb,dt,mk)}}
-HO.render=()=>{if(!views.length)return false;if(comp)comp.render();else drawViews(null);return true};
+HO.render=()=>{if(!views.length)return false;if(comp&&(!c.renderInfo||c.renderInfo().comp))comp.render();else drawViews(null);return true};
 HO.multi=()=>views.length>0;
 /* HTML labels: project through whichever segment shows the point */
 const _p=new V3();
