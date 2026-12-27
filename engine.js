@@ -624,7 +624,7 @@ function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
 
 /* ---------- final grade ---------- */
 let comp=null;
-try{const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
+try{const gl=renderer.getContext(),canFloat=renderer.capabilities.isWebGL2&&!!gl.getExtension('EXT_color_buffer_float');if(!canFloat)throw new Error('float framebuffer unsupported');const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
  comp.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),.4,.45,1.7));
  comp.addPass(new T.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;vec3 aces(vec3 x){x*=.74;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -1151,7 +1151,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    const n=cam.near/D,sx=vo.x/w*2*ws,sy=vo.y/h*2*hs;
    cam.projectionMatrix.makePerspective((-ws-ex+sx)*n,(ws-ex+sx)*n,(hs-ey-sy)*n,(-hs-ey-sy)*n,cam.near,cam.far);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();H.dirty=1}
   else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}}
- if(comp)comp.render();else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
+ if(comp){try{comp.render()}catch(e){console.warn('post-processing disabled',e);comp=null;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.outputEncoding=T.sRGBEncoding;renderer.render(scene,cam)}}else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
  if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[],HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
   const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
   marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
