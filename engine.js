@@ -624,7 +624,7 @@ function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
 
 /* ---------- final grade ---------- */
 let comp=null;
-try{const gl=renderer.getContext(),canFloat=renderer.capabilities.isWebGL2&&!!gl.getExtension('EXT_color_buffer_float');if(!canFloat)throw new Error('float framebuffer unsupported');const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
+try{const canFloat=/[?&]bloom\b/.test(location.search);if(!canFloat)throw new Error('bloom opt-in only');const rt=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4});comp=new T.EffectComposer(renderer,rt);comp.addPass(new T.RenderPass(scene,cam));
  comp.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),.4,.45,1.7));
  comp.addPass(new T.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;vec3 aces(vec3 x){x*=.74;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
