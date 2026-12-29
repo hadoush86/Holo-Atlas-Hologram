@@ -5,7 +5,8 @@
 <script>/* keep the last few errors for the check panel in the Hologram settings */
 window._errs=[];addEventListener('error',e=>{_errs.push((e.message||'error')+(e.filename?' @'+e.filename.split('/').pop()+':'+e.lineno:''));if(_errs.length>8)_errs.shift()});
 addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: '+(r&&(r.message||r.name)||r));if(_errs.length>8)_errs.shift()});</script>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' blob:; media-src 'self' blob:;">
 <title>Holo Atlas</title>
 <meta name="description" content="A 3D hologram atlas built from real data: satellite imagery draped on real elevation, real building footprints with pitched roofs, and trees placed where the satellite sees canopy. Explore Seychelles, Cape Town and the Winelands, Dubai, and Abu Dhabi in Real, Paper, Fantasy, Cocoa, or Wine looks, with head-coupled and tilt-driven hologram views.">
 <meta name="theme-color" content="#05070b">
@@ -17,8 +18,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: 
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Sora:wght@300;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fonts.css?v=r3.0">
 <style>
 /* VOICE: calm, premium, quietly futuristic — a first-party maps app with a hologram soul.
    IDEA: a light-field table; unfolding the phone switches on the projector.
@@ -493,11 +493,13 @@ body:has(#jourS.on) #hud .tools{opacity:0;pointer-events:none}
 body.folded #jourS{top:auto;left:0;right:0;bottom:0;width:auto;max-height:84dvh;border-radius:30px 30px 0 0;transform:translateY(36px);padding-bottom:calc(var(--sb) + 14px)}
 body.folded #jourS.on{transform:none}
 @media (max-width:460px){#jourS .jgrid{grid-template-columns:repeat(2,1fr)}}
+.sr-only{position:fixed;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>
 </head>
 <body>
 <div id="boot">Loading satellite, elevation and building data…</div>
-<canvas id="c" tabindex="0" aria-label="3D model of the selected place. Drag to turn, pinch to zoom, drag with two fingers to move."></canvas>
+<div id="srLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<canvas id="c" tabindex="0" aria-label="3D model of the selected place. Drag or use arrow/WASD keys to turn, pinch or +/- to zoom, R to reset north."></canvas>
 <div class="vig"></div>
 <div id="dim" aria-hidden="true"></div>
 <div id="labels"></div>
@@ -543,13 +545,13 @@ body.folded #jourS.on{transform:none}
 </div>
 <div id="parrow" aria-hidden="true"><svg viewBox="0 0 44 60"><path d="M22 4v44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M8 38l14 16 14-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
-<div id="infoS" class="sheet gl" role="dialog" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
+<div id="infoS" class="sheet gl" role="dialog" aria-modal="true" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
  <h3>Built from real data</h3><p id="iv"></p>
  <h4>Face tracking</h4><p>Hologram mode uses the front camera to follow your eyes and redraws the map from where your head is, so it looks like it sits inside the screen. The video never leaves your device. Some in-app browsers block camera access; open Holo Atlas directly in Safari or Chrome for face tracking: <a id="facelink" href="#" target="_blank" rel="noopener">Open in browser</a>.</p>
  <h4>Sources</h4><ul><li>Satellite: Copernicus Sentinel‑2, cloud‑free passes 2023–2025; Dubai and Abu Dhabi rebuilt from winter 2024–26 passes, median of three (ESA / EU, via Element 84 Earth Search)</li><li>Elevation: Copernicus GLO‑30</li><li>Buildings, building parts, heights, façade and roof colours and materials, and Dubai roads: © Overture Maps Foundation and OpenStreetMap contributors (ODbL)</li><li>Victoria aerial: World Bank Drone4Development via OpenAerialMap (CC BY 4.0)</li><li>Landmark text: Wikipedia (CC BY‑SA 4.0), quoted in short extracts</li><li>Landmark photos: Wikimedia Commons; each photographer and licence is shown under the photo</li><li>Landmark positions checked against Overture Maps places (CDLA Permissive 2.0) and the elevation model</li><li>Fantasy world: original creatures and 3D models made for this app; legends retold in our own words</li><li>Cocoa: an original chocolate-town look made for this app, painted onto the same real terrain and buildings</li></ul>
  <h4>Privacy</h4><p>No account, no ads and no tracking. Your settings and your field journal are saved only on this device. The camera is used only in Hologram mode, and the video stays on your device.</p>
  <h4>What is approximate</h4><ul><li>Satellite detail is 10 m everywhere except central Victoria, which uses a 2018 drone survey (shown here at about 1.2 m, eight times sharper); fine ground texture and trees are added where the photo shows canopy, so they are placed from real data but drawn generically.</li><li>Small houses get pitched roofs in their real colours; roof shapes are generalised.</li><li>Hand-modelled from published sizes: cable car (cabin shown 3× larger), Cape Point and Green Point lighthouses, Huguenot Monument (size approximate), Burj Al Arab sail (curve approximate), Museum of the Future, Ain Dubai.</li><li>Paper is an artistic papercraft look built on the same real elevation and buildings; its terraces, cone trees, clouds, birds and boats are decorative.</li><li>Dubai and Abu Dhabi imagery is 10 m Sentinel‑2, so it softens when you zoom in close.</li><li>Building colours: where Overture records a façade or roof colour or material it is used as is; otherwise towers get a glass palette and low buildings a sand palette, with roofs sampled from the satellite photo, and about twenty landmarks set by hand from photos. Heights come from Overture, then floor counts, then the elevation model.</li><li>Hand-modelled from published sizes: Sheikh Zayed Grand Mosque (domes and minarets on the real footprint), Louvre Abu Dhabi dome, Emirates Palace and Qasr Al Watan domes, the W Abu Dhabi gridshell.</li><li>Hologram depth is an illusion for one viewer: it is right for one eye position at a time, which face tracking follows. Without camera access it uses the phone’s tilt or finger drag.</li><li>Cape Town Stadium is a solid 50 m drum; Bo‑Kaap colours are typical, not house by house.</li></ul></div>
-<div id="setS" class="sheet gl" role="dialog" aria-labelledby="setH"><button class="x" id="setX" aria-label="Close">×</button>
+<div id="setS" class="sheet gl" role="dialog" aria-modal="true" aria-labelledby="setH"><button class="x" id="setX" aria-label="Close">×</button>
  <p class="eb top">Holo Atlas</p><h3 id="setH">Settings</h3>
  <p class="eb">Screen</p>
  <div class="tiles">
@@ -564,9 +566,9 @@ body.folded #jourS.on{transform:none}
   <button class="tile" data-k="iris"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M12 5L5 3.5v17L12 19M12 5l7-1.5v17L12 19" opacity=".75"/><circle cx="12" cy="12" r="2.3"/></svg><b>Unfold reveal</b><small></small></button>
  </div>
  <p class="note" id="setN"></p>
- <div class="srow"><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
+ <div class="srow"><button class="pl" id="setShare">Share place</button><button class="pl" id="setInstall" hidden>Install app</button><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
 </div>
-<div id="jourS" class="sheet gl" role="dialog" aria-labelledby="jourH"><i class="grab"></i><button class="x" id="jourX" aria-label="Close">×</button>
+<div id="jourS" class="sheet gl" role="dialog" aria-modal="true" aria-labelledby="jourH"><i class="grab"></i><button class="x" id="jourX" aria-label="Close">×</button>
  <div class="jhd"><p class="eb top">Fantasy Field Journal</p><h3 id="jourH">100 Creatures</h3><p class="k" id="jourSub"></p></div>
  <div class="jbar" aria-hidden="true"><i id="jourFill"></i></div>
  <div class="jtabs" id="jourTabs" role="group" aria-label="Filter creatures by region"></div>
@@ -577,7 +579,7 @@ body.folded #jourS.on{transform:none}
 <div id="toast" class="gl" role="status"></div>
 <button id="fcam" class="gl" hidden aria-label="Face camera: tap to switch camera"><canvas width="128" height="96"></canvas><span>Tracking</span></button>
 <div id="load" class="gl">Loading…</div>
-<div id="coach" role="dialog" aria-label="How to use"><div class="cbox gl">
+<div id="coach" role="dialog" aria-modal="true" aria-label="How to use"><div class="cbox gl">
  <div class="step" data-k="orbit"><svg class="big" viewBox="0 0 170 140" aria-hidden="true"><path class="arc" d="M30 52c30-26 80-26 110 0"/><path class="ah" d="M142 54l-2-14-11 8z"/><path class="ah" d="M28 54l2-14 11 8z"/><g class="a-swing"><circle class="hand" cx="85" cy="92" r="14"/><circle cx="85" cy="92" r="22" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/></g></svg><h2>Drag to turn</h2><p>Slide one finger to spin the model and tilt it.</p></div>
  <div class="step" data-k="zoom" hidden><svg class="big" viewBox="0 0 170 140" aria-hidden="true"><path class="arc" d="M60 92L36 112M110 52l24-20"/><path class="ah" d="M30 118l14-2-6-10zM140 26l-14 2 6 10z"/><g class="a-pa"><circle class="hand" cx="70" cy="84" r="12"/></g><g class="a-pb"><circle class="hand" cx="100" cy="58" r="12"/></g></svg><h2>Pinch to zoom</h2><p>Spread two fingers to fly down to street level.</p></div>
  <div class="step" data-k="move" hidden><svg class="big" viewBox="0 0 170 140" aria-hidden="true"><path class="arc" d="M40 104L130 40"/><path class="ah" d="M138 34l-14 2 6 11z"/><g class="a-slide"><circle class="hand" cx="76" cy="76" r="11"/><circle class="hand" cx="98" cy="68" r="11"/></g></svg><h2>Two fingers to move</h2><p>Drag with two fingers to slide across the map.</p></div>
@@ -588,7 +590,7 @@ body.folded #jourS.on{transform:none}
 </div></div>
 
 <script>
-window.ATLAS={key:'atlas',build:'r2.0',start:'sey',wall:0xece6da,
+window.ATLAS={key:'atlas',build:'r3.0',start:'sey',wall:0xece6da,
 groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['capetown','city','capepoint','boulders','constantia','winelands','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
 countries:[{id:'sc',name:'Seychelles',cities:[{name:'Seychelles',ov:'sey',views:['mahe','victoria','praslin','ladigue']}]},
  {id:'za',name:'South Africa',cities:[{name:'Cape Town',ov:'capetown',views:['city','capepoint','boulders','constantia']},{name:'Cape Winelands',ov:'winelands',views:['stellenbosch','franschhoek']}]},
@@ -729,23 +731,23 @@ desc:{
 }};
 {const h=location.hash.slice(1);let sv='';try{sv=localStorage.getItem(window.ATLAS.key+'-place')||''}catch(e){}const pick=[h,sv].find(x=>x&&window.ATLAS.views.some(v=>v.id==x));if(pick)window.ATLAS.start=pick}
 </script>
-<script src="lib/three.min.js?v=r2.0"></script>
-<script src="lib/BufferGeometryUtils.js?v=r2.0"></script>
-<script src="lib/CopyShader.js?v=r2.0"></script>
-<script src="lib/LuminosityHighPassShader.js?v=r2.0"></script>
-<script src="lib/EffectComposer.js?v=r2.0"></script>
-<script src="lib/RenderPass.js?v=r2.0"></script>
-<script src="lib/ShaderPass.js?v=r2.0"></script>
-<script src="lib/UnrealBloomPass.js?v=r2.0"></script>
-<script src="face.js?v=r2.0"></script><script src="info.js?v=r2.0"></script>
+<script src="lib/three.min.js?v=r3.0"></script>
+<script src="lib/BufferGeometryUtils.js?v=r3.0"></script>
+<script src="lib/CopyShader.js?v=r3.0"></script>
+<script src="lib/LuminosityHighPassShader.js?v=r3.0"></script>
+<script src="lib/EffectComposer.js?v=r3.0"></script>
+<script src="lib/RenderPass.js?v=r3.0"></script>
+<script src="lib/ShaderPass.js?v=r3.0"></script>
+<script src="lib/UnrealBloomPass.js?v=r3.0"></script>
+<script src="face.js?v=r3.0"></script><script src="info.js?v=r3.0"></script>
 <script>ATLAS.info=window.ATLAS_INFO||{};</script>
 <script>/* ground-level photos from Wikimedia Commons for sites the Wikipedia extracts had none for; each shows its photographer and licence */
 (()=>{const R={"Anse Lazio": {"p": "photos/anse-lazio.jpg", "c": "Bjørn Christian Tørrissen", "l": "CC BY-SA 4.0"}, "Côte d'Or": {"p": "photos/cote-d-or.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Curieuse Island": {"p": "photos/curieuse-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Grand Anse": {"p": "photos/grand-anse.jpg", "c": "Sunshine lady", "l": "CC BY 3.0"}, "Baie Ste Anne": {"p": "photos/baie-ste-anne.jpg", "c": "Radosław Botev", "l": "CC BY 3.0 pl"}, "Beau Vallon": {"p": "photos/beau-vallon.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Anse Major": {"p": "photos/anse-major.jpg", "c": "Marion Schneider & Christoph Aistleitner", "l": "Public domain"}, "Port Launay": {"p": "photos/port-launay.jpg", "c": "So Seychelles", "l": "CC BY 2.0"}, "Eden Island": {"p": "photos/eden-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Royale": {"p": "photos/anse-royale.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Intendance": {"p": "photos/anse-intendance.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Sauzier Waterfall": {"p": "photos/sauzier-waterfall.jpg", "c": "Andi258014A", "l": "CC BY-SA 4.0"}, "Sainte Anne Marine Park": {"p": "photos/sainte-anne-marine-park.jpg", "c": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD", "l": "Public domain"}, "Mission Ruins": {"p": "photos/mission-ruins.jpg", "c": "Radosław Botev", "l": "Attribution"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Dubai Marina": {"p": "photos/dubai-marina.jpg", "c": "Norlando Pobre", "l": "CC BY 2.0"}, "Dubai Creek": {"p": "photos/dubai-creek.jpg", "c": "CT Cooper", "l": "Public domain"}, "The Dubai Mall": {"p": "photos/the-dubai-mall.jpg", "c": "Marek Ślusarczyk (Tupungato) Photo portfolio", "l": "CC BY 3.0"}, "Jumeirah Beach Residence": {"p": "photos/jumeirah-beach-residence.jpg", "c": "Milkwalkie", "l": "CC BY-SA 4.0"}, "Al Fahidi": {"p": "photos/al-fahidi.jpg", "c": "Delta.jpg", "l": "CC BY-SA 4.0"}, "Dubai Museum": {"p": "photos/dubai-museum.jpg", "c": "Jasonbalaba", "l": "CC BY-SA 4.0"}, "Gold Souk": {"p": "photos/gold-souk.jpg", "c": "HighKing", "l": "Public domain"}, "Deira Clocktower": {"p": "photos/deira-clocktower.jpg", "c": "Iwona Rege", "l": "CC BY-SA 4.0"}, "Emirates Palace": {"p": "photos/emirates-palace.jpg", "c": "Guilhem Vellut from Annecy, France", "l": "CC BY 2.0"}, "Corniche": {"p": "photos/corniche.jpg", "c": "Aravind Sivaraj", "l": "CC BY-SA 3.0"}, "Saadiyat Beach": {"p": "photos/saadiyat-beach.jpg", "c": "Adman Payne", "l": "CC BY-SA 4.0"}, "Yas Waterworld": {"p": "photos/yas-waterworld.jpg", "c": "LittleOneM", "l": "CC BY-SA 4.0"}, "Wahat Al Karama": {"p": "photos/wahat-al-karama.jpg", "c": "Rifat Yakan", "l": "CC BY-SA 4.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
-<script src="fantasy.js?v=r2.0"></script>
-<script src="holo.js?v=r2.0"></script>
-<script src="engine.js?v=r2.0"></script>
+<script src="fantasy.js?v=r3.0"></script>
+<script src="holo.js?v=r3.0"></script>
+<script src="engine.js?v=r3.0"></script>
 <script>
 /* Liquid Glass: a light that follows tilt (or the finger), and glass pills that spring to the selected option */
 (()=>{const r=document.documentElement.style;let tx=25,ty=0,cx=25,cy=0,raf=0;
@@ -803,8 +805,12 @@ desc:{
  const sync=()=>{const h=hp();B.classList.toggle('dimmed',!!(h&&h.classList.contains('on'))||inf.classList.contains('on')||setS.classList.contains('on')||!!(jour&&jour.classList.contains('on')))};
  const mo=new MutationObserver(sync);[inf,setS,jour].filter(Boolean).forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['class']}));
  const hook=()=>{const h=hp();if(h)mo.observe(h,{attributes:true,attributeFilter:['class']});else setTimeout(hook,300)};hook();
- const closeSet=()=>{setS.classList.remove('on')};
- const closeJour=()=>{jour&&jour.classList.remove('on')};
+ let lastFocus=null;
+ const focusables=el=>[...el.querySelectorAll('button:not([disabled]):not([hidden]),a[href],input:not([disabled]),select:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(n=>n.offsetParent!==null);
+ const openDlg=el=>{lastFocus=document.activeElement;el.classList.add('on');setTimeout(()=>{const f=focusables(el)[0];f&&f.focus({preventScroll:true})},40)};
+ const restoreFocus=()=>{if(lastFocus&&lastFocus.isConnected&&lastFocus.offsetParent!==null){try{lastFocus.focus({preventScroll:true})}catch(_){}}lastFocus=null};
+ const closeSet=()=>{if(setS.classList.contains('on')){setS.classList.remove('on');restoreFocus()}};
+ const closeJour=()=>{if(jour&&jour.classList.contains('on')){jour.classList.remove('on');restoreFocus()}};
  dim.addEventListener('click',()=>{const h=hp();if(h&&h.classList.contains('on')){const x=h.querySelector('.x');if(x)x.click()}if(inf.classList.contains('on'))$('#ix').click();closeSet();closeJour()});
  addEventListener('keydown',e=>{if(e.key=='Escape'){closeSet();closeJour()}});
  /* swipe-down to dismiss mobile bottom sheets (#card and #jourS) */
@@ -818,11 +824,30 @@ desc:{
   el.addEventListener('pointerup',end,{passive:true});el.addEventListener('pointercancel',end,{passive:true})};
  bindSwipe($('#card'),()=>$('#x')&&$('#x').click());
  bindSwipe(jour,closeJour);
- /* ---- settings sheet ---- */
- $('#set').addEventListener('click',()=>{inf.classList.remove('on');closeJour();ui();say('');setS.classList.add('on');setTimeout(()=>{const x=$('#setX');x&&x.focus({preventScroll:true})},50)});
+ /* ---- settings sheet, Share & Install, modal focus trap ---- */
+ addEventListener('keydown',e=>{if(e.key!='Tab')return;
+  const dlg=[setS,inf,jour,$('#coach')].find(d=>d&&d.classList.contains('on'));
+  if(!dlg)return;
+  const fs=focusables(dlg);if(!fs.length)return;
+  const first=fs[0],last=fs[fs.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}});
+ $('#set').addEventListener('click',()=>{inf.classList.remove('on');jour&&jour.classList.remove('on');ui();say('');openDlg(setS)});
  $('#setX').addEventListener('click',closeSet);
- $('#setAbout').addEventListener('click',()=>{closeSet();$('#info').click()});
- $('#setHelp').addEventListener('click',()=>{closeSet();$('#help').click()});
+ $('#setAbout').addEventListener('click',()=>{setS.classList.remove('on');$('#info').click()});
+ $('#setHelp').addEventListener('click',()=>{setS.classList.remove('on');$('#help').click()});
+ $('#setShare').addEventListener('click',async()=>{const v=view(curId());const u=location.href,t=`Holo Atlas · ${v.name||'3D Map'}`;
+  try{if(navigator.share){await navigator.share({title:t,text:v.sub||'Explore in 3D',url:u});say('Shared link')}
+   else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(u);say('Link copied to clipboard')}
+   else say(u)}catch(_){}});
+ let deferredInstall=null;const instBtn=$('#setInstall');
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(instBtn)instBtn.hidden=false});
+ addEventListener('appinstalled',()=>{deferredInstall=null;if(instBtn)instBtn.hidden=true;say('Holo Atlas installed')});
+ if(instBtn){const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+  if(isIOS)instBtn.hidden=false;
+  instBtn.addEventListener('click',async()=>{if(deferredInstall){deferredInstall.prompt();try{await deferredInstall.userChoice}catch(_){}deferredInstall=null;instBtn.hidden=true}
+   else say('In Safari, tap Share and choose “Add to Home Screen” to install Holo Atlas.')})}
+ if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
  const LBL={rest:v=>v?'After 7 quiet seconds':'Always shown',wake:v=>v?'On while open':'Off (on in hologram)',clear:v=>v?'On':'Off',clock:v=>v?'Shown':'Hidden',
   stand:v=>v=='auto'?(sense()?'Auto when half-open':'Auto, but this browser can’t sense the fold: choose On'):v=='on'?'On':'Off',iris:v=>v?'On':'Off'};
  function ui(){setS.querySelectorAll('.tile').forEach(t=>{const k=t.dataset.k,v=S[k];t.setAttribute('aria-pressed',k=='stand'?String(v!='off'):String(!!v));t.querySelector('small').textContent=LBL[k](v)})}

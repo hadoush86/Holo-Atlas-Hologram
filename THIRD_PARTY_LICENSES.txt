@@ -1,0 +1,50 @@
+HOLO ATLAS — THIRD-PARTY LICENCES & DATA ATTRIBUTIONS
+=====================================================
+Note: This summary is provided for engineering compliance and attribution
+hygiene and does not constitute formal legal advice. Before commercial
+distribution (e.g., App Store / Google Play), have qualified counsel review
+ODbL (OpenStreetMap/Overture) and CC BY-SA 4.0 (Wikipedia/Wikimedia)
+obligations for your distribution model.
+
+1. SOFTWARE LIBRARIES
+---------------------
+- Three.js r128 & examples/js postprocessing (lib/*.js)
+  Copyright (c) 2010-2021 three.js authors
+  Licence: MIT License (https://opensource.org/licenses/MIT)
+
+- MediaPipe Tasks Vision & BlazeFace short-range model (face/*)
+  Copyright (c) Google LLC
+  Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+
+2. SELF-HOSTED FONTS (fonts/*)
+------------------------------
+- Cormorant Garamond (Christian Thalmann / Catharsis Fonts) — SIL Open Font License 1.1
+- Sora (Jonathan Barnbrook, Julián Moncada) — SIL Open Font License 1.1
+- Inter (Rasmus Andersson) — SIL Open Font License 1.1
+  SIL OFL 1.1: https://openfontlicense.org/
+
+3. GEOSPATIAL & IMAGERY DATASETS (data/*)
+-----------------------------------------
+- Copernicus Sentinel-2 Satellite Imagery & Copernicus DEM GLO-30
+  Contains modified Copernicus Sentinel data (2023-2026), processed via ESA / EU
+  and Element 84 Earth Search. Free, full and open access under Copernicus data terms.
+
+- Building Footprints, Heights, Materials & Roads
+  (c) Overture Maps Foundation (https://overturemaps.org/) & OpenStreetMap contributors.
+  Buildings/roads derived from OpenStreetMap are licensed under ODbL 1.0
+  (https://opendatacommons.org/licenses/odbl/1-0/); Overture Places metadata under
+  CDLA-Permissive-2.0 (https://cdla.dev/permissive-2-0/).
+
+- Victoria (Seychelles) Aerial Drone Imagery
+  World Bank Drone4Development via OpenAerialMap — CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/)
+
+4. TEXT & PHOTOGRAPHY (info.js, index.html, photos/*)
+-----------------------------------------------------
+- Landmark Encyclopaedic Extracts
+  Wikipedia contributors — CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+
+- Landmark Photographs
+  Wikimedia Commons contributors — CC0 / Public Domain / CC BY / CC BY-SA.
+  All GFDL-only photographs have been replaced with CC BY-SA licensed imagery.
+  Complete per-photo author and licence ledger: photos/credits.json

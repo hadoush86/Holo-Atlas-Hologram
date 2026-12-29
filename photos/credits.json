@@ -1,0 +1,591 @@
+{
+  "ADNOC Headquarters": {
+    "file": "photos/adnoc-headquarters.jpg",
+    "author": "ZoschH",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Abrahamic Family House": {
+    "file": "photos/abrahamic-family-house.jpg",
+    "author": "Boubloub",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Ain Dubai": {
+    "file": "photos/ain-dubai.jpg",
+    "author": "Paasikivi",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Al Fahidi": {
+    "file": "photos/al-fahidi.jpg",
+    "author": "Delta.jpg",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Al Maryah Island": {
+    "file": "photos/al-maryah-island.jpg",
+    "author": "MAVARIZ",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Georgette": {
+    "file": "photos/anse-georgette.jpg",
+    "author": "dronepicr",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Intendance": {
+    "file": "photos/anse-intendance.jpg",
+    "author": "dronepicr",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Lazio": {
+    "file": "photos/anse-lazio.jpg",
+    "author": "Bjørn Christian Tørrissen",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Major": {
+    "file": "photos/anse-major.jpg",
+    "author": "Marion Schneider & Christoph Aistleitner",
+    "license": "Public domain",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Royale": {
+    "file": "photos/anse-royale.jpg",
+    "author": "NorbertNagel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Anse Source d'Argent": {
+    "file": "photos/anse-source-d-argent.jpg",
+    "author": "NorbertNagel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Atlantis The Royal": {
+    "file": "photos/atlantis-the-royal.jpg",
+    "author": "Francesco Bini",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Baie Ste Anne": {
+    "file": "photos/baie-ste-anne.jpg",
+    "author": "Radosław Botev",
+    "license": "CC BY 3.0 pl",
+    "source": "Wikimedia Commons"
+  },
+  "Beau Vallon": {
+    "file": "photos/beau-vallon.jpg",
+    "author": "dronepicr",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Bo-Kaap": {
+    "file": "photos/bo-kaap.jpg",
+    "author": "SkyPixels",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Boulders Beach": {
+    "file": "photos/penguin-colony.jpg",
+    "author": "Elber Rafael Unquaker",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "Burj Al Arab": {
+    "file": "photos/burj-al-arab.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Burj Khalifa": {
+    "file": "photos/burj-khalifa.jpg",
+    "author": "ECWiki1",
+    "license": "CC BY 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Cape Point": {
+    "file": "photos/cape-point.jpg",
+    "author": "Elber Rafael Unquaker",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "Cape Town Stadium": {
+    "file": "photos/cape-town-stadium.jpg",
+    "author": "Josep M. Gracia",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Cape of Good Hope": {
+    "file": "photos/cape-of-good-hope.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Castle of Good Hope": {
+    "file": "photos/castle-of-good-hope.jpg",
+    "author": "Martinvl",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Cayan Tower": {
+    "file": "photos/cayan-tower.jpg",
+    "author": "Guilhem Vellut, cropped by Kestreltail",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Clock Tower": {
+    "file": "photos/clock-tower.jpg",
+    "author": "Vasilii Martynov",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "Constantia": {
+    "file": "photos/constantia.jpg",
+    "author": "Bryan Robinson",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Corniche": {
+    "file": "photos/corniche.jpg",
+    "author": "Aravind Sivaraj",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Curieuse Island": {
+    "file": "photos/curieuse-island.jpg",
+    "author": "NorbertNagel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Côte d'Or": {
+    "file": "photos/cote-d-or.jpg",
+    "author": "NorbertNagel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Deira Clocktower": {
+    "file": "photos/deira-clocktower.jpg",
+    "author": "Iwona Rege",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Devil's Peak": {
+    "file": "photos/devil-s-peak.jpg",
+    "author": "Daniel Case",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Die Burgerhuis": {
+    "file": "photos/die-burgerhuis.jpg",
+    "author": "Tjeerd Wiersma from Amsterdam, The Netherlands",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Dubai Creek": {
+    "file": "photos/dubai-creek.jpg",
+    "author": "CT Cooper",
+    "license": "Public domain",
+    "source": "Wikimedia Commons"
+  },
+  "Dubai Frame": {
+    "file": "photos/dubai-frame.jpg",
+    "author": "Sachimo",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Dubai Marina": {
+    "file": "photos/dubai-marina.jpg",
+    "author": "Norlando Pobre",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Dubai Museum": {
+    "file": "photos/dubai-museum.jpg",
+    "author": "Jasonbalaba",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Dubai Opera": {
+    "file": "photos/dubai-opera.jpg",
+    "author": "Greger Ravik",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Eden Island": {
+    "file": "photos/eden-island.jpg",
+    "author": "NorbertNagel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Emirates Palace": {
+    "file": "photos/emirates-palace.jpg",
+    "author": "Guilhem Vellut from Annecy, France",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Emirates Towers": {
+    "file": "photos/emirates-towers.jpg",
+    "author": "Mujeebpully",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Etihad Towers": {
+    "file": "photos/etihad-towers.jpg",
+    "author": "Shaibalahmar",
+    "license": "CC BY-SA 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "False Bay": {
+    "file": "photos/false-bay.jpg",
+    "author": "Noserider",
+    "license": "CC BY 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Ferrari World": {
+    "file": "photos/ferrari-world.jpg",
+    "author": "Jazon88",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Flying Dutchman funicular": {
+    "file": "photos/flying-dutchman-funicular.jpg",
+    "author": "Mike Peel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Fond Ferdinand": {
+    "file": "photos/fond-ferdinand.jpg",
+    "author": "Seychelles Nation",
+    "license": "CC BY 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Franschhoek": {
+    "file": "photos/franschhoek.jpg",
+    "author": "South African Tourism from South Africa",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Gold Souk": {
+    "file": "photos/gold-souk.jpg",
+    "author": "HighKing",
+    "license": "Public domain",
+    "source": "Wikimedia Commons"
+  },
+  "Grand Anse": {
+    "file": "photos/grand-anse.jpg",
+    "author": "Sunshine lady",
+    "license": "CC BY 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Green Point Lighthouse": {
+    "file": "photos/green-point-lighthouse.jpg",
+    "author": "XRay",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Groot Constantia": {
+    "file": "photos/groot-constantia.jpg",
+    "author": "Martinvl",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Guggenheim Abu Dhabi": {
+    "file": "photos/guggenheim-abu-dhabi.jpg",
+    "author": "Alberto-g-rovi",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons",
+    "note": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"
+  },
+  "Huguenot Memorial Museum": {
+    "file": "photos/huguenot-memorial-museum.jpg",
+    "author": "Adri Alb",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Huguenot Monument": {
+    "file": "photos/huguenot-monument.jpg",
+    "author": "Chris Munro",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Jumeirah Beach Hotel": {
+    "file": "photos/jumeirah-beach-hotel.jpg",
+    "author": "ICOLEF / visualtravelguide.com",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Jumeirah Beach Residence": {
+    "file": "photos/jumeirah-beach-residence.jpg",
+    "author": "Milkwalkie",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Kirstenbosch": {
+    "file": "photos/kirstenbosch.jpg",
+    "author": "Olga Ernst",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "La Digue": {
+    "file": "photos/la-digue.jpg",
+    "author": "Giles Laurent",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "La Passe": {
+    "file": "photos/la-passe.jpg",
+    "author": "Bjørn Christian Tørrissen",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Lion's Head": {
+    "file": "photos/lion-s-head.jpg",
+    "author": "Daniel Case",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Louvre Abu Dhabi": {
+    "file": "photos/louvre-abu-dhabi.jpg",
+    "author": "Boubloub",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Mission Ruins": {
+    "file": "photos/mission-ruins.jpg",
+    "author": "Radosław Botev",
+    "license": "Attribution",
+    "source": "Wikimedia Commons"
+  },
+  "Moederkerk": {
+    "file": "photos/moederkerk.jpg",
+    "author": "Ad Meskens",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Morne Seychellois": {
+    "file": "photos/morne-seychellois.jpg",
+    "author": "Abubakr Saeed",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Museum of the Future": {
+    "file": "photos/museum-of-the-future.jpg",
+    "author": "روتانا",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "New Lighthouse": {
+    "file": "photos/new-lighthouse.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Old Lighthouse": {
+    "file": "photos/old-lighthouse.jpg",
+    "author": "Diego Delso",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Paarl": {
+    "file": "photos/paarl.jpg",
+    "author": "Theo Winter",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Palm Jumeirah": {
+    "file": "photos/palm-jumeirah.jpg",
+    "author": "Member of the Expedition 22 crew",
+    "license": "Public domain",
+    "source": "Wikimedia Commons"
+  },
+  "Penguin colony": {
+    "file": "photos/boulders-beach.jpg",
+    "author": "Olga Ernst",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Port Launay": {
+    "file": "photos/port-launay.jpg",
+    "author": "So Seychelles",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Princess Tower": {
+    "file": "photos/princess-tower.jpg",
+    "author": "Saaremees",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Qasr Al Hosn": {
+    "file": "photos/qasr-al-hosn.jpg",
+    "author": "Peturrunar",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Qasr Al Watan": {
+    "file": "photos/qasr-al-watan.jpg",
+    "author": "Renek78",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Rhenish Church": {
+    "file": "photos/rhenish-church.jpg",
+    "author": "Andrew Hall",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Robben Island": {
+    "file": "photos/robben-island.jpg",
+    "author": "Moheen Reeyad",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Saadiyat Beach": {
+    "file": "photos/saadiyat-beach.jpg",
+    "author": "Adman Payne",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Sainte Anne Marine Park": {
+    "file": "photos/sainte-anne-marine-park.jpg",
+    "author": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD",
+    "license": "Public domain",
+    "source": "Wikimedia Commons"
+  },
+  "Sauzier Waterfall": {
+    "file": "photos/sauzier-waterfall.jpg",
+    "author": "Andi258014A",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "SeaWorld Abu Dhabi": {
+    "file": "photos/seaworld-abu-dhabi.jpg",
+    "author": "Lintophilip",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Sheikh Zayed Grand Mosque": {
+    "file": "photos/sheikh-zayed-grand-mosque.jpg",
+    "author": "Nord794ub",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Signal Hill": {
+    "file": "photos/signal-hill.jpg",
+    "author": "Pierre-Selim Huard",
+    "license": "CC BY 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Simonsberg": {
+    "file": "photos/simonsberg.jpg",
+    "author": "HelenOnline",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "St Paul's Cathedral": {
+    "file": "photos/st-paul-s-cathedral.jpg",
+    "author": "David Stanley from Nanaimo, Canada",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Stellenbosch": {
+    "file": "photos/stellenbosch.jpg",
+    "author": "Matthias Bethke",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Table Mountain": {
+    "file": "photos/table-mountain.jpg",
+    "author": "Danie van der Merwe from Cape Town, South Africa",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "The Dubai Mall": {
+    "file": "photos/the-dubai-mall.jpg",
+    "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+    "license": "CC BY 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "University": {
+    "file": "photos/university.jpg",
+    "author": "Dfmalan",
+    "license": "CC BY 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Upper Cable Station": {
+    "file": "photos/upper-cable-station.jpg",
+    "author": "Fazielah Williams",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "V&A Waterfront": {
+    "file": "photos/v-a-waterfront.jpg",
+    "author": "Mike Peel",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Vallée de Mai": {
+    "file": "photos/vall-e-de-mai.jpg",
+    "author": "Wikimedia Commons contributor",
+    "license": "CC BY-SA 3.0",
+    "source": "Wikimedia Commons"
+  },
+  "Victoria": {
+    "file": "photos/victoria.jpg",
+    "author": "Gerard Larose, Seychelles Tourism Board",
+    "license": "CC BY 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Village Museum": {
+    "file": "photos/village-museum.jpg",
+    "author": "Raymond Ellis",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "W Abu Dhabi – Yas Island": {
+    "file": "photos/w-abu-dhabi-yas-island.jpg",
+    "author": "Nick Webb",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Wahat Al Karama": {
+    "file": "photos/wahat-al-karama.jpg",
+    "author": "Rifat Yakan",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Warner Bros. World": {
+    "file": "photos/warner-bros-world.jpg",
+    "author": "Dasomm",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "Yas Marina Circuit": {
+    "file": "photos/yas-marina-circuit.jpg",
+    "author": "Rob Alter",
+    "license": "CC BY 2.0",
+    "source": "Wikimedia Commons"
+  },
+  "Yas Waterworld": {
+    "file": "photos/yas-waterworld.jpg",
+    "author": "LittleOneM",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  },
+  "Zayed National Museum": {
+    "file": "photos/zayed-national-museum.jpg",
+    "author": "Blahajsdm2025",
+    "license": "CC0",
+    "source": "Wikimedia Commons"
+  },
+  "Zeitz MOCAA": {
+    "file": "photos/zeitz-mocaa.jpg",
+    "author": "XRay",
+    "license": "CC BY-SA 4.0",
+    "source": "Wikimedia Commons"
+  }
+}

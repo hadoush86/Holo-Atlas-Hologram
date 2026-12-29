@@ -1,0 +1,29 @@
+name: Holo Atlas QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax check JS & static data validation
+        run: |
+          npm run check
+          npm run validate
+      - name: Install Playwright WebKit
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps webkit
+      - name: Run Playwright WebKit E2E Matrix (R1 + R2 + R3)
+        run: npm run test:e2e

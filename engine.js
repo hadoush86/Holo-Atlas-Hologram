@@ -697,17 +697,26 @@ const SHARED_MATS=new Set([...Object.values(MAT),terrMat,waterMat,boatMat,paperM
 function freeView(id){const d=cache[id];if(!d)return;delete cache[id];d.g.traverse(o=>{if(o.geometry&&o.geometry!==BOAT[0]&&o.geometry!==BOAT[1])o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m&&!SHARED_MATS.has(m)){if(m.map&&m.map!==d.tex&&m.map!==d.mask&&m.map!==d.lights)m.map.dispose();m.dispose()}}if(o.isInstancedMesh&&o.dispose)o.dispose()});[d.tex,d.mask,d.lights].forEach(t=>t&&t.dispose&&t.dispose());if(renderer&&renderer.renderLists)renderer.renderLists.dispose()}
 function touchView(id){const i=lru.indexOf(id);if(i>=0)lru.splice(i,1);lru.push(id);while(lru.length>2){const o=lru.shift();if(o!==cur)freeView(o);else lru.push(o)}}
 const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u});
+let demWorker=null,demSeq=0;const demPend=new Map();
+try{if(window.Worker&&location.protocol!=='file:'){demWorker=new Worker('worker.js?v='+(A.build||'r3'));demWorker.onmessage=e=>{const d=e.data,cb=demPend.get(d.id);if(cb){demPend.delete(d.id);cb(d)}};demWorker.onerror=()=>{demWorker=null;for(const cb of demPend.values())cb(null);demPend.clear()}}}catch(e){demWorker=null}
+function processDemInline(demB,n){const dem=new Int16Array(demB);
+ for(let it=0;it<2;it++){const c=dem.slice();for(let i=1;i<n-1;i++)for(let j=1;j<n-1;j++){const o=i*n+j;if(c[o]<=4)continue;let l=0;for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)if(c[o+di*n+dj]>4)l++;if(l<=3)dem[o]=0}}
+ let a=Float32Array.from(dem,v=>v/10);const r=Math.max(2,Math.round(n/128));for(let pass=0;pass<3;pass++){const t=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const xx=x+d;if(xx>=0&&xx<n){s2+=a[y*n+xx];c2++}}t[y*n+x]=s2/c2}
+  const o=new Float32Array(n*n);for(let x=0;x<n;x++)for(let y=0;y<n;y++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const yy=y+d;if(yy>=0&&yy<n){s2+=t[yy*n+x];c2++}}o[y*n+x]=s2/c2}a=o}
+ return{dem,demS:a}}
+function processDem(demB,n){if(!demWorker)return Promise.resolve(processDemInline(demB,n));
+ return new Promise(res=>{const id=++demSeq;demPend.set(id,d=>{if(!d)res(processDemInline(demB,n));else res({dem:new Int16Array(d.demBuf),demS:new Float32Array(d.demSBuf)})});
+  try{demWorker.postMessage({id,demBuf:demB,n},[demB])}catch(e){demPend.delete(id);demWorker=null;res(processDemInline(demB,n))}})}
 async function load(id){const VV=V(id);
  if(cache[id])return cache[id];
  const base=`data/${id}/`,mr=await fetch(base+'meta.json');if(!mr.ok)throw new Error('HTTP '+mr.status+' meta.json');const meta=await mr.json();
- const b64=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.text()}).then(t=>{const s=atob(t.trim()),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer});
- const [demB,img,bldB]=await Promise.all([b64(base+'dem.b64.txt'),loadImg(base+'img.jpg'),meta.nb?b64(base+'bld.b64.txt'):null]);
- const S=meta.size,n=meta.dem_px,k=(2*RAD/.985)/S,ex=meta.exag||1,dem=new Int16Array(demB);
- /* drop isolated DSM speckles at sea (radar noise) */
- for(let it=0;it<2;it++){const c=dem.slice();for(let i=1;i<n-1;i++)for(let j=1;j<n-1;j++){const o=i*n+j;if(c[o]<=4)continue;let l=0;for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++)if(c[o+di*n+dj]>4)l++;if(l<=3)dem[o]=0}}
+ const loadBin=async name=>{const r=await fetch(base+name+'.bin');if(r.ok)return r.arrayBuffer();
+  const r2=await fetch(base+name+'.b64.txt');if(!r2.ok)throw new Error(base+name+'.bin');
+  const s=atob((await r2.text()).trim()),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer};
+ const [demB,img,bldB]=await Promise.all([loadBin('dem'),loadImg(base+'img.jpg'),meta.nb?loadBin('bld'):null]);
+ const S=meta.size,n=meta.dem_px,k=(2*RAD/.985)/S,ex=meta.exag||1;
+ const {dem,demS}=await processDem(demB,n);
  const H=(i,j)=>dem[clamp(i,0,n-1)*n+clamp(j,0,n-1)]/10;
- const demS=(()=>{let a=Float32Array.from(dem,v=>v/10);const r=Math.max(2,Math.round(n/128));for(let pass=0;pass<3;pass++){const t=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const xx=x+d;if(xx>=0&&xx<n){s2+=a[y*n+xx];c2++}}t[y*n+x]=s2/c2}
-  const o=new Float32Array(n*n);for(let x=0;x<n;x++)for(let y=0;y<n;y++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const yy=y+d;if(yy>=0&&yy<n){s2+=t[yy*n+x];c2++}}o[y*n+x]=s2/c2}a=o}return a})();
  const groundS=(x,z)=>{const fi=clamp((z+S/2)/S*n-.5,0,n-1.001),fj=clamp((x+S/2)/S*n-.5,0,n-1.001),i=fi|0,j=fj|0,a=fi-i,b=fj-j,HS=(i,j)=>demS[clamp(i,0,n-1)*n+clamp(j,0,n-1)];return (HS(i,j)*(1-a)+HS(i+1,j)*a)*(1-b)+(HS(i,j+1)*(1-a)+HS(i+1,j+1)*a)*b};
  const ground=(x,z)=>{const fi=clamp((z+S/2)/S*n-.5,0,n-1.001),fj=clamp((x+S/2)/S*n-.5,0,n-1.001),i=fi|0,j=fj|0,a=fi-i,b=fj-j;return (H(i,j)*(1-a)+H(i+1,j)*a)*(1-b)+(H(i,j+1)*(1-a)+H(i+1,j+1)*a)*b};
  const g=new T.Group(),ctxTicks=[];
@@ -1132,12 +1141,29 @@ if($('#jourTabs'))$('#jourTabs').addEventListener('click',e=>{const b=e.target.c
 if($('#jourGrid'))$('#jourGrid').addEventListener('click',e=>{const b=e.target.closest('button.jitem');if(!b)return;jumpToCreature(b.dataset.k,b.dataset.v)});
 if($('#jourGoFan'))$('#jourGoFan').onclick=()=>{$('#jourS').classList.remove('on');if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}if(!busy&&act&&(P.mode=='live'||P.mode=='pop'))collapse(()=>{applyStyle(3);startPop()});else applyStyle(3)}};
 applyStyle(style);
+const srEl=$('#srLive');function announce(t){if(srEl&&t){srEl.textContent='';requestAnimationFrame(()=>{srEl.textContent=t})}}
 /* info sheet */
 $('#info').onclick=()=>{if(!act)return;const m=act.meta,sc=(m.scenes||[]).map(d=>d.slice(0,4)+'-'+d.slice(4,6)).filter((x,i,a)=>a.indexOf(x)==i);
  $('#iv').textContent=`${V(cur).name}: ${Math.round(m.size/1000)} km across. ${m.exag>1?`Relief can be stretched ×${m.exag}. `:'Heights are true to scale. '}Satellite passes: ${sc.slice(0,4).join(', ')||'n/a'}.${m.nb?` ${m.nb.toLocaleString()} mapped buildings.`:''}`;
  $('#infoS').classList.add('on');$('#infoS').querySelector('button').focus()};
 $('#ix').onclick=()=>$('#infoS').classList.remove('on');
-addEventListener('keydown',e=>{if(e.key=='Escape'){unfocus();$('#infoS').classList.remove('on');coach(false)}const ids=CT.flatMap(c=>c.cities.flatMap(t=>[t.ov,...t.views])),i=ids.indexOf(cur);if(e.key=='ArrowRight')go(ids[(i+1)%ids.length]);if(e.key=='ArrowLeft')go(ids[(i+ids.length-1)%ids.length])});
+addEventListener('keydown',e=>{
+ if(e.key=='Escape'){unfocus();$('#infoS').classList.remove('on');coach(false);return}
+ const modal=document.querySelector('#setS.on,#infoS.on,#jourS.on,#coach.on');
+ if(modal||e.target.closest&&e.target.closest('input,select,textarea'))return;
+ const onCanvas=document.activeElement===cv;
+ const k=e.key.toLowerCase();
+ if(k=='+'||k=='='){e.preventDefault();idle=0;des.dist=clamp(des.dist*.84,.018,18);return}
+ if(k=='-'||k=='_'){e.preventDefault();idle=0;des.dist=clamp(des.dist*1.18,.018,18);return}
+ if(k=='r'||k=='0'){e.preventDefault();des.az=0;unfocus();des.az=0;toast('North up');announce('Compass reset to north up');ping(600);return}
+ if(k=='w'||(onCanvas&&e.key=='ArrowUp')){e.preventDefault();idle=0;des.el=clamp(des.el+.12,.08,1.4);return}
+ if(k=='s'||(onCanvas&&e.key=='ArrowDown')){e.preventDefault();idle=0;des.el=clamp(des.el-.12,.08,1.4);return}
+ if(k=='a'||(onCanvas&&e.key=='ArrowLeft')){e.preventDefault();idle=0;des.az+=.18;return}
+ if(k=='d'||(onCanvas&&e.key=='ArrowRight')){e.preventDefault();idle=0;des.az-=.18;return}
+ const ids=CT.flatMap(c=>c.cities.flatMap(t=>[t.ov,...t.views])),i=ids.indexOf(cur);
+ if(e.key=='ArrowRight'||e.key==']'){go(ids[(i+1)%ids.length]);announce('Loading '+V(ids[(i+1)%ids.length]).name)}
+ if(e.key=='ArrowLeft'||e.key=='['){go(ids[(i+ids.length-1)%ids.length]);announce('Loading '+V(ids[(i+ids.length-1)%ids.length]).name)}
+});
 function tick(){}
 setInterval(()=>{if(todMode=='live')applyTod()},30000);
 /* first-run guide: animated gestures, then live hints that disappear once each gesture has been used */
