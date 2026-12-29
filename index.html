@@ -881,8 +881,9 @@ desc:{
   if(k=='iris'&&S.iris)setTimeout(()=>reveal(),250);
   if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?(sense()?'Turns on by itself when the phone reports it is half-open.':'This browser doesn’t report the fold, so Auto can’t tell when the phone is half-open. Choose On, then hold the phone half-open and sideways.'):r?'The map is on the upper half, the time and places on the lower half.':'')}}
  /* ---- controls rest out of sight ---- */
- /* never hide while the mouse rests on a control or the keyboard is on one */
- const CTL='#hud .tools,#style,#hunt,#bottom';const over=()=>{try{return !!document.querySelector(CTL.split(',').map(q=>q+':hover').join())&&matchMedia('(hover:hover)').matches||!!document.querySelector(CTL.split(',').map(q=>q+' :focus-visible').join()+',#hunt:focus-visible')}catch(e){return false}};
+ /* never hide while the mouse rests on a control, or on one that the keyboard was last used to reach */
+ let kb=false;addEventListener('keydown',()=>{kb=true},true);addEventListener('pointerdown',()=>{kb=false},true);addEventListener('pointermove',e=>{if(e.movementX||e.movementY)kb=false},{capture:true,passive:true});
+ const CTL='#hud .tools,#style,#hunt,#bottom';const over=()=>{try{return !!document.querySelector(CTL.split(',').map(q=>q+':hover').join())&&matchMedia('(hover:hover)').matches||kb&&!!document.querySelector(CTL.split(',').map(q=>q+' :focus-visible').join()+',#hunt:focus-visible')}catch(e){return false}};
  let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on')||B.classList.contains('switching')||!$('#boot').classList.contains('gone')||over();
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
  let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});

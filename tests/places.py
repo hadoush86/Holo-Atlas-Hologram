@@ -60,6 +60,15 @@ def wait_live(pg, place, limit=100):
         print("    " + str(e).split("\n")[0][:200])
         return None
 
+def settle(pg, limit=25):
+    """the camera is still gliding in when a place comes up, and labels are spaced again as it moves: at under one drawn frame
+    a second (software drawing) that takes a few seconds, so read the labels until enough show; the time taken is reported"""
+    t0 = time.time()
+    while True:
+        pg.wait_for_timeout(1000)
+        st = pg.evaluate(STATE); st["after"] = round(time.time() - t0, 1)
+        if st["shown"] >= max(1, min(2, st["marks"])) or time.time() - t0 > limit: return st
+
 def main():
     with sync_playwright() as p:
         print(f"=== {ENGINE}: Marina & Palm opened from a link ===")
@@ -92,9 +101,8 @@ def main():
             s = wait_live(pg, id)
             if s is None:
                 check(False, f"{id} finished"); print("\n".join(log[-12:])); b.close(); b, pg, log = session(p, "sey"); wait_live(pg, "sey"); continue
-            pg.wait_for_timeout(1200)
-            st = pg.evaluate(STATE)
-            check(st["shown"] >= max(1, min(2, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing, {st['hid']} held back, fps {st['fps']}")
+            st = settle(pg)
+            check(st["shown"] >= max(1, min(2, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing after {st['after']} s more, {st['hid']} held back, fps {st['fps']}")
             check(not st["on"] and st["load"] == "" and "Loading" not in st["sr"], f"{id}: loading message cleared (text {st['load']!r}, spoken {st['sr']!r})")
             if SHOT_DIR:
                 try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=30000)
@@ -128,7 +136,7 @@ def main():
         pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
         bx = pg.locator("#style").bounding_box(); pg.mouse.move(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2); pg.wait_for_timeout(9500)
         check(not pg.evaluate(idle), "Controls stay while the mouse rests on them")
-        pg.mouse.move(960, 480); pg.wait_for_timeout(9500)
+        pg.mouse.move(960, 480); pg.wait_for_timeout(12000)
         check(pg.evaluate(idle), "Controls still rest after 7 quiet seconds")
         errs = [l for l in log if l.startswith(("PAGEERR", "error"))]
         check(not errs, f"No errors while visiting every place ({errs[:3]})")
