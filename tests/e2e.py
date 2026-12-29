@@ -132,7 +132,9 @@ with sync_playwright() as p:
       };
     })();
     """
+    # fixed daylight: by design the check is off at night, so with the real sky this only passed before sunset in Seychelles
     b, pg, _, _ = open_page(p, "?debug&fast#sey", sim_black)
+    pg.evaluate("() => _atlas.tod('day')")
     # a slow runner draws few frames, so wait for the watchdog itself instead of a fixed time
     try: pg.wait_for_function("() => _atlas.renderInfo().safe", timeout=10000)
     except Exception: pass
