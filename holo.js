@@ -391,7 +391,7 @@ body.holo-win #hint,body.holo-table #hint{display:none!important}
 body.holo-win .vig,body.holo-table .vig,body.holo-pyr .vig{opacity:0}
 body.holo-pyr{background:#000}
 body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach,body.holo-pyr #holoBar{opacity:0!important;pointer-events:none!important}
-body.holo:not(.holo-pyr) #bottom,body.holo:not(.holo-pyr) #exag{opacity:0;pointer-events:none}
+body.holo:not(.holo-pyr) #bottom,body.holo:not(.holo-pyr) #exag,body.holo:not(.holo-pyr) #hunt{opacity:0;pointer-events:none}
 body.holo:not(.holo-pyr) #bottom *{pointer-events:none}
 #holoFx{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .45s;
  background:repeating-linear-gradient(0deg,rgba(127,233,255,.045) 0 1px,transparent 1px 3px);
@@ -492,14 +492,17 @@ function askMotion(){
  try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access wasn’t allowed — drag on the map to look around.',4200)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
  catch(e){HO.motion='error: '+(e&&e.name||e);return Promise.resolve()}}
 let prevMode=S.mode=='pyramid'?'window':S.mode;
-function setMode(m){if(S.mode!='pyramid'&&m=='pyramid')prevMode=S.mode;S.mode=m;put('m3',m);c.fitNow();ui();if(window._zones)requestAnimationFrame(_zones);
+const needsFace=()=>!!(H.on&&S.track&&S.mode!='pyramid'&&!(S.mode=='table'&&foldNow()=='flat'));
+function syncCam(){if(!H.on)return;if(needsFace()&&!document.hidden){if(!(window.FaceTrack&&FaceTrack.live))c.faceOn(true)}else c.faceOff()}
+function setMode(m){if(S.mode!='pyramid'&&m=='pyramid')prevMode=S.mode;S.mode=m;put('m3',m);syncCam();c.fitNow();ui();if(window._zones)requestAnimationFrame(_zones);
  if(m=='pyramid')c.toast('Pyramid: tap × to leave',2600)}
-function setFold(f){S.fold=f;put('fold',f);c.fitNow();ui()}
+function setFold(f){S.fold=f;put('fold',f);syncCam();c.fitNow();ui()}
 function setOn(on){
  H.on=on?1:0;put('',on?1:0);c.holoUI();c.ping(on?760:420);
- if(on){askMotion().then(()=>{if(H.on&&S.track&&!(window.FaceTrack&&FaceTrack.live))c.faceOn(true)});if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
+ if(on){askMotion().then(()=>{syncCam()});if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
  else{c.faceOff();show(false);c.toast('Hologram off')}
  c.fitNow();ui();if(window._zones)requestAnimationFrame(_zones)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)c.faceOff();else if(H.on)syncCam()});
 /* compact floating dock clicks */
 HB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.m){setMode(b.dataset.m);c.ping(600)}

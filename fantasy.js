@@ -533,7 +533,7 @@ const J={
  sulhafa:{t:'Sulhafa',s:'Lantern-shell of Saadiyat',reg:'Saadiyat Island, Abu Dhabi',hab:'Beaches and coral shallows',when:'night',seen:'At night, in nesting season',a:'#ffc94a',b:'#2a1a08',fx:'gold',gnd:'sea',tr:[0xffd27a,0xffa03a,.9,30,0,.14],
   sig:'M12 6c4 0 6 3 6 7s-3 6-6 6-6-2-6-6 2-7 6-7zM12 6V4M7 9 4 7M17 9l3-2M7 17l-2 2M17 17l2 2M9 12h6',
   x:'On summer nights Sulhafa hauls out on Saadiyat’s beach, her shell glowing along every seam like a lantern. When the nests hatch, the hatchlings follow her glow instead of the city lights, and she leads them down into the dark water.',
-  d:'Sulahfa is Arabic for turtle. Critically Endangered hawksbill turtles nest on Saadiyat’s beaches each year, roughly from April to July, and the nesting beach is protected for them.'},
+  d:'Sulhafa is Arabic for turtle. Critically Endangered hawksbill turtles nest on Saadiyat’s beaches each year, roughly from April to July, and the nesting beach is protected for them.'},
  barq:{t:'Barq',s:'Lightning sprite of Yas',reg:'Yas Island, Abu Dhabi',hab:'Long straights and night air',when:'night',a:'#7ffcff',b:'#1a0f2a',fx:'spark',gnd:'sky',tr:[0x7ffcff,0xff5fd8,.9,70,0,.035],
   sig:'M2 12c5-1 8-4 10-8 0 4 2 6 6 6l4 1-4 1c-4 0-6 2-6 6-2-4-5-7-10-6z',
   x:'Barq, Arabic for lightning, was born the night someone left a camera shutter open over Yas and the tail-lights drew a ribbon of light around the island. It cannot keep still. It runs the lap in a blink on scythe-shaped wings and leaves its trail glowing long after it has gone.',
@@ -1130,10 +1130,10 @@ for(const id in NEW)HUNT[NEW[id].g].push(id);
 const REGN={sey:'Seychelles',cape:'Cape Town & Winelands',dxb:'Dubai',abu:'Abu Dhabi'};
 {let n=0;for(const g in HUNT)for(const k of HUNT[g]){J[k].no=++n;J[k].grp=g}}
 const META={};for(const k in SPEC)META[k]={t:J[k].t,s:J[k].s,x:J[k].x,d:J[k].d,zd:Math.max(.24,SPEC[k].u*(SPEC[k].mode=='fly'?5.5:6)),sea:SPEC[k].mode=='sea'?1:0,fly:SPEC[k].mode=='fly'?1:0};
-F.HUNT=HUNT;F.J=J;
+F.HUNT=HUNT;F.J=J;F.HOME=HOME;F.REGN=REGN;
 const WHEN={dawn:['At dawn','M3 18h18M6 18a6 6 0 0 1 12 0M12 6v3M5.6 10.6l1.6 1.4M18.4 10.6l-1.6 1.4M9 21h6'],dusk:['At dusk','M3 17h18M6 17a6 6 0 0 1 12 0M12 4v5M9.5 6.5 12 9l2.5-2.5M8 21h8'],night:['At night','M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z'],day:['By day','M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8']};
 const xs=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const svg=(d,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const svg=(d,c='')=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;F.svg=svg;
 F.entry=nm=>J[nm]||null;
 /* the map label of a creature: a sigil and its name once found, or an uncharted mark */
 F.label=(nm,known)=>{const e=J[nm];if(!e)return null;return{h:`<i class="sig" aria-hidden="true">${svg(known?e.sig:'M12 3v3M12 18v3M3 12h3M18 12h3M12 9a3 3 0 1 0 .01 0')}</i>${known?xs(e.t):'Uncharted'}`,

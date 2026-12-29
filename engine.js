@@ -978,6 +978,16 @@ const MODELS={
   for(let i=0;i<48;i++){const a=i/48*PI*2;wk.add('glass',new T.SphereGeometry(4.2,10,8).scale(1.5,1,1),0x9fb8c6,Mx(Math.cos(a)*(R+5),Math.sin(a)*(R+5),0))}
   const wg=wk.build();wg.position.y=hub;const piv=new T.Group();piv.add(wg);grp.add(piv);
   ctx.ticks.push(t=>wg.rotation.z=t*2*PI/(38*60));place(ctx,m,grp,gy,ry)},
+ /* African penguin colony on Boulders Beach: stylized colony clustered among coastal boulders (scaled for visibility) */
+ penguins(m,ctx){const gy=Math.max(at(ctx,m),1),grp=new T.Group(),bM=new T.MeshStandardMaterial({color:0x171b22,roughness:.75}),wM=new T.MeshStandardMaterial({color:0xf3f1ec,roughness:.85}),oM=new T.MeshStandardMaterial({color:0xe58a3c,roughness:.6});
+  const bodyG=new T.CylinderGeometry(1.1,1.45,4.2,8).translate(0,2.1,0),bellyG=new T.SphereGeometry(1.08,8,6).scale(.85,1.45,.7).translate(0,2.0,.45),headG=new T.SphereGeometry(1.0,8,6).translate(0,4.55,0),beakG=new T.ConeGeometry(.38,1.15,5).rotateX(PI/2).translate(0,4.5,1.15);
+  const R=s=>{s=Math.sin(s*91.7+13.3)*43758.5453;return s-Math.floor(s)};const birds=[];
+  for(let i=0;i<18;i++){const pg=new T.Group(),a=R(i*3.1)*PI*2,r=6+R(i*7.3)*34;
+   pg.add(new T.Mesh(bodyG,bM),new T.Mesh(bellyG,wM),new T.Mesh(headG,bM),new T.Mesh(beakG,oM));
+   const sc=.75+R(i*5.9)*.45;pg.scale.setScalar(sc);pg.position.set(Math.cos(a)*r,0,Math.sin(a)*r);pg.rotation.y=R(i*11.1)*PI*2;
+   pg.userData={ph:R(i*2.7)*PI*2,sp:2.2+R(i*4.3)*1.6,y0:pg.rotation.y};grp.add(pg);birds.push(pg)}
+  grp.scale.setScalar(ctx.k);grp.position.set(m.x*ctx.k,gy*ctx.k*ctx.ex,m.z*ctx.k);ctx.g.add(grp);
+  ctx.ticks.push(t=>{for(const b of birds){const u=b.userData;b.rotation.z=Math.sin(t*u.sp+u.ph)*.14;b.rotation.y=u.y0+Math.sin(t*.4+u.ph)*.35}})},
 };
 
 /* ---------- camera + controls ---------- */
@@ -1031,7 +1041,7 @@ function setMarks(){const src=style==3&&window.FANTASY&&FANTASY.marks?FANTASY.ma
  const ex=$('#exag');ex.hidden=!(act.meta.exag>1);ex.setAttribute('aria-pressed',exT>1);ex.textContent=exT>1?`Relief ×${act.meta.exag}`:'True relief'}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function focus(i){const m=marks[i];if(!m||m.k=='area')return;if(i===focused){unfocus();return}
- focused=i;if(m.cre){huntFound(m);des.tgt.set(m.p[0],root.position.y+(m.fly?m.p[1]*.5:m.p[1]-.05),m.p[2]);des.dist=Math.max(m.zd*(m.fly?2.6:2),fit*.3);des.el=Math.max(des.el,.42);idle=0;fillCard(m);$('#cgo').hidden=true;card.classList.add('on');document.body.classList.add('carded');card.querySelector('.cbd').scrollTop=0;mark();ping(660);return}
+ focused=i;if(m.cre){huntFound(m);if(m.p&&m.p[0]<1e3&&Math.abs(m.p[2])<1e3){des.tgt.set(m.p[0],root.position.y+(m.fly?m.p[1]*.5:m.p[1]-.05),m.p[2]);des.dist=Math.max(m.zd*(m.fly?2.6:2),fit*.3);des.el=Math.max(des.el,.42)}idle=0;fillCard(m);$('#cgo').hidden=true;card.classList.add('on');document.body.classList.add('carded');card.querySelector('.cbd').scrollTop=0;mark();ping(660);return}
  des.tgt.set(m.p[0],root.position.y+m.p[1]-(m.k=='peak'?.012:.02)+(m.zoom?m.zoom*act.k*.08:.01),m.p[2]);{const d0=Math.max(.03,(m.zoom||Math.min(700,act.meta.size*.09))*act.k);des.dist=document.body.classList.contains('folded')?Math.max(d0*1.6,fit*.42):Math.max(d0*1.15,fit*.22)}des.el=Math.max(des.el,.35);idle=0;
  fillCard(m);
  const gb=$('#cgo');gb.hidden=!m.go;if(m.go)gb.textContent='Open '+V(m.go).nav+' in 3D';gb.onclick=()=>go(m.go);
@@ -1047,10 +1057,16 @@ function fillCard(m){const inf=(A.info&&A.info[m.t])||{},d=(A.desc&&A.desc[m.t])
  $('#csrc').textContent=inf.own?'':inf.x?'Text: Wikipedia, “'+inf.t+'” (CC BY-SA 4.0)':'';
  if(inf.own)$('#ccr').textContent='Portrait rendered from this map’s own 3D model';if(inf.cap)$('#ccr').textContent=inf.cap;
  const J=!!(m.cre&&window.FANTASY&&FANTASY.journal),jn=$('#cjn'),je=$('#jent');card.classList.toggle('jm',J);jn.hidden=je.hidden=!J;$('#cw').hidden=J;if(J){ph.hidden=true;jn.innerHTML=FANTASY.stamp(m.cre);je.innerHTML=FANTASY.journal(m.cre,{found:found.size,total:HUNT_ALL.length});$('#cfk').hidden=true;$('#csrc').textContent=''}else{jn.innerHTML=je.innerHTML=''}
+ card.classList.toggle('noph',!J&&ph.hidden);
  const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}}
 function unfocus(){focused=-1;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
 function mark(){lbEls.forEach((e,i)=>e.classList.toggle('act',i===focused))}
-lbl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)focus(+b.dataset.i)});
+/* bulletproof single-tap landmark picking: freeze label movement while finger is down and resolve on pointerup with 16px hysteresis */
+let lblTap=null,lblLastTap=0,lblFreezeUntil=0;
+lbl.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||b.closest('.area'))return;lblFreezeUntil=performance.now()+360;if(e.pointerType!='mouse'){e.stopPropagation();lblTap={i:+b.dataset.i,x:e.clientX,y:e.clientY,id:e.pointerId}}});
+lbl.addEventListener('pointerup',e=>{if(!lblTap||e.pointerId!==lblTap.id)return;const t=lblTap;lblTap=null;lblFreezeUntil=0;if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<=16){lblLastTap=performance.now();focus(t.i)}});
+lbl.addEventListener('pointercancel',()=>{lblTap=null;lblFreezeUntil=0});
+lbl.addEventListener('click',e=>{if(performance.now()-lblLastTap<500)return;const b=e.target.closest('button');if(b&&!b.closest('.area'))focus(+b.dataset.i)});
 $('#x').onclick=unfocus;
 $('#dest').innerHTML=CT.map(c=>`<button data-c="${c.id}">${esc(c.name)}</button>`).join('');
 $('#dest').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(CO.classList.contains('on')){document.body.classList.remove('point-places');coach(false)}const c=CT.find(x=>x.id==b.dataset.c);if(c&&CITY(cur)[0]!==c)go(c.cities[0].ov)});
@@ -1068,7 +1084,7 @@ async function faceOn(quiet){const FT=window.FaceTrack,fc=$('#fcam');if(!quiet){
  if(ok){fc.hidden=false;FT.attach(fc.querySelector('canvas'));longToast('Face tracking on · move your head to look around the map. Tap the camera preview to switch cameras',4500)}
  else{fc.hidden=true;const inFrame=window.top!==window;
   /* the hologram panel already says when the camera can't be used, so only the old path shows a toast */
-  if(!(quiet&&window.HOLO&&HOLO.ok))longToast(FT.state=='denied'&&inFrame?'The Claude app blocks the camera here. Tap “Open for face tracking” in the info sheet, or drag to peek':FT.state=='denied'?'Camera permission was refused. Allow it in Settings › Safari › Camera, or drag to peek':'Face tracking unavailable ('+FT.err+'). Drag to peek instead',6000)}}
+  if(!(quiet&&window.HOLO&&HOLO.ok))longToast(FT.state=='denied'&&inFrame?'This in-app browser blocks camera access. Open Holo Atlas directly in Safari or Chrome, or drag to peek':FT.state=='denied'?'Camera permission was refused. Allow it in browser settings, or drag to peek':'Face tracking unavailable ('+FT.err+'). Drag to peek instead',6000)}}
 function faceOff(){const FT=window.FaceTrack;if(FT)FT.stop();$('#fcam').hidden=true}
 $('#fcam').onclick=async()=>{const FT=window.FaceTrack;if(!FT)return;if(FT.devs.length>1){await FT.next();longToast('Camera: '+(FT.label||'next'),2500)}else{FT.recenter();toast('Re-centred')}};
 {const lk=$('#facelink');if(lk){lk.href=location.href.split('#')[0]+'#'+(location.hash.slice(1)||'');lk.hidden=window.top===window}}
@@ -1078,18 +1094,43 @@ $('#style').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(!busy&&act&&(P.mode=='live'||P.mode=='pop'))collapse(()=>{applyStyle(st);startPop()});else applyStyle(st)});
 const HUDR=[$('#style'),$('#hunt')];let hudR=[],hudT=-9;
 let tt=0;function toast(t,ms=1600){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)}
-/* creature hunt: find all twenty across the three destinations; progress stays on this device */
-/* the field journal: every creature you tap is recorded; only places this atlas has maps for count */
-const HUNT=Object.fromEntries(Object.entries((window.FANTASY&&FANTASY.HUNT)||{}).filter(([g])=>A.groups.some(x=>x.id==g))),HUNTN={sey:'the Seychelles',cape:'Cape Town',dxb:'Dubai',abu:'Abu Dhabi'},HUNT_ALL=Object.values(HUNT).flat();
+/* the field journal: every creature you tap is recorded; accessible from every style via #hunt -> #jourS */
+const HUNT=Object.fromEntries(Object.entries((window.FANTASY&&FANTASY.HUNT)||{}).filter(([g])=>A.groups.some(x=>x.id==g))),HUNTN={sey:'Seychelles',cape:'Cape Town',dxb:'Dubai',abu:'Abu Dhabi'},HUNT_ALL=Object.values(HUNT).flat();
+const HUNT_OV={sey:'sey',cape:'capetown',dxb:'dxb',abu:'abu'};
 let found=new Set();try{found=new Set(JSON.parse(localStorage.getItem('atlas-journal')||'[]').filter(k=>HUNT_ALL.includes(k)))}catch(e){}
-function huntUI(){const h=$('#hunt');if(!h)return;hudT=-9;h.hidden=style!=3||!HUNT_ALL.length;h.querySelector('b').textContent=found.size;h.querySelector('em').textContent=`/ ${HUNT_ALL.length} recorded`;h.setAttribute('aria-label',`Field journal: ${found.size} of ${HUNT_ALL.length} creatures recorded`);h.classList.toggle('all',found.size==HUNT_ALL.length)}
+function huntUI(){const h=$('#hunt');if(!h)return;hudT=-9;h.hidden=!HUNT_ALL.length;const fan=style==3;h.classList.toggle('subtle',!fan);h.querySelector('b').textContent=found.size;h.querySelector('em').textContent=fan?`/ ${HUNT_ALL.length} recorded`:`/ ${HUNT_ALL.length} journal`;h.setAttribute('aria-label',`Open field journal: ${found.size} of ${HUNT_ALL.length} creatures recorded`);h.classList.toggle('all',found.size==HUNT_ALL.length)}
 function huntFound(m){if(found.has(m.cre)||!HUNT_ALL.includes(m.cre))return;found.add(m.cre);try{localStorage.setItem('atlas-journal',JSON.stringify([...found]))}catch(e){}
  const i=marks.indexOf(m),e=lbEls[i],L=creLabel(m);if(e&&L){e.classList.remove('unk');const b=e.querySelector('button');b.innerHTML=L.h;b.setAttribute('aria-label',L.a);e._w=b.offsetWidth||e._w}
  const h=$('#hunt');huntUI();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop');
  if(found.size==HUNT_ALL.length){toast(`Your field journal is complete: all ${HUNT_ALL.length} creatures recorded.`,4200);[523,659,784,1047].forEach((f,i)=>setTimeout(()=>ping(f),i*170))}
  else{toast(`New journal entry: ${m.t} · ${found.size} of ${HUNT_ALL.length}`,2600);setTimeout(()=>ping(988),120);setTimeout(()=>ping(1319),260)}}
-$('#hunt').onclick=()=>{const left=Object.entries(HUNT).map(([g,a])=>[g,a.filter(k=>!found.has(k)).length]).filter(x=>x[1]);
- toast(left.length?'Still unrecorded: '+left.map(([g,n])=>`${n} in ${HUNTN[g]||g}`).join(' · ')+'. Look for the glowing marks and tap one.':`All ${HUNT_ALL.length} recorded. Your field journal is complete.`,3600)};
+let jourTab='all';
+function renderJournal(){const js=$('#jourS');if(!js||!window.FANTASY||!FANTASY.J)return;
+ const tot=HUNT_ALL.length,n=found.size;
+ $('#jourH').textContent='Field Journal';
+ $('#jourSub').textContent=`${n} of ${tot} creatures recorded across ${Object.keys(HUNT).length} regions`;
+ $('#jourFill').style.width=(tot?Math.round(n/tot*100):0)+'%';
+ const tabs=[['all','All',tot,n],...Object.entries(HUNT).map(([g,a])=>[g,HUNTN[g]||g,a.length,a.filter(k=>found.has(k)).length])];
+ $('#jourTabs').innerHTML=tabs.map(([id,nm,t2,f2])=>`<button type="button" data-t="${id}" aria-pressed="${jourTab==id}">${esc(nm)} (${f2}/${t2})</button>`).join('');
+ const list=jourTab=='all'?HUNT_ALL:(HUNT[jourTab]||[]);
+ const J=FANTASY.J,HM=FANTASY.HOME||{},mkSvg=FANTASY.svg||(d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`);
+ $('#jourGrid').innerHTML=list.map(k=>{const e=J[k];if(!e)return '';const ok=found.has(k),no=String(e.no||0).padStart(2,'0'),hv=HM[k]||HUNT_OV[e.grp]||'sey',vn=(V(hv)&&V(hv).nav)||HUNTN[e.grp]||'';
+  return `<button type="button" class="jitem${ok?'':' unk'}" data-k="${k}" data-v="${hv}" style="--e1:${e.a};--e2:${e.b}"><i class="sig" aria-hidden="true">${mkSvg(ok?e.sig:'M12 3v3M12 18v3M3 12h3M18 12h3M12 9a3 3 0 1 0 .01 0')}</i><span class="jt"><b>${ok?esc(e.t):'#'+no+' · Uncharted'}</b><small>${esc(ok?e.s:vn+' · '+(e.hab||'Explore in Fantasy'))}</small></span></button>`}).join('');
+ const gb=$('#jourGoFan');if(gb){gb.textContent=style==3?'Back to map':'Switch to Fantasy';gb.hidden=false}}
+function openJournal(){const js=$('#jourS');if(!js)return;renderJournal();js.classList.add('on');setTimeout(()=>{const x=$('#jourX');x&&x.focus({preventScroll:true})},40)}
+function jumpToCreature(k,hv){const js=$('#jourS');if(js)js.classList.remove('on');
+ const switchFan=()=>{if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}applyStyle(3);if(P.mode=='live')startPop()}};
+ const tryFocus=()=>{const vn=(V(hv)&&V(hv).name)||'this place';
+  if(!found.has(k)){toast(`Explore ${vn} in Fantasy mode — look for the glowing uncharted sigil`,3400);return}
+  const idx=marks.findIndex(m=>m.cre===k);if(idx>=0&&marks[idx].p&&marks[idx].p[0]<1e3){focus(idx)}
+  else if(window.FANTASY&&FANTASY.J&&FANTASY.J[k]){const e=FANTASY.J[k];fillCard({cre:k,t:e.t,s:e.s});$('#cgo').hidden=true;card.classList.add('on');document.body.classList.add('carded')}};
+ if(hv&&hv!==cur){if(style!==3){style=3;try{localStorage.setItem(A.key+'-style',3)}catch(_){}applyStyle(3)}go(hv).then(()=>setTimeout(tryFocus,450))}
+ else{switchFan();setTimeout(tryFocus,120)}}
+$('#hunt').onclick=openJournal;
+if($('#jourX'))$('#jourX').onclick=()=>$('#jourS').classList.remove('on');
+if($('#jourTabs'))$('#jourTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;jourTab=b.dataset.t;renderJournal()});
+if($('#jourGrid'))$('#jourGrid').addEventListener('click',e=>{const b=e.target.closest('button.jitem');if(!b)return;jumpToCreature(b.dataset.k,b.dataset.v)});
+if($('#jourGoFan'))$('#jourGoFan').onclick=()=>{$('#jourS').classList.remove('on');if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}if(!busy&&act&&(P.mode=='live'||P.mode=='pop'))collapse(()=>{applyStyle(3);startPop()});else applyStyle(3)}};
 applyStyle(style);
 /* info sheet */
 $('#info').onclick=()=>{if(!act)return;const m=act.meta,sc=(m.scenes||[]).map(d=>d.slice(0,4)+'-'+d.slice(4,6)).filter((x,i,a)=>a.indexOf(x)==i);
@@ -1127,24 +1168,24 @@ function whoosh(){if(!ac||!snd||ac.state!='running')return;const t=ac.currentTim
 
 /* ---------- unfold → projection ---------- */
 const P={mode:"cover",t:0};if(A.debug)window._P=P;let opened=null,busy=false;
-const isOpen=()=>{const w=innerWidth,h=innerHeight;let seg=false;try{seg=matchMedia('(horizontal-viewport-segments: 2)').matches}catch(e){}return seg||Math.min(w,h)/Math.max(w,h)>.66||w>=720};
+const isOpen=()=>{const w=innerWidth,h=innerHeight,mn=Math.min(w,h),mx=Math.max(w,h);let seg=false;try{seg=matchMedia('(horizontal-viewport-segments: 2)').matches}catch(e){}return seg||mn>=600||(mn/mx>.66&&mn>=520)};
 let reduceFast=0;function startPop(){P.mode='pop';P.t=reduce||reduceFast?3.55:0;whoosh();lbEls.forEach(e=>e.style.opacity=0)}
 function collapse(cb){P.mode='collapse';P.t=0;P.from=Math.min(U.uReveal.value,3.9);P.cb=cb;lbEls.forEach(e=>e.style.opacity=0)}
 /* folded = compact phone layout (the model stays live); unfolding replays the rise-up */
 let wasOpen=null;
 const Z={top:60,bot:1e9,tl:1e9,tb:0,free:1,cy:0,fw:1,cx:0};
 function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.toggle('compact',B.classList.contains('folded')||h<600||w<480);B.classList.toggle('short',h<520&&w>h);
- const st=$('#style').getBoundingClientRect(),tl=document.querySelector('#hud .tools').getBoundingClientRect(),ti=$('#ttl').getBoundingClientRect();let bt=$('#bottom').getBoundingClientRect();
+ const st=$('#style').getBoundingClientRect(),htEl=$('#hunt'),ht=(htEl&&!htEl.hidden&&!B.classList.contains('holo')&&!B.classList.contains('short'))?htEl.getBoundingClientRect().bottom:0,tl=document.querySelector('#hud .tools').getBoundingClientRect(),ti=$('#ttl').getBoundingClientRect();let bt=$('#bottom').getBoundingClientRect();
  {const hb=document.querySelector('#holoBar.on');if(hb&&B.classList.contains('holo')){const q=hb.getBoundingClientRect();if(q.height)bt={top:q.top-6}}}
  /* on a phone held upright the hologram panel is a sheet at the bottom: fit the map above it */
  {const hp=document.querySelector('#holoP.on');if(hp&&h>w&&w<=600){const q=hp.getBoundingClientRect();if(q.top>h*.3&&q.top<bt.top)bt={top:q.top-4}}}
  const bh=Math.max(0,h-bt.top);document.documentElement.style.setProperty('--bh',Math.round(bh-((parseFloat(getComputedStyle(B).getPropertyValue('--sb'))||0)+8))+'px');
- Z.top=Math.max(st.bottom,ti.bottom)+6;Z.bot=bt.top-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;
+ Z.top=Math.max(st.bottom,ti.bottom,ht)+6;Z.bot=bt.top-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;
  const cmp=B.classList.contains('compact'),sh=B.classList.contains('short')&&cmp;Z.stand=false;
  /* the Relief button floats just above the strip: keep the map's rim clear of it too */
  {const ex=$('#exag');if(ex&&!ex.hidden&&!sh){const q=ex.getBoundingClientRect();if(q.height&&q.top<bt.top)bt={top:q.top}}}
  /* phone or folded phone on its side: styles in a rail on the left, countries at the top right, places along the bottom, so the map gets the whole middle */
- let top=st.bottom+4,hb=cmp?36:26;
+ let top=Math.max(st.bottom,ht)+4,hb=cmp?36:26;
  if(sh){const ds=$('#dest').getBoundingClientRect(),pl=$('#places').getBoundingClientRect();top=Math.max(ti.bottom,ds.bottom)+2;bt={top:pl.top};hb=4;Z.top=top+4;Z.bot=pl.top-6}
  Z.free=Math.max(.35,Math.min(1,(bt.top-hb-top)/h));Z.cy=(top+bt.top-hb)/2-h/2;
  /* stand view: phone half-open like a small laptop, the map on the upper half and the controls on the lower half */
@@ -1167,6 +1208,7 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  let data;try{const [d]=await Promise.all([load(id),new Promise(r=>{if(first||!(P.mode=='pop'||P.mode=='live'))r();else collapse(r)})]);data=d}
  catch(e){console.error(e);document.body.classList.remove('switching');if(first)$('#boot').classList.add('gone');ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
  ld.classList.remove('on','err');ld.removeAttribute('role');
+ try{localStorage.setItem(A.key+'-place',id);history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(_){}
  if(act)root.remove(act.g);act=data;root.add(act.g);TM.uImg.value=act.tex;TM.uAlb.value=V(id).alb||.7;if(act.deep){TM.uDeep.value.copy(act.deep);TM.uWL.value.set(act.wl[0],act.wl[1])}{const g=G(id).id,P={sey:[0x6ff2e2,0x14b4d2,0x1a62b0,1,1,.45,0],dxb:[0x82d6dc,0x2a9ec2,0x1d6c9e,.7,.5,.35,.42],abu:[0x88d8da,0x2ca4c2,0x1c6e9c,.75,.55,.35,.45],cape:[0x4fae9f,0x24788a,0x1d5a7e,.35,.18,.8,.22]}[g]||[0x5ee8dc,0x0e9cc4,0x0a3a78,.7,.6,.5,0];WG.uShal.value.set(P[0]);WG.uMid.value.set(P[1]);WG.uDeep2.value.set(P[2]);WG.uClear.value=P[3];WG.uCaus.value=P[4];WG.uFoam.value=P[5];WG.uFloor.value=P[6]}TM.uLights.value=act.lights||act.tex;TM.uHasL.value=act.lights?1:0;TM.uWater.value=act.mask;waterMat.uniforms.uImg.value=act.tex;waterMat.uniforms.uMask.value=act.mask;
  setPaper(G(id).id);
  if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;syncFantasy()}
@@ -1183,7 +1225,7 @@ addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
-let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='';const pv=new V3(),wdPx=new Uint8Array(4);
+let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
@@ -1207,6 +1249,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  U.uGlitch.value=0;
  if(idle>6&&focused<0&&!reduce&&!(stillT&&P.mode!='cover'))des.az+=dt*(P.mode=='cover'?.12:.04);
  const k=1-Math.exp(-dt*(P.mode=='pop'?2.5:5));cam_.az+=(des.az-cam_.az)*k;cam_.el+=(des.el-cam_.el)*k;cam_.dist+=(des.dist-cam_.dist)*k;cam_.tgt.lerp(des.tgt,k);
+ if(compSvg){const deg=Math.round(-cam_.az*180/PI);if(deg!==compDeg){compDeg=deg;compSvg.style.transform=`rotate(${deg}deg)`}}
  cam.position.set(cam_.tgt.x+Math.sin(cam_.az)*Math.cos(cam_.el)*cam_.dist,cam_.tgt.y+Math.sin(cam_.el)*cam_.dist,cam_.tgt.z+Math.cos(cam_.az)*Math.cos(cam_.el)*cam_.dist);cam.lookAt(cam_.tgt);
  const nr=clamp(cam_.dist*.012,.0012,.05);if(Math.abs(cam.near-nr)>nr*.2){cam.near=nr;cam.updateProjectionMatrix()}
  if(act)for(const f of act.ticks)f(time);
@@ -1234,7 +1277,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
   else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}}
  if(comp){try{comp.render()}catch(e){console.warn('post-processing disabled',e);enterSafeMode('composer-error')}}else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
  runWatchdog(now);
- if(act&&P.mode!='cover'&&P.mode!='off'){
+ if(act&&P.mode!='cover'&&P.mode!='off'&&performance.now()>=lblFreezeUntil){
   const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
   if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}
   const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;

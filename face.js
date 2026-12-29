@@ -4,7 +4,7 @@
                    (relative to where the face was when tracking started or Recenter was pressed)
      FT.mm         eye distance in mm, from the pixel gap between the eyes (63 mm average IPD)
    Absolute: there is no slow drift back to the centre, so the effect does not fade while you hold still.
-   Works wherever the browser allows the camera (e.g. Safari over HTTPS). The Claude viewer refuses the camera. */
+   Works wherever the browser allows the camera (e.g. Safari or Chrome over HTTPS); some in-app browsers block camera access. */
 (function(){
 const FT=window.FaceTrack={live:false,state:'off',x:0,y:0,z:1,ax:0,ay:0,last:0,label:'',devs:[],di:-1,err:'',
  ipd:63,fov:64,kd:1,mm:0,mm0:0};
