@@ -1007,7 +1007,7 @@ $('#help').onclick=()=>coach(true);
 const used={};function seen(k){used[k]=1;const h=$('#hint');if(h&&h.dataset.k==k)nextHint()}
 const HINTS=[['orbit','Drag to turn the model'],['zoom','Pinch to zoom in for detail'],['tap','Tap a label to learn more']];let hi=-1;
 function hintsOn(){hi=-1;nextHint()}
-function nextHint(){const h=$('#hint');hudT=-9;lblSig='';/* measure the hint again */do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
+function nextHint(){const h=$('#hint');hudT=-9;lblSig='';hintX=0;/* measure the hint again */do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
 /* ---------- sound ---------- */
 let ac=null,snd=true;try{snd=localStorage.getItem(A.key+'-snd')!=='0'}catch(e){}
 const sb=$('#snd');const sndUI=()=>{sb.setAttribute('aria-pressed',snd);sb.setAttribute('aria-label',snd?'Sound on':'Sound off')};sndUI();
@@ -1067,7 +1067,7 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  setPaper(G(id).id);
  if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;if(style!==targetStyle)applyStyle(targetStyle);syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
- const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';
+ const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';hintX=0;/* back to the middle if there is room */
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
  document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop()}
 addEventListener('resize',resize);
@@ -1080,11 +1080,11 @@ if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
 /* the hint slides along to a spot with no name or pin under it, and waits if there is none; the names keep their place */
-let hintB=null,hintX=0;
+let hintB=null,hintX=0,hintS=0;
 function placeHint(taken,own,w){const b=hintB,el=$('#hint');if(!b)return;
  const clear=x=>{const a=b.x+x-b.w-6,c=b.x+x+b.w+6;if(x&&(a<8||c>w-8))return false;for(let i=x?0:own;i<taken.length;i++){const t=taken[i];if(a<t.x1&&c>t.x0&&b.y-4<t.y1&&b.y+b.h+4>t.y0)return false}return true};
  let x=clear(hintX)?hintX:null;for(let d=0;x===null&&d<w/2;d+=16)x=clear(d)?d:clear(-d)?-d:null;
- el.classList.toggle('wait',x===null);if(x!==null&&x!==hintX){hintX=x;el.style.setProperty('--hx',x+'px')}}
+ el.classList.toggle('wait',x===null);if(x!==null){hintX=x;if(hintS!==x){hintS=x;el.style.setProperty('--hx',x+'px')}}}
 let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
