@@ -259,7 +259,19 @@ const isMob=matchMedia('(pointer: coarse)').matches||Math.min(screen.width,scree
 const cv=$('#c');let renderer;try{renderer=new T.WebGLRenderer({canvas:cv,antialias:!safeMode,powerPreference:safeMode?'default':'high-performance'})}catch(err){$('#boot').innerHTML='This device could not start 3D graphics. On iPhone, turn off Lockdown Mode for this site or close other tabs, then reload.<br><button class="pbtn" onclick="location.reload()">Reload</button>';return}
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{const n=(+sessionStorage.getItem('holo-atlas-closs')||0)+1;sessionStorage.setItem('holo-atlas-closs',String(n));if(n>=2){sessionStorage.setItem('holo-atlas-safe','1');sessionStorage.setItem('holo-atlas-safe-why','context-lost')}}catch(_){}const l=$('#load');l.textContent='Graphics memory was reset. Reloading…';l.classList.add('on');setTimeout(()=>location.reload(),1200)});
 const maxPR=Q.pr>0?clamp(Q.pr,.5,2.5):safeMode?1:(isMob?1.5:2.0);
-let PR=Math.min(devicePixelRatio||1,maxPR);renderer.setPixelRatio(PR);PU.uPR.value=PR;
+const topPR=Math.min(devicePixelRatio||1,maxPR);
+/* sharpness follows the frame rate both ways: down when the map is slow, back up once it runs smoothly.
+   If a blurrier picture was no faster (Low Power Mode caps the frame rate), full sharpness comes back and stays, longer each time. */
+const sharp={good:0,wait:3,hold:0,from:0,raised:99};
+function nextSharp(s,pr,top,fps){s.raised++;
+ if(s.hold>0){s.hold--;return pr}
+ if(fps<42){s.good=0;
+  if(pr>1.05){if(!s.from)s.from=fps;if(s.raised<=5)s.wait=Math.min(30,s.wait*2);return Math.max(1,+(pr-.25).toFixed(2))}
+  if(s.from&&top>1.05&&fps<s.from+4){s.from=0;s.hold=s.cap=Math.min(300,(s.cap||15)*2);return top}
+  return pr}
+ if(pr<top&&fps>=52){if(++s.good>=s.wait){s.good=0;s.from=0;s.raised=0;return Math.min(top,+(pr+.25).toFixed(2))}}else s.good=0;
+ return pr}
+let PR=topPR;renderer.setPixelRatio(PR);PU.uPR.value=PR;
 let shadowSize=(safeMode||Q.noshadow)?0:(isMob?1024:2048);
 renderer.shadowMap.enabled=shadowSize>0;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 let shFrame=0;function dirtyShadow(){if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true}
@@ -1067,7 +1079,7 @@ function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit)enterSafeMode('black-frame')}catch(_){}}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.uTime.value=time;idle+=dt;
- sizeCheck();accT+=dt;frames++;if(accT>2.0){window._fps=frames/accT;if(frames/accT<42&&PR>1.05){PR=Math.max(1,+(PR-.25).toFixed(2));renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ sizeCheck();accT+=dt;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
  if(P.mode=='pop'){const t=P.t+=dt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
   if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
  else if(P.mode=='collapse'){const k=clamp((P.t+=dt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
@@ -1144,7 +1156,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
     if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}}}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
- window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,ready:()=>!busy&&P.mode=='live'};
+ window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
  if(/[?&]fast/.test(location.search))reduceFast=1}
 resize();go(A.start||A.views[0].id).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});

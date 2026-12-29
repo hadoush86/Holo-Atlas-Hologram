@@ -314,7 +314,32 @@ with sync_playwright() as p:
     check(not pg.evaluate("() => document.body.classList.contains('folded')"), "Unfolded 768x884 detected as unfolded")
     b.close()
 
-srv.shutdown()
+    # R3.3: sharpness recovers, every map can be saved, saved maps open with the server gone
+    print("=== E2E GATE R3.3: Sharpness recovery & offline maps ===")
+    b, pg, errs, _ = open_page(p, "?debug&fast#sey")
+    sh = pg.evaluate("""() => {
+      const run = (f, n) => { const s = { good: 0, wait: 3, hold: 0, from: 0, raised: 99 }; let p = 1.5; for (let k = 0; k < n; k++) p = _atlas.nextSharp(s, p, 1.5, f(k)); return p; };
+      return { slowThenFast: run(k => k < 5 ? 25 : 60, 30), capped30: run(() => 30, 10), dropped: run(() => 25, 1) };
+    }""")
+    check(sh["slowThenFast"] == 1.5 and sh["capped30"] == 1.5 and sh["dropped"] == 1.25, f"Sharpness drops when slow and comes back ({sh})")
+    pg.wait_for_function("() => navigator.serviceWorker && navigator.serviceWorker.controller", timeout=30000)
+    pg.evaluate("() => document.querySelector('#set').click()")
+    pg.wait_for_timeout(400)
+    check(pg.locator("#setOffline").is_visible(), "Save all maps button is visible in Settings")
+    if SHOT_DIR: pg.screenshot(path=os.path.join(SHOT_DIR, "r33_settings.png"))
+    pg.evaluate("() => document.querySelector('#setOffline').click()")
+    pg.wait_for_function("() => document.querySelector('#setOffline').textContent === 'All maps saved offline'", timeout=120000)
+    srv.shutdown(); srv.server_close()
+    pg.goto(f"http://127.0.0.1:{port}/index.html?debug&fast#mosque", wait_until="domcontentloaded")
+    pg.reload(wait_until="domcontentloaded")
+    pg.wait_for_function("() => window._atlas && _atlas.ready()", timeout=30000)
+    pg.wait_for_timeout(400)
+    r = sample_pixels(pg)
+    check(r["lit"] >= 15 and "Sheikh Zayed Grand Mosque" in pg.evaluate("() => _atlas.marks().join()"), f"A place never opened before draws with the server gone ({r['lit']}/25)")
+    b.close()
+
+try: srv.shutdown()
+except Exception: pass
 print(f"\n=== E2E SUMMARY: {len(failures)} failures ===")
 for f in failures:
     print("  - " + f)
