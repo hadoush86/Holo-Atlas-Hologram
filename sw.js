@@ -1,27 +1,27 @@
-/* Holo Atlas Offline Service Worker (r3.1)
+/* Holo Atlas Offline Service Worker (r3.2)
    - App shell precached on install
    - Cache-first for immutable assets (fonts, lib, photos, face models)
    - Stale-while-revalidate for data/ and HTML/JS so updates roll out cleanly while staying offline-ready */
-const CACHE = 'holo-atlas-r3.1';
+const CACHE = 'holo-atlas-r3.2';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './fonts/fonts.css?v=r3.1',
-  './lib/three.min.js?v=r3.1',
-  './lib/BufferGeometryUtils.js?v=r3.1',
-  './lib/CopyShader.js?v=r3.1',
-  './lib/LuminosityHighPassShader.js?v=r3.1',
-  './lib/EffectComposer.js?v=r3.1',
-  './lib/RenderPass.js?v=r3.1',
-  './lib/ShaderPass.js?v=r3.1',
-  './lib/UnrealBloomPass.js?v=r3.1',
-  './face.js?v=r3.1',
-  './info.js?v=r3.1',
-  './fantasy.js?v=r3.1',
-  './holo.js?v=r3.1',
-  './engine.js?v=r3.1',
-  './worker.js?v=r3.1',
+  './fonts/fonts.css?v=r3.2',
+  './lib/three.min.js?v=r3.2',
+  './lib/BufferGeometryUtils.js?v=r3.2',
+  './lib/CopyShader.js?v=r3.2',
+  './lib/LuminosityHighPassShader.js?v=r3.2',
+  './lib/EffectComposer.js?v=r3.2',
+  './lib/RenderPass.js?v=r3.2',
+  './lib/ShaderPass.js?v=r3.2',
+  './lib/UnrealBloomPass.js?v=r3.2',
+  './face.js?v=r3.2',
+  './info.js?v=r3.2',
+  './fantasy.js?v=r3.2',
+  './holo.js?v=r3.2',
+  './engine.js?v=r3.2',
+  './worker.js?v=r3.2',
   './icon-192.png',
   './icon-512.png',
 ];

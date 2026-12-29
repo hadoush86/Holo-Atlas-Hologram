@@ -372,6 +372,9 @@ const waterMat=new T.ShaderMaterial({uniforms:{...U,...W,...WG,uImg:TM.uImg,uMas
 float hn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 k=vec2(127.1,311.7);float a=fract(sin(dot(i,k))*43758.5),b=fract(sin(dot(i+vec2(1.,0.),k))*43758.5),c=fract(sin(dot(i+vec2(0.,1.),k))*43758.5),d=fract(sin(dot(i+vec2(1.,1.),k))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
 float wv(vec2 p){p*=.0012;return sin(dot(p,vec2(.83,.55))*31.+uTime*.7)*.5+sin(dot(p,vec2(-.38,.92))*43.-uTime*.6)*.4+sin(dot(p,vec2(.97,-.24))*67.+uTime*1.1)*.25+sin(dot(p,vec2(-.71,-.7))*97.-uTime*1.5)*.15;}
 void main(){if(vW.y>uReveal||length(vW.xz)>uRad)discard;vec4 mk=texture2D(uMask,vUv);float m=mk.r;if(m<.5)discard;
+vec3 im=texture2D(uImg,vUv).rgb;float il=dot(im,vec3(.3,.59,.11));
+/* reclaimed islands, sandbanks and beaches the coastline data still counts as sea: warm, bright pixels in the photo are land, not lagoon */
+vec3 imb=texture2D(uImg,vUv,1.).rgb;float ib=dot(imb,vec3(.3,.59,.11));float land=(1.-smoothstep(.9,.97,mk.g))*smoothstep(-.025,.015,imb.r-imb.b)*smoothstep(.15,.24,ib)*smoothstep(uWL.y*1.5,uWL.y*2.6,ib);land=max(land,smoothstep(.02,.06,im.r-im.b)*smoothstep(.2,.32,il)*smoothstep(uWL.y*1.5,uWL.y*2.6,il));
 if(uStyle>1.5){/* paper sea: stacked sheets of blue paper, deepest at the bottom; each sheet has a torn white edge and throws a soft shadow onto the sheet below, with printed wave marks */
  float d=clamp(max((mk.g-.5)*2.2,(mk.b-.5)*1.1),0.,1.),tn=(hn2(vW.xz*38.)-.5)*.5+(hn2(vW.xz*150.)-.5)*.22+(hn2(vW.xz*600.)-.5)*.1;
  float bd=d*5.+tn*.6,band=clamp(floor(bd),0.,4.),fb=bd-band,w=fwidth(bd)*1.2+.004;
@@ -380,16 +383,14 @@ if(uStyle>1.5){/* paper sea: stacked sheets of blue paper, deepest at the bottom
  c*=1.-.3*shd;c=mix(c,vec3(.97,.97,.95),torn*.92);
  vec2 q=vW.xz*13.;float row=floor(q.y+.5*sin(q.x*.4));float wx=fract(q.x*.5+row*.37+uTime*.05*(mod(row,2.)*2.-1.));
  float arc=smoothstep(.06,.0,abs(fract(q.y+.5*sin(q.x*.4))-.5-.18*sin(wx*6.2832)))*step(.45,wx)*step(wx,.85)*step(.35,d);
- c=mix(c,vec3(.95,.97,.98),arc*.7*(1.-torn));float fo=1.-smoothstep(.0,.05,d);c=mix(c,vec3(.98,.97,.93),fo*(.7+.3*sin(uTime*1.5+vW.x*40.)));
+ c=mix(c,vec3(.95,.97,.98),arc*.7*(1.-torn));float fo=max(1.-smoothstep(.0,.05,d),smoothstep(.05,.45,land)*(1.-smoothstep(.55,.95,land)));c=mix(c,vec3(.98,.97,.93),fo*(.7+.3*sin(uTime*1.5+vW.x*40.)));
  vec3 fbr=texture2D(uFib,vW.xz*4.).rgb;c*=1.+(fbr.r-.5)*.2+(fbr.b-.5)*.12;c=pow(c,vec3(2.2));vec3 col=c*(uAmb*1.8+uSunCol*max(uSunDir.y,0.)*1.05);col+=uHoloCol*smoothstep(.06,0.,uReveal-vW.y)*2.;
- gl_FragColor=vec4(col,smoothstep(.5,.62,m));
+ gl_FragColor=vec4(col,smoothstep(.5,.62,m)*(1.-land));
 #include <tonemapping_fragment>
 #include <encodings_fragment>
  return;}
 vec2 q=vW.xz*1500.;float e=1.5,h0=wv(q);float fw=clamp(1.-length(fwidth(q))/8.,0.,1.)*.4;vec3 n=normalize(vec3(-(wv(q+vec2(e,0.))-h0)/e*.45*fw,1.,-(wv(q+vec2(0.,e))-h0)/e*.45*fw));
-vec3 v=normalize(cameraPosition-vW);vec3 im=texture2D(uImg,vUv).rgb;float il=dot(im,vec3(.3,.59,.11));
-/* reclaimed islands, sandbanks and beaches the coastline data still counts as sea: warm, bright pixels in the photo are land, not lagoon */
-vec3 imb=texture2D(uImg,vUv,1.).rgb;float ib=dot(imb,vec3(.3,.59,.11));float land=(1.-smoothstep(.9,.97,mk.g))*smoothstep(-.025,.015,imb.r-imb.b)*smoothstep(.15,.24,ib)*smoothstep(uWL.y*1.5,uWL.y*2.6,ib);land=max(land,smoothstep(.02,.06,im.r-im.b)*smoothstep(.2,.32,il)*smoothstep(uWL.y*1.5,uWL.y*2.6,il));
+vec3 v=normalize(cameraPosition-vW);
 /* graded sea: depth from the satellite's brightness and the distance to shore, then a per-region colour ramp */
 float ilb=dot(texture2D(uImg,vUv,3.).rgb,vec3(.3,.59,.11)),shore=smoothstep(.02,.5,1.-mk.g),sImg=smoothstep(uWL.x*.95,uWL.y*1.6,mix(ilb,il,.35)),sh=clamp(max(sImg*(.35+.65*uClear),shore*.8*uClear),0.,1.);sh=uFloor+(1.-uFloor)*sh;
 vec3 ramp=sh<.5?mix(uDeep2,uMid,smoothstep(0.,.5,sh)):mix(uMid,uShal,smoothstep(.5,1.,sh));
@@ -551,9 +552,10 @@ async function load(id){const VV=V(id);
   const low=new Float32Array(n*n);for(let i=0;i<n*n;i++)low[i]=dem[i]/10<=.4?1:0;
   const bl=(src,rr)=>{const t=new Float32Array(n*n),o=new Float32Array(n*n);for(let y=0;y<n;y++){let a=0;for(let x=-rr;x<=rr;x++)a+=src[y*n+clamp(x,0,n-1)];for(let x=0;x<n;x++){t[y*n+x]=a/(2*rr+1);a+=src[y*n+Math.min(n-1,x+rr+1)]-src[y*n+Math.max(0,x-rr)]}}
    for(let x=0;x<n;x++){let a=0;for(let y=-rr;y<=rr;y++)a+=t[clamp(y,0,n-1)*n+x];for(let y=0;y<n;y++){o[y*n+x]=a/(2*rr+1);a+=t[Math.min(n-1,y+rr+1)*n+x]-t[Math.max(0,y-rr)*n+x]}}return o};
-  /* open sea: low ground with almost nothing but low ground around it is water whatever colour the photo has there */
+  /* open sea: low ground surrounded by low ground is water, unless the satellite clearly shows bright warm reclaimed land (e.g. Palm fronds, piers) */
   const open=bl(low,Math.max(3,Math.round(n/40)));
-  const wet=new Float32Array(n*n);for(let i=0;i<n*n;i++){if(!low[i])continue;if(open[i]>.93){wet[i]=1;continue}const r=pw[i*4]/255,g=pw[i*4+1]/255,b=pw[i*4+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=r*.3+g*.59+b*.11;
+  const wet=new Float32Array(n*n);for(let i=0;i<n*n;i++){if(!low[i])continue;const r=pw[i*4]/255,g=pw[i*4+1]/255,b=pw[i*4+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=r*.3+g*.59+b*.11;
+   if(open[i]>.93){wet[i]=(r-b>.005&&l>.20)?0:1;continue}
    wet[i]=(b-r>.025&&mx-mn>.05)||(l<.16&&b>=r-.01)||(b-r>.0&&g-r>.04)?1:0}
   /* majority filter, then drop tiny wet specks that are not part of a real body of water */
   const sm=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let a=0,c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=n||xx>=n)continue;a+=wet[yy*n+xx];c++}sm[y*n+x]=a/c>=.5?1:0}

@@ -164,7 +164,11 @@ with sync_playwright() as p:
     hint_gl = pg.evaluate("() => document.querySelector('#hint').classList.contains('gl')")
     check(hint_gl, "#hint retains .gl Liquid Glass class")
 
-    # Single-tap landmark
+    # Single-tap landmark (wait for labels to project after Fantasy->Real switch)
+    pg.wait_for_function("""() => [...document.querySelectorAll('#labels .lb:not(.hid):not(.area) button')].some(b => {
+      const r = b.getBoundingClientRect();
+      return r.width > 10 && r.left > 20 && r.right < innerWidth - 60 && r.top > 180 && r.bottom < innerHeight - 180;
+    })""", timeout=5000)
     lbl_t = pg.evaluate("""() => {
       for (const b of document.querySelectorAll('#labels .lb:not(.hid):not(.area) button')) {
         const r = b.getBoundingClientRect();
@@ -196,13 +200,17 @@ with sync_playwright() as p:
     pg.click("#jourX")
     pg.wait_for_timeout(200)
 
-    # View switches + Boulders penguins + persistence
-    for vid in ["dxb", "abu", "capetown", "winelands", "boulders"]:
+    # View switches + Dubai Marina Paper reclaimed-land check + Boulders penguins + persistence
+    for vid in ["dxb", "marina", "abu", "capetown", "winelands", "boulders"]:
         pg.evaluate(f"_atlas.go('{vid}')")
         pg.wait_for_function("() => window._atlas && _atlas.ready()", timeout=25000)
+        if vid == "marina":
+            pg.evaluate("_atlas.style(2)")
         pg.wait_for_timeout(300)
         rv = sample_pixels(pg)
-        check(rv["lit"] >= 12, f"View {vid} renders non-black ({rv['lit']}/25)")
+        check(rv["lit"] >= 12, f"View {vid}{' (Paper)' if vid == 'marina' else ''} renders non-black ({rv['lit']}/25)")
+        if vid == "marina":
+            pg.evaluate("_atlas.style(0)")
     ls_p = pg.evaluate("() => ({ ls: localStorage.getItem('atlas-place'), hash: location.hash })")
     check(ls_p["ls"] == "boulders" and ls_p["hash"] == "#boulders", f"Place persisted ({ls_p})")
     check(len(errs) == 0, f"0 console/page errors across Gate 3 (errs={errs[:2]})")
