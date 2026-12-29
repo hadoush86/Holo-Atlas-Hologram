@@ -3,6 +3,7 @@
 Holo Atlas pin names: a name may wait when it would overlap another, but every one must show once its pin is chosen or the map
 is zoomed in on it, and none may sit under the hint. Also checks that each place's heading matches its button.
 Run: python3 -u tests/names.py [webkit|chromium] [screenshot_dir]
+NAMES_PART=1/3 checks every third place, so the parts can run side by side.
 """
 import http.server, socketserver, threading, os, sys
 from playwright.sync_api import sync_playwright
@@ -16,6 +17,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 class S(socketserver.ThreadingTCPServer): daemon_threads = True
 srv = S(("127.0.0.1", 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start()
 fails = []
+PART, OF = map(int, os.environ.get("NAMES_PART", "1/1").split("/"))
 def check(ok, m):
     print(("  PASS " if ok else "  FAIL ") + m)
     if not ok: fails.append(m)
@@ -29,7 +31,7 @@ with sync_playwright() as p:
     pg.add_init_script("localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-tod','day')")
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html?debug&fast#sey", wait_until="domcontentloaded")
     pg.wait_for_function("() => window._atlas && _atlas.ready()")
-    for v in pg.evaluate("() => ATLAS.views.map(v => [v.id, v.nav, v.name])"):
+    for v in pg.evaluate("() => ATLAS.views.map(v => [v.id, v.nav, v.name])")[PART - 1::OF]:
         id, nav, name = v
         check(nav in name or id == "sey", f"{id}: button '{nav}', heading '{name}'")
         pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id)

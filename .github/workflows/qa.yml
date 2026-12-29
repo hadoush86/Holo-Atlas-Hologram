@@ -56,6 +56,10 @@ jobs:
     name: Every pin name
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,4 +70,6 @@ jobs:
           python3 -m pip install playwright
           python3 -m playwright install --with-deps webkit
       - name: Check every pin name can be seen
+        env:
+          NAMES_PART: ${{ matrix.part }}
         run: python3 -u tests/names.py webkit
