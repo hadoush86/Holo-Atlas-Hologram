@@ -60,14 +60,18 @@ def wait_live(pg, place, limit=100):
         print("    " + str(e).split("\n")[0][:200])
         return None
 
-def settle(pg, limit=25):
+# Victoria's two pins are 70 m apart on a 5 km map: from the opening view only one name fits, and the other shows when its pin is chosen
+ONE_FITS = {"victoria"}
+def need(id, st): return max(1, min(1 if id in ONE_FITS else 2, st["marks"]))
+
+def settle(pg, id, limit=25):
     """the camera is still gliding in when a place comes up, and labels are spaced again as it moves: at under one drawn frame
     a second (software drawing) that takes a few seconds, so read the labels until enough show; the time taken is reported"""
     t0 = time.time()
     while True:
         pg.wait_for_timeout(1000)
         st = pg.evaluate(STATE); st["after"] = round(time.time() - t0, 1)
-        if st["shown"] >= max(1, min(2, st["marks"])) or time.time() - t0 > limit: return st
+        if st["shown"] >= need(id, st) or time.time() - t0 > limit: return st
 
 def main():
     with sync_playwright() as p:
@@ -101,11 +105,18 @@ def main():
             s = wait_live(pg, id)
             if s is None:
                 check(False, f"{id} finished"); print("\n".join(log[-12:])); b.close(); b, pg, log = session(p, "sey"); wait_live(pg, "sey"); continue
-            st = settle(pg)
-            check(st["shown"] >= max(1, min(2, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing after {st['after']} s more, {st['hid']} held back, fps {st['fps']}")
+            st = settle(pg, id)
+            check(st["shown"] >= need(id, st), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing after {st['after']} s more, {st['hid']} held back, fps {st['fps']}")
             check(not st["on"] and st["load"] == "" and "Loading" not in st["sr"], f"{id}: loading message cleared (text {st['load']!r}, spoken {st['sr']!r})")
+            if id in ONE_FITS:
+                for i in range(st["marks"]):
+                    pg.evaluate("i => _atlas.focus(i)", i)
+                    try: pg.wait_for_function("i => { const e = document.querySelectorAll('#labels .lb:not(.area)')[i]; return !e.classList.contains('hid') && +getComputedStyle(e).opacity > .5 }", arg=i, timeout=40000); ok = True
+                    except Exception: ok = False
+                    check(ok, f"{id}: pin {i + 1} shows its name when chosen")
+                pg.evaluate("() => _atlas.unfocus()")
             if SHOT_DIR:
-                try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=30000)
+                try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=6000)
                 except Exception as e: print("    no picture", str(e)[:100])
         print(f"=== {ENGINE}: looks, creatures and controls ===")
         # a look picked just before changing place is kept (it used to be lost, leaving Fantasy behind)
