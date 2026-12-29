@@ -27,3 +27,28 @@ jobs:
           python3 -m playwright install --with-deps webkit
       - name: Run Playwright WebKit E2E Matrix (R1 + R2 + R3)
         run: npm run test:e2e
+  places:
+    name: Every place at desktop size
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright browser
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Open all 22 places
+        run: python3 -u tests/places.py ${{ matrix.engine }} shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: places-${{ matrix.engine }}
+          path: shots
+          retention-days: 7

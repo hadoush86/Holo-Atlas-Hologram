@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""
+Holo Atlas desktop place test: opens every place at desktop size with the rise-up animation running,
+the way a visitor sees it, and checks that each one finishes, shows its pins and clears its loading message.
+Run: python3 -u tests/places.py [chromium|webkit] [screenshot_dir] [place,place,...]
+"""
+import http.server, socketserver, threading, os, sys, time
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENGINE = sys.argv[1] if len(sys.argv) > 1 else "chromium"
+SHOT_DIR = sys.argv[2] if len(sys.argv) > 2 else None
+ONLY = sys.argv[3].split(",") if len(sys.argv) > 3 else None
+if SHOT_DIR: os.makedirs(SHOT_DIR, exist_ok=True)
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw): super().__init__(*a, directory=ROOT, **kw)
+    def log_message(self, *a): pass
+class Srv(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+srv = Srv(("127.0.0.1", 0), Quiet)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+port = srv.server_address[1]
+
+failures = []
+def check(cond, msg):
+    print(("  PASS " if cond else "  FAIL ") + msg)
+    if not cond: failures.append(msg)
+
+INIT = """localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-tod','day');
+(()=>{const f=window.fetch;window.fetch=(u,o)=>{const n=String(u&&u.url||u),t=performance.now();return f(u,o).then(r=>{if(/data\\//.test(n))console.log('[load] '+n+' '+Math.round(performance.now()-t)+' ms');return r})}})();"""
+
+STATE = """() => { const v = e => { const c = getComputedStyle(e); return +c.opacity > .5 && !e.classList.contains('hid') };
+  const l = [...document.querySelectorAll('#labels .lb:not(.area)')];
+  return { live: _atlas.ready(), mode: _atlas.P.mode, t: +(_atlas.P.t||0).toFixed(2), marks: l.length, shown: l.filter(v).length,
+    hid: l.filter(e => e.classList.contains('hid')).length, load: document.querySelector('#load').textContent, on: document.querySelector('#load').classList.contains('on'),
+    boot: document.querySelector('#boot').classList.contains('gone'), sr: document.querySelector('#srLive').textContent, fps: +(_atlas.fps()||0).toFixed(1) } }"""
+
+def session(p, place, qs="?debug", init="", size=(1920, 959)):
+    b = getattr(p, ENGINE).launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else [])
+    pg = b.new_context(viewport={"width": size[0], "height": size[1]}).new_page()
+    pg.add_init_script(INIT + init)
+    log = []
+    pg.on("pageerror", lambda e: (log.append("PAGEERR " + str(e)), print("    PAGEERR " + str(e)[:600])))
+    pg.on("console", lambda m: log.append(m.type + " " + m.text) if m.type in ("error", "warning") or "[load]" in m.text else None)
+    pg.on("requestfailed", lambda r: print("    request failed " + r.url + " " + str(r.failure)))
+    pg.on("crash", lambda *a: print("    PAGE CRASHED"))
+    pg.set_default_timeout(100000)
+    pg.goto(f"http://127.0.0.1:{port}/index.html{qs}#{place}", wait_until="domcontentloaded")
+    return b, pg, log
+
+def wait_live(pg, place, limit=100):
+    """seconds until the place is up, or None"""
+    t0 = time.time()
+    try:
+        pg.wait_for_function("id => window._atlas && _atlas.ready() && location.hash === '#' + id", arg=place, timeout=limit * 1000)
+        return round(time.time() - t0, 1)
+    except Exception as e:
+        print("    " + str(e).split("\n")[0][:200])
+        return None
+
+def main():
+    with sync_playwright() as p:
+        print(f"=== {ENGINE}: Marina & Palm opened from a link ===")
+        b, pg, log = session(p, "marina")
+        s = wait_live(pg, "marina")
+        check(s is not None, f"Marina & Palm opens from its own link ({s} s)")
+        try: print("   ", pg.evaluate(STATE))
+        except Exception as e: print("    state failed", str(e)[:200])
+        if s is None: print("\n".join(log[-20:]))
+        try:
+            if SHOT_DIR: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_marina_link.png"), timeout=30000)
+        except Exception as e: print("    no picture", str(e)[:100])
+        b.close()
+
+        print(f"=== {ENGINE}: every place at desktop size ===")
+        b, pg, log = session(p, "sey")
+        print("    first place", wait_live(pg, "sey"))
+        ids = ONLY or pg.evaluate("() => ATLAS.views.map(v => v.id)")
+        for id in ids:
+            pg.evaluate("id => { _atlas.go(id) }", id)
+            s = wait_live(pg, id)
+            if s is None:
+                check(False, f"{id} finished"); print("\n".join(log[-12:])); b.close(); b, pg, log = session(p, "sey"); wait_live(pg, "sey"); continue
+            pg.wait_for_timeout(1200)
+            st = pg.evaluate(STATE)
+            check(st["shown"] >= max(1, min(3, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing, {st['hid']} held back, fps {st['fps']}")
+            check(not st["on"] and st["load"] == "" and "Loading" not in st["sr"], f"{id}: loading message cleared (text {st['load']!r}, spoken {st['sr']!r})")
+            if SHOT_DIR:
+                try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=30000)
+                except Exception as e: print("    no picture", str(e)[:100])
+        errs = [l for l in log if l.startswith(("PAGEERR", "error"))]
+        check(not errs, f"No errors while visiting every place ({errs[:3]})")
+        b.close()
+
+main()
+print(f"\n=== {ENGINE} PLACES SUMMARY: {len(failures)} failures ===")
+for f in failures: print("  - " + f)
+sys.exit(1 if failures else 0)
