@@ -1007,7 +1007,7 @@ $('#help').onclick=()=>coach(true);
 const used={};function seen(k){used[k]=1;const h=$('#hint');if(h&&h.dataset.k==k)nextHint()}
 const HINTS=[['orbit','Drag to turn the model'],['zoom','Pinch to zoom in for detail'],['tap','Tap a label to learn more']];let hi=-1;
 function hintsOn(){hi=-1;nextHint()}
-function nextHint(){const h=$('#hint');do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
+function nextHint(){const h=$('#hint');hudT=-9;lblSig='';/* names keep clear of the hint */do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
 /* ---------- sound ---------- */
 let ac=null,snd=true;try{snd=localStorage.getItem(A.key+'-snd')!=='0'}catch(e){}
 const sb=$('#snd');const sndUI=()=>{sb.setAttribute('aria-pressed',snd);sb.setAttribute('aria-label',snd?'Sound on':'Sound off')};sndUI();
@@ -1019,6 +1019,8 @@ function whoosh(){if(!ac||!snd||ac.state!='running')return;const t=ac.currentTim
  o.connect(f).connect(g).connect(ac.destination);o.start(t);o.stop(t+2.7);[0,1,2,3,4].forEach(i=>setTimeout(()=>ping(880*[1,1.5,1.25,2,1.5][i]),1100+i*170))}
 
 /* ---------- unfold → projection ---------- */
+/* the opening message goes for good, from the page as well as from sight, so nothing reads it out later */
+function bootDone(){const b=$('#boot');b.classList.add('gone');setTimeout(()=>{b.textContent='';b.hidden=true},900)}
 const P={mode:"cover",t:0};if(A.debug)window._P=P;let opened=null,busy=false;
 const isOpen=()=>{const w=innerWidth,h=innerHeight,mn=Math.min(w,h),mx=Math.max(w,h);let seg=false;try{seg=matchMedia('(horizontal-viewport-segments: 2)').matches}catch(e){}return seg||mn>=600||(mn/mx>.66&&mn>=520)};
 let reduceFast=0;function startPop(){P.mode='pop';P.t=reduce||reduceFast?3.55:0;whoosh();lbEls.forEach(e=>e.style.opacity=0)}
@@ -1058,7 +1060,7 @@ let pend=null;
 async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)return;busy=true;pend=null;const prevId=cur;const first=!cur;cur=id;if(!first)document.body.classList.add('switching');hud(id);if(act)unfocus();
  const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading '+V(id).name+'…';ld.classList.add('on');announce('Loading '+V(id).name);
  let data;try{const [d]=await Promise.all([load(id),new Promise(r=>{if(first||!(P.mode=='pop'||P.mode=='live'))r();else collapse(r)})]);data=d}
- catch(e){console.error(e);document.body.classList.remove('switching');if(first)$('#boot').classList.add('gone');ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
+ catch(e){console.error(e);document.body.classList.remove('switching');if(first)bootDone();ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
  ld.classList.remove('on','err');ld.removeAttribute('role');ld.textContent='';
  try{localStorage.setItem(A.key+'-place',id);history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(_){}
  if(act)root.remove(act.g);act=data;root.add(act.g);TM.uImg.value=act.tex;TM.uAlb.value=V(id).alb||.7;if(act.deep){TM.uDeep.value.copy(act.deep);TM.uWL.value.set(act.wl[0],act.wl[1])}{const g=G(id).id,P={sey:[0x6ff2e2,0x14b4d2,0x1a62b0,1,1,.45,0],dxb:[0x82d6dc,0x2a9ec2,0x1d6c9e,.7,.5,.35,.42],abu:[0x88d8da,0x2ca4c2,0x1c6e9c,.75,.55,.35,.45],cape:[0x4fae9f,0x24788a,0x1d5a7e,.35,.18,.8,.22]}[g]||[0x5ee8dc,0x0e9cc4,0x0a3a78,.7,.6,.5,0];WG.uShal.value.set(P[0]);WG.uMid.value.set(P[1]);WG.uDeep2.value.set(P[2]);WG.uClear.value=P[3];WG.uCaus.value=P[4];WG.uFoam.value=P[5];WG.uFloor.value=P[6]}TM.uLights.value=act.lights||act.tex;TM.uHasL.value=act.lights?1:0;TM.uWater.value=act.mask;waterMat.uniforms.uImg.value=act.tex;waterMat.uniforms.uMask.value=act.mask;
@@ -1131,7 +1133,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  runWatchdog(now);
  if(act&&P.mode!='cover'&&P.mode!='off'&&performance.now()>=lblFreezeUntil){
   const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
-  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}
+  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#hint.on'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}
   const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;
   if(!sig||sig!==lblSig){lblSig=sig;
    const ey=U.uExag.value/(act.ex||1),L=[];
@@ -1164,8 +1166,8 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
     if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}}}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
- window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
+ window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),pins:()=>marks,cam:des,jump:()=>{cam_.az=des.az;cam_.el=des.el;cam_.dist=des.dist;cam_.tgt.copy(des.tgt)},H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
  if(/[?&]fast/.test(location.search))reduceFast=1}
-resize();go(A.start||A.views[0].id).catch(e=>{/* never leave the opening screen up */console.error(e);busy=false;const ld=$('#load');ld.classList.add('on','err');ld.setAttribute('role','alert');ld.innerHTML='<span>The map could not start.</span><button class="retry" type="button">Reload</button>';ld.querySelector('.retry').onclick=()=>location.reload()}).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
+resize();go(A.start||A.views[0].id).catch(e=>{/* never leave the opening screen up */console.error(e);busy=false;const ld=$('#load');ld.classList.add('on','err');ld.setAttribute('role','alert');ld.innerHTML='<span>The map could not start.</span><button class="retry" type="button">Reload</button>';ld.querySelector('.retry').onclick=()=>location.reload()}).then(()=>{resize();setTimeout(()=>bootDone(),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});
 })();
