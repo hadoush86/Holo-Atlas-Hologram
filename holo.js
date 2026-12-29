@@ -23,11 +23,11 @@ const coarse=matchMedia('(pointer: coarse)').matches;
 const reduceQ=matchMedia('(prefers-reduced-motion: reduce)');
 /* settings, persisted under <key>-holo* (v3 keys: the old ones described other modes) */
 const S={mode:get('m3','window'),fold:get('fold','flat'),hinge:+get('hinge',110),
- track:get('trk3','1')==='1',fx:get('fx','1')==='1',pxmm:+get('pxmm3',coarse?5.6:3.78),gain:+get('gain',1.25)};
+ track:get('trk3','1')==='1',fx:get('fx','1')==='1',pxmm:+get('pxmm3',coarse?5.6:3.78),gain:+get('gain2',1.75)};
 if(S.mode=='stage')S.mode='table';
 if(!['window','table','pyramid'].includes(S.mode))S.mode='window';
 if(!['flat','half'].includes(S.fold))S.fold='flat';
-if(!(S.hinge>=60&&S.hinge<=180))S.hinge=110;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?5.6:3.78;if(!(S.gain>=.4&&S.gain<=2.5))S.gain=1.25;
+if(!(S.hinge>=60&&S.hinge<=180))S.hinge=110;if(!(S.pxmm>=2&&S.pxmm<=12))S.pxmm=coarse?5.6:3.78;if(!(S.gain>=.4&&S.gain<=3.0))S.gain=1.75;
 {const kd=+get('kd',1);if(window.FaceTrack&&kd>.3&&kd<3)FaceTrack.kd=kd}
 const Dnom=coarse?320:550;   /* assumed eye distance (mm) when the camera is not used */
 HO.dk={obj:1,fres:1,pass:1};let dbg=null,dirty=0,views=[],fxA=0;HO.S=S;
@@ -83,8 +83,8 @@ const vc=[0,1,2,3].map(()=>new T.PerspectiveCamera(38,1,.05,400));
 /* ---------- gyroscope: where the eye is relative to the screen, from how the phone has turned ----------
    deviceorientation angles are in the phone's natural (portrait) frame whatever the screen does, so the
    relative rotation is computed in that frame and then turned by the screen's rotation (portrait, either
-   landscape, upside down). The eye starts straight in front; the reference drifts slowly (about 8 s) to
-   whatever way the phone is being held, so a new grip becomes the new centre. */
+   landscape, upside down). The eye starts straight in front; the reference drifts slowly (about 20 s) to
+   whatever way the phone is being held, so a new grip becomes the new centre without washing out tilt. */
 const G={q:new T.Quaternion(),q0:new T.Quaternion(),t:-1e9,has:0,tx:0,ty:0,n:0};
 const XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),_qx=new T.Quaternion(),_qy=new T.Quaternion(),_qr=new T.Quaternion(),_gv=new V3();
 function scrAngle(){let o=typeof window.orientation=='number'?window.orientation:(screen.orientation&&screen.orientation.angle)||0;return((o%360)+360)%360}
@@ -95,9 +95,9 @@ function onOri(ev){
  if(!G.has||now-G.t>5000){G.q0.copy(G.q);G.has=1}
  const dt=Math.min(.25,Math.max(0,(now-G.t)/1000));G.t=now;G.n++;
  _qr.copy(G.q).invert().multiply(G.q0);_gv.set(0,0,1).applyQuaternion(_qr);
- const o=scrAngle()*d,co=Math.cos(o),so=Math.sin(o),sx=_gv.x*co-_gv.y*so,sy=_gv.x*so+_gv.y*co,sz=Math.max(.25,_gv.z);
- G.tx=clamp(sx/sz,-1.2,1.2);G.ty=clamp(sy/sz,-1.2,1.2);
- G.q0.slerp(G.q,1-Math.exp(-dt/8))}
+ const o=scrAngle()*d,co=Math.cos(o),so=Math.sin(o),sx=_gv.x*co-_gv.y*so,sy=_gv.x*so+_gv.y*co,sz=Math.max(.22,_gv.z);
+ G.tx=clamp(sx/sz,-1.6,1.6);G.ty=clamp(sy/sz,-1.6,1.6);
+ G.q0.slerp(G.q,1-Math.exp(-dt/20))}
 addEventListener('deviceorientation',onOri);
 G.live=now=>now-G.t<900&&G.n>2;
 HO.gyro=G;
@@ -107,11 +107,11 @@ let ex=0,ey=0,eD=Dnom,src='sway';
 function eye(now,dt,flat){
  const FT=window.FaceTrack,Dd=flat?380:Dnom;let tx=0,ty=0,D=Dd,s,r=3;
  if(dbg){tx=dbg.x;ty=dbg.y;D=dbg.z;s='debug';r=1e3}
- else if(H.drag){tx=H.tx*.8;ty=H.ty*.8;s='drag';r=14}
- else if(!flat&&S.track&&FT&&FT.ok&&FT.ok()){tx=clamp(FT.ax*S.gain,-1.3,1.3);ty=clamp(FT.ay*S.gain,-1.3,1.3);D=clamp(FT.mm,150,1200);s='face';r=18}
- else if(G.live(now)){tx=G.tx*S.gain;ty=G.ty*S.gain;s='tilt';r=16}
- else if(now-H.hov<2500){tx=H.tx*.75;ty=H.ty*.6;s='mouse';r=10}
- else if(!reduceQ.matches){const t=now/1000;tx=Math.sin(t*.45)*.32;ty=Math.sin(t*.31+.8)*.16;s='sway';r=2}
+ else if(H.drag){tx=H.tx*1.15;ty=H.ty*1.15;s='drag';r=16}
+ else if(!flat&&S.track&&FT&&FT.ok&&FT.ok()){tx=clamp(FT.ax*S.gain,-1.6,1.6);ty=clamp(FT.ay*S.gain,-1.6,1.6);D=clamp(FT.mm,150,1200);s='face';r=20}
+ else if(G.live(now)){tx=clamp(G.tx*S.gain,-1.6,1.6);ty=clamp(G.ty*S.gain,-1.6,1.6);s='tilt';r=18}
+ else if(now-H.hov<2500){tx=H.tx*1.0;ty=H.ty*.8;s='mouse';r=12}
+ else if(!reduceQ.matches){const t=now/1000;tx=Math.sin(t*.55)*.45;ty=Math.sin(t*.37+.8)*.22;s='sway';r=2.5}
  else s='still';
  const k=1-Math.exp(-dt*r);ex+=(tx-ex)*k;ey+=(ty-ey)*k;eD+=(D-eD)*Math.min(1,k*1.5);src=s;
  return{dx:ex,dy:ey,D:eD,src:s}}
@@ -147,31 +147,47 @@ floor.position.y=-.0015;floor.renderOrder=-1;
 const back=add(new T.Mesh(new T.PlaneGeometry(60,24).translate(0,12,0),addM(`varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  `uniform vec3 uC;uniform float uA;varying vec2 vP;${Lf}
  void main(){float g=max(L(vP.x*.5),L(vP.y*.5));float f=exp(-vP.y*.12)*exp(-abs(vP.x)*.05);gl_FragColor=vec4(uC,g*f*.16*(.35+.65*uA)+exp(-vP.y*3.)*.04);}`)));
-/* light column rising from the projector base, and dust drifting in the light */
-const col=add(new T.Mesh(new T.CylinderGeometry(3.28,3.04,3.4,96,1,true).translate(0,1.7,0),addM(`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+/* light column rising from the projector base, projector cone + rings, and dust drifting in the light */
+const col=add(new T.Mesh(new T.CylinderGeometry(3.32,3.05,3.5,96,1,true).translate(0,1.75,0),addM(`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  `uniform vec3 uC;uniform float uT,uA;varying vec2 vU;float h(float x){return fract(sin(x*127.1)*43758.5);}
- void main(){float a=vU.x*140.,s=h(floor(a));float w=smoothstep(.5,0.,abs(fract(a)-.5));float rise=fract(vU.y*1.3-uT*(.05+.1*s)+s*3.);
- float st=smoothstep(0.,.25,rise)*smoothstep(1.,.55,rise)*step(.62,s)*w;float b=pow(1.-vU.y,2.4);gl_FragColor=vec4(uC,(b*.045+st*b*.11)*uA);}`)));
-const dust=(()=>{const n=coarse?260:420,P=new Float32Array(n*3),R=new Float32Array(n);
- for(let i=0;i<n;i++){const r=3*Math.sqrt(Math.random()),a=Math.random()*PI*2;P[i*3]=Math.cos(a)*r;P[i*3+1]=Math.random()*3.2;P[i*3+2]=Math.sin(a)*r;R[i]=Math.random()}
+ void main(){float a=vU.x*140.,s=h(floor(a));float w=smoothstep(.5,0.,abs(fract(a)-.5));float rise=fract(vU.y*1.35-uT*(.07+.12*s)+s*3.);
+ float st=smoothstep(0.,.25,rise)*smoothstep(1.,.55,rise)*step(.56,s)*w;float b=pow(1.-vU.y,2.0);
+ float scan=exp(-pow((fract(vU.y*.7-uT*.16)-.5)*14.,2.))*.22;
+ gl_FragColor=vec4(uC,(b*.085+st*b*.18+scan*b)*uA);}`)));
+const proj=add(new T.Mesh(new T.CylinderGeometry(3.16,1.25,1.55,80,1,true).translate(0,-.96,0),addM(`varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ `uniform vec3 uC;uniform float uT,uA;varying vec2 vU;
+ void main(){float a=vU.x*96.,ray=.45+.55*sin(a*6.283+uT*.9)*sin(a*2.1-uT*.5);
+ float ring=exp(-pow((fract(vU.y*3.-uT*.45)-.5)*10.,2.))*.35;
+ float fade=smoothstep(0.,.35,vU.y)*smoothstep(1.,.7,vU.y);
+ gl_FragColor=vec4(uC,(fade*(.14+.12*ray)+ring*fade)*uA);}`)));
+const emitter=add(new T.Mesh(new T.PlaneGeometry(8.2,8.2).rotateX(-PI/2).translate(0,-.42,0),addM(`varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ `uniform vec3 uC;uniform float uT,uA;varying vec2 vP;
+ void main(){float r=length(vP),a=atan(vP.y,vP.x);
+ float r1=exp(-abs(r-3.18)*12.)*.85,r2=exp(-abs(r-3.55)*16.)*.45;
+ float pulse=exp(-abs(r-fract(uT*.28)*4.1)*9.)*.45*step(r,4.0);
+ float sw=pow(fract(a/6.2832-uT*.12),10.)*step(r,3.8)*smoothstep(2.2,3.1,r)*.45;
+ float ticks=step(.6,fract(a/6.2832*72.))*exp(-abs(r-3.36)*26.)*.55;
+ gl_FragColor=vec4(uC,(r1+r2+pulse+sw+ticks)*uA);}`)));
+const dust=(()=>{const n=coarse?220:420,P=new Float32Array(n*3),R=new Float32Array(n);
+ for(let i=0;i<n;i++){const r=3.15*Math.sqrt(Math.random()),a=Math.random()*PI*2;P[i*3]=Math.cos(a)*r;P[i*3+1]=Math.random()*3.4;P[i*3+2]=Math.sin(a)*r;R[i]=Math.random()}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('aR',new T.BufferAttribute(R,1));
  return add(new T.Points(g,addM(`uniform float uT,uA,uVH,uM;attribute float aR;varying float vA;
- void main(){vec3 p=position;float t=uT*uM;p.y=mod(p.y+t*(.035+.07*aR),3.2);p.x+=sin(t*.3+aR*40.)*.12;p.z+=cos(t*.25+aR*31.)*.12;
+ void main(){vec3 p=position;float t=uT*uM;p.y=mod(p.y+t*(.045+.09*aR),3.4);p.x+=sin(t*.35+aR*40.)*.14;p.z+=cos(t*.28+aR*31.)*.14;
  vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float py=length(vec2(projectionMatrix[1][0],projectionMatrix[1][1]));
- gl_PointSize=clamp(uVH*py*.5*(.014+.018*aR)/max(-mv.z,.01),1.,9.);
- vA=uA*smoothstep(0.,.35,p.y)*smoothstep(3.2,2.,p.y)*(.3+.7*(.5+.5*sin(t*(1.+aR*2.)+aR*50.)));}`,
- `uniform vec3 uC;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uC,smoothstep(.5,0.,d)*vA*.85);}`,{uVH:VH,uM:{value:1}})))})();
+ gl_PointSize=clamp(uVH*py*.5*(.016+.022*aR)/max(-mv.z,.01),1.5,10.);
+ vA=uA*smoothstep(0.,.35,p.y)*smoothstep(3.4,2.,p.y)*(.35+.65*(.5+.5*sin(t*(1.2+aR*2.)+aR*50.)));}`,
+ `uniform vec3 uC;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uC,smoothstep(.5,0.,d)*vA*.95);}`,{uVH:VH,uM:{value:1}})))})();
 
-/* Fresnel edge glow on buildings and terrain: appended to every standard material's shader, driven by one uniform */
+/* Zero-FBO hologram shader FX: Fresnel rim + rising holographic scan-wave + micro-scanline shimmer on every standard material */
 const HFX={value:0};
-function wrap(m){if(!m||m._hfx||!m.isMeshStandardMaterial)return;m._hfx=1;const ob=m.onBeforeCompile,key=(ob?ob.toString():'')+'|hfx';
- m.onBeforeCompile=function(s,r){if(ob)ob.call(this,s,r);s.uniforms.uHFx=HFX;s.uniforms.uHFxC=HC;
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uHFx;uniform vec3 uHFxC;')
-   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uHFx>0.){float hf=1.-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=uHFxC*hf*hf*hf*uHFx;}')};
+function wrap(m){if(!m||m._hfx||!m.isMeshStandardMaterial)return;m._hfx=1;const ob=m.onBeforeCompile,key=(ob?ob.toString():'')+'|hfx2';
+ m.onBeforeCompile=function(s,r){if(ob)ob.call(this,s,r);s.uniforms.uHFx=HFX;s.uniforms.uHFxC=HC;s.uniforms.uHFxT=TU;
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uHFx,uHFxT;uniform vec3 uHFxC;')
+   .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uHFx>0.){float hf=1.-abs(dot(normalize(normal),normalize(vViewPosition)));float hsc=.5+.5*sin(gl_FragCoord.y*1.5-uHFxT*3.5);float hsw=exp(-pow((fract(gl_FragCoord.y/260.-uHFxT*.18)-.5)*9.,2.));totalEmissiveRadiance+=uHFxC*(pow(hf,2.3)*1.2+hsw*.24+hsc*.045)*uHFx;}')};
  m.customProgramCacheKey=()=>key;m.needsUpdate=true}
 let wrapT=-9;function wrapAll(){scene.traverse(o=>{if(!o.material||o===floor)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(wrap)})}
 
-/* post pass: scanlines, interference shimmer, chromatic fringe, flicker and a cyan light wash */
+/* post pass: optional when ?bloom composer is enabled */
 let fxPass=null;
 if(comp&&T.ShaderPass){fxPass=new T.ShaderPass({uniforms:{tDiffuse:{value:null},uT:TU,uA:{value:0},uPR:{value:1},uR:{value:0},uC:HC},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -187,7 +203,7 @@ if(comp&&T.ShaderPass){fxPass=new T.ShaderPass({uniforms:{tDiffuse:{value:null},
  fxPass.enabled=false;comp.insertPass(fxPass,Math.max(1,comp.passes.length-1))}
 
 /* ---------- multi-view rendering: every segment into the composer's first target, with scissor ---------- */
-const VOID=new T.Color(0);let bgKeep=null;
+const VOID=new T.Color(0x02060d);let bgKeep=null;
 function drawViews(target){
  const W=innerWidth,Hh=innerHeight,tw=target?target.width:renderer.domElement.width,th=target?target.height:renderer.domElement.height,sx=tw/W,sy=th/Hh;
  const ac=renderer.autoClear,sa=renderer.shadowMap.autoUpdate,pyr=S.mode=='pyramid';
@@ -212,16 +228,17 @@ const _R=new V3(),_U=new V3(),_N=new V3(),_S=new V3(),_e=new V3(),_a=new V3(),_b
 HO.frame=function(now,dt){
  const k=1-Math.exp(-dt*5),red=reduceQ.matches;
  H.amt=(H.amt||0)+((H.on?1:0)-(H.amt||0))*(red?1:1-Math.exp(-dt*6));if(!H.on&&H.amt<.01)H.amt=0;
- const sty=U.uStyle.value,soft=sty>1.5&&sty!=3?.45:1;
+ const sty=U.uStyle.value,soft=sty>1.5&&sty!=3?.55:1;
  fxA+=((H.on&&S.fx?1:0)-fxA)*(red?1:k);if(fxA<.002)fxA=0;
- FA.value=fxA*soft*HO.dk.obj;HFX.value=fxA*soft*.55*HO.dk.fres;dust.material.uniforms.uM.value=red?0:1;VH.value=renderer.domElement.height;
- col.visible=dust.visible=fxA>0&&S.mode=='table';
+ FA.value=fxA*soft*HO.dk.obj;HFX.value=fxA*soft*.85*HO.dk.fres;dust.material.uniforms.uM.value=red?0:1;VH.value=renderer.domElement.height;
+ const showRig=fxA>0&&S.mode!='pyramid';
+ col.visible=dust.visible=proj.visible=emitter.visible=showRig;
  if(fxPass){fxPass.enabled=fxA>0&&HO.dk.pass>0;fxPass.uniforms.uA.value=fxA*soft*(S.mode=='pyramid'?.4:1);fxPass.uniforms.uPR.value=renderer.getPixelRatio();fxPass.uniforms.uR.value=red?1:0}
  if(fxA>0&&now-wrapT>1500){wrapT=now;wrapAll()}
- /* a hologram lives in the dark: black void instead of the sky while it is on */
+ /* a hologram lives in the dark: deep obsidian void instead of the sky while it is on */
  if(H.on){if(scene.background!==VOID){bgKeep=scene.background;scene.background=VOID}}else if(scene.background===VOID){scene.background=bgKeep;bgKeep=null}
  H.orbit=H.on&&S.mode!='window'?1:0;
- const B=document.body,md=H.on?S.mode:'';B.classList.toggle('holo-win',md=='window');B.classList.toggle('holo-table',md=='table');B.classList.toggle('holo-pyr',md=='pyramid');B.classList.toggle('holo-half',md=='table'&&foldNow()=='half');
+ const B=document.body,md=H.on?S.mode:'';B.classList.toggle('holo-win',md=='window');B.classList.toggle('holo-table',md=='table');B.classList.toggle('holo-pyr',md=='pyramid');B.classList.toggle('holo-half',md=='table'&&foldNow()=='half');B.classList.toggle('holo-fx',!!(H.on&&S.fx&&S.mode!='pyramid'));
  views=[];floor.visible=back.visible=false;box.visible=false;HO.stageInfo=null;
  if(!H.on&&H.amt<.01){hingeLine(null);pyrUI(false);if(dirty){dirty=0;cam.updateProjectionMatrix()}return}
  if(H.on&&S.mode=='pyramid'){hingeLine(null);pyrUI(true);pyramid();return}
@@ -229,22 +246,21 @@ HO.frame=function(now,dt){
  if(H.on&&S.mode=='table'){const fl=foldNow()=='flat',e=eye(now,dt,fl);HO.eye=e;table_(e,fl);return}
  hingeLine(null);const e=eye(now,dt,false);HO.eye=e;windowMode(e)};
 
-/* 3D Window: the screen is the glass of a dark room; the map stands just behind it, its tallest parts
-   coming through the glass. The eye sits at its real distance in front of the screen (physical mm scaled
-   to world units through the screen's px/mm), so the room keeps still in space as you move. */
+/* 3D Window: the screen is the glass of a deep holographic chamber; the map floats across the glass plane so
+   tall peaks and towers physically pop OUT toward the viewer while the chamber recedes deep behind it. */
 function windowMode(e){
  cam.updateMatrixWorld();_R.setFromMatrixColumn(cam.matrixWorld,0);_U.setFromMatrixColumn(cam.matrixWorld,1);_N.setFromMatrixColumn(cam.matrixWorld,2);_q.copy(cam.quaternion);
- const d=cam_.dist,g=d*.12,tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
- _S.copy(cam.position).addScaledVector(_N,-(d-g));                      /* glass centre: just in front of the map's centre */
- const kw=2*ws/(W/S.pxmm),De=e.D*kw;                                    /* world units per physical mm; eye distance */
+ const d=cam_.dist,g=.45,tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
+ _S.copy(cam.position).addScaledVector(_N,-(d-g));                      /* glass plane right across the front of the map: peaks pop OUT, chamber recedes IN, map stays centered */
+ const kw=2*ws/(W/S.pxmm),De=clamp(e.D*kw,d*.75,d*1.12);                /* prevent telephoto flattening on narrow phone screens */
  _e.copy(_S).addScaledVector(_N,De).addScaledVector(_R,e.dx*De).addScaledVector(_U,e.dy*De);
- _e.lerp(cam.position,1-H.amt);                                         /* fades in from the orbit camera */
+ _e.lerp(cam.position,1-H.amt);                                         /* smooth glide from the orbit camera */
  _S.addScaledVector(_R,vo.x/W*2*ws).addScaledVector(_U,-vo.y/Hh*2*hs);  /* keep room for the open card */
  _a.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,-hs);_b.copy(_S).addScaledVector(_R,ws).addScaledVector(_U,-hs);_c.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,hs);
- const depth=Math.max(ws,hs)*1.5+g*2,eg=_t.subVectors(_e,_S).length();
- kooima(cam,_a,_b,_c,_e,Math.max(cam.near,(eg-g*3-2)*.5),eg+depth+60);dirty=1;
- const op=H.amt*(U.uStyle.value>1.5&&U.uStyle.value!=3?.75:1);
- box.visible=op>.01;if(box.visible){box.position.copy(_S);box.quaternion.copy(_q);box.scale.set(ws,hs,depth);box.material.uniforms.uS.value.copy(box.scale);box.material.uniforms.uA.value=op}}
+ const depth=Math.max(ws,hs)*1.75+2.5,eg=_t.subVectors(_e,_S).length();
+ kooima(cam,_a,_b,_c,_e,Math.max(cam.near,(eg-3.5)*.45),eg+depth+60);dirty=1;
+ const op=H.amt*(U.uStyle.value>1.5&&U.uStyle.value!=3?.8:1);
+ box.visible=op>.01;if(box.visible){box.position.copy(_S);box.quaternion.copy(_q);box.scale.set(ws,hs,depth);box.material.uniforms.uS.value.copy(box.scale);box.material.uniforms.uA.value=op*1.15}}
 
 /* Tabletop. Physical layout in mm (x right, y up from the floor screen, z toward the viewer), then mapped
    into the world so the map's centre sits on the floor screen's centre at a size that fills it. */
@@ -368,7 +384,26 @@ const css=document.createElement('style');css.textContent=`
 body.holo-win #hint,body.holo-table #hint{display:none!important}
 body.holo-win .vig,body.holo-table .vig,body.holo-pyr .vig{opacity:0}
 body.holo-pyr{background:#000}
-body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach{opacity:0!important;pointer-events:none!important}
+body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hint,body.holo-pyr #card,body.holo-pyr #fcam,body.holo-pyr #toast,body.holo-pyr #hunt,body.holo-pyr #coach,body.holo-pyr #holoBar{opacity:0!important;pointer-events:none!important}
+body.holo:not(.holo-pyr) #bottom,body.holo:not(.holo-pyr) #exag{opacity:0;pointer-events:none}
+body.holo:not(.holo-pyr) #bottom *{pointer-events:none}
+#holoFx{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .45s;
+ background:repeating-linear-gradient(0deg,rgba(127,233,255,.045) 0 1px,transparent 1px 3px);
+ box-shadow:inset 0 0 64px rgba(127,233,255,.16),inset 0 0 1px rgba(127,233,255,.35)}
+body.holo-fx #holoFx{opacity:1}
+@media (prefers-reduced-motion:reduce){#holoFx{background:none}}
+#holoBar{position:fixed;z-index:6;left:50%;bottom:calc(var(--sb) + 12px);transform:translate(-50%,16px);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:calc(100vw - 16px);opacity:0;pointer-events:none;transition:opacity .3s,transform .4s cubic-bezier(.3,1.35,.45,1)}
+#holoBar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+body.holoP-on #holoBar{opacity:0;pointer-events:none}
+#holoBar .hb-st{font:500 11.5px/1.2 Inter,sans-serif;letter-spacing:.03em;color:#bff6ff;padding:3px 10px;border-radius:12px;background:rgba(4,12,20,.72);box-shadow:inset 0 0 0 .5px rgba(127,233,255,.3);white-space:nowrap}
+#holoBar .hb-st:empty{display:none}
+#holoBar .hb-row{display:flex;align-items:center;gap:3px;padding:4px;border-radius:26px;background:rgba(6,14,22,.82);box-shadow:inset 0 1px .5px rgba(180,244,255,.42),inset 0 0 0 .5px rgba(127,233,255,.28),0 10px 28px rgba(0,0,0,.45)}
+#holoBar button{min-height:38px;padding:0 11px;border-radius:20px;font:500 12.5px/1 Inter,sans-serif;color:#cfe6ee;white-space:nowrap;text-shadow:none;transition:background .25s,color .25s}
+#holoBar button[aria-pressed=true]{background:linear-gradient(160deg,rgba(127,233,255,.42),rgba(127,233,255,.16));color:#fff;font-weight:600;box-shadow:inset 0 0 0 1px rgba(180,244,255,.7)}
+#holoBar .hb-sep{width:1px;height:20px;background:rgba(127,233,255,.22);margin:0 2px;flex:none}
+#holoBar .hb-ic{width:38px;padding:0;display:grid;place-items:center;font-size:15px}
+#holoBar .hb-off{color:#ffb4b4}
+@media (max-width:400px){#holoBar button{padding:0 9px;font-size:12px}#holoBar .hb-ic{width:34px}}
 #holoPyr{position:fixed;inset:0;z-index:8;pointer-events:none}
 #holoPyr .sq{position:absolute;border:1px dashed rgba(127,233,255,.35);border-radius:2px;box-sizing:border-box;transition:opacity .8s}
 #holoPyr .sq::after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(127,233,255,.5)}
@@ -381,13 +416,17 @@ body.holo-pyr #labels,body.holo-pyr #hud,body.holo-pyr #bottom,body.holo-pyr #hi
 @media (orientation:portrait){#holoPyr .pt{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 18px);padding:0 64px}}
 #holoPyr.dim .ex{opacity:.22}#holoPyr.dim .pt,#holoPyr.dim .sq{opacity:0}
 `;document.head.appendChild(css);
+const fxEl=document.createElement('div');fxEl.id='holoFx';fxEl.setAttribute('aria-hidden','true');document.body.appendChild(fxEl);
+const HB=document.createElement('div');HB.id='holoBar';HB.setAttribute('role','toolbar');HB.setAttribute('aria-label','Hologram controls');
+HB.innerHTML='<span class="hb-st" aria-live="polite"></span><div class="hb-row"><button data-m="window" aria-pressed="true">Window</button><button data-m="table">Tabletop</button><button data-m="pyramid">Pyramid</button><i class="hb-sep" aria-hidden="true"></i><button class="hb-ic re" aria-label="Recenter" title="Recenter">⌖</button><button class="hb-ic opt" aria-label="Hologram settings" title="Hologram settings">⚙</button><button class="hb-ic hb-off off" aria-label="Turn off hologram" title="Turn off hologram">×</button></div>';
+document.body.appendChild(HB);
 /* words for the device in hand: a laptop or desktop has no tilt sensor, a tablet is not a phone */
 const DEV=(()=>{const t=(navigator.maxTouchPoints||0)>0&&matchMedia('(pointer:coarse)').matches;if(!t)return'computer';return Math.min(screen.width,screen.height)>=700?'tablet':'phone'})(),MOB=DEV!='computer';
-const TIP=MOB?{window:`Hold the ${DEV} up about an arm’s length away, then move your head or tilt the ${DEV}. The map sits behind the glass and the tall parts come out of it.`,
+const TIP=MOB?{window:`Hold the ${DEV} up about an arm’s length away, then move your head or tilt the ${DEV}. The map floats across the glass so peaks pop out.`,
  flat:`Lay the ${DEV} flat with the bottom edge toward you and look down at it at about 45°. Tilt it or drag to walk round the map.`,
  half:'Stand the phone like a small laptop: the bottom half is the floor, the top half the back wall. Look into the corner.',
  pyramid:`Dark room, full brightness. Lay the ${DEV} flat and stand a clear pyramid point-down on the square, then look from the side.`}
- :{window:'Sit about an arm’s length from the screen. With the camera on, move your head; otherwise move the mouse or drag on the map. The map sits behind the glass and the tall parts come out of it.',
+ :{window:'Sit about an arm’s length from the screen. With the camera on, move your head; otherwise move the mouse or drag on the map. Peaks pop out through the glass.',
  flat:'Tabletop is made for a phone or tablet lying flat. On this screen, drag on the map to walk round it as if it stood on a table.',
  half:'Half-folded is for a foldable phone standing like a small laptop.',
  pyramid:'Dark room, full brightness. Stand a clear pyramid point-down on the square and look from the side. It works best on a phone or tablet lying flat.'};
@@ -405,16 +444,18 @@ P.innerHTML=`<p class="eb top">Holo Atlas</p><h3>Hologram</h3><button class="x" 
 <div class="btns"><button class="re">Recenter</button><button class="cal">I'm 35 cm away</button><button class="off">Turn off hologram</button></div>
 <details class="more"><summary>More settings</summary>
 <p class="eb tk">Tracking</p><label class="ck tk"><input type="checkbox" class="trk"> Follow my face (front camera)</label>
-<p class="eb">Picture</p><div class="row"><span>Depth</span><input type="range" min=".5" max="2.2" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
+<p class="eb">Picture</p><div class="row"><span>Depth</span><input type="range" min=".5" max="3.0" step=".05" class="gn" aria-label="Strength of the 3D effect"><output class="gno"></output></div>
 <label class="ck"><input type="checkbox" class="fx"> Hologram light (scanlines and glow)</label>
 <p class="eb">Fit and testing</p><label class="ck"><input type="checkbox" class="dg"> Show check panel (for testing)</label>
 <div class="row"><span>Screen size</span><input type="range" min="2.5" max="10" step=".05" class="px" aria-label="Screen pixels per millimetre"><output class="pxo"></output></div><div class="ruler"></div><div class="hint2">Slide until the bar above is 5 cm long. Real size makes the depth right.</div></details>`;
 document.body.appendChild(P);
 const q=s=>P.querySelector(s),hin=q('.hr input'),trk=q('.trk'),fxc=q('.fx'),px=q('.px'),gn=q('.gn');
-const SRC={face:'Following your face',tilt:`Following the ${DEV}’s tilt`,drag:'Following your finger',mouse:'Following the mouse',sway:MOB?'No motion sensor yet: drag on the map to look around':'Move the mouse or drag on the map to look around',still:'Drag on the map to look around',debug:'Test input'};
+const SRC={face:'Following your face',tilt:`Following the ${DEV}’s tilt`,drag:'Following your finger',mouse:'Following the mouse',sway:MOB?'Tilt or drag to look around':'Move the mouse or drag to look around',still:'Drag to look around',debug:'Test input'};
 function ui(){
  const fl=foldNow(),key=S.mode=='table'?fl:S.mode;
  q('.tip').textContent=TIP[key];P.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
+ HB.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==S.mode));
+ HB.classList.toggle('on',!!(H.on&&S.mode!='pyramid'));
  q('.tb').hidden=S.mode!='table';P.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==fl));
  const ch=canHalf(),rs=realSegs();q('[data-f=half]').disabled=!ch;
  q('.fh').textContent=!ch?(!MOB?'Half-folded needs a foldable phone.':DEV=='tablet'?'Half-folded needs a foldable phone. On a tablet, lay it flat on the table.':bigScreen()?'Turn the phone sideways to half-fold it like a laptop.':'Half-folded needs the phone unfolded, held sideways.'):fl=='half'?(rs?'Fold detected. Safari can’t read the hinge angle, so set it below to match your phone.':'Stand it like a laptop: fold the top half up along the line, then set the hinge angle below to match.'):'';
@@ -422,13 +463,14 @@ function ui(){
  {const hh=S.mode=='pyramid'||S.mode=='table'&&fl=='flat';P.querySelectorAll('.tk').forEach(e=>e.hidden=hh);q('.ts').hidden=hh}
  trk.checked=S.track;fxc.checked=S.fx;px.value=S.pxmm;q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px';
  gn.value=S.gain;q('.gno').textContent='×'+S.gain.toFixed(2);status()}
-function status(){const FT=window.FaceTrack,e=q('.ts');
- q('.src').textContent=H.on&&S.mode!='pyramid'?SRC[src]||'':'';
+function status(){const FT=window.FaceTrack,e=q('.ts'),sTxt=H.on&&S.mode!='pyramid'?SRC[src]||'':'';
+ q('.src').textContent=sTxt;
+ const hbs=HB.querySelector('.hb-st');if(hbs)hbs.textContent=sTxt;
  if(!e)return;
  e.textContent=!S.track?'Face tracking is off.':!FT?'':
   FT.state=='tracking'?`Tracking · your eyes are about ${Math.round((FT.mm||0)/10)} cm away`:FT.state=='calibrating'?'Hold still, finding the centre…':FT.state=='denied'?'Camera not allowed here, so face tracking is off.':FT.state=='search'?'Looking for your face…':FT.state=='loading'||FT.state=='asking'?'Starting the camera…':FT.state=='failed'||FT.state=='nocam'?'No camera available, so face tracking is off.':'';
  q('.cal').hidden=!(S.track&&FT&&FT.state=='tracking')}
-setInterval(()=>{if(P.classList.contains('on'))status()},600);
+setInterval(()=>{if(!document.hidden&&(P.classList.contains('on')||H.on))status()},600);
 function show(on){P.classList.toggle('on',on);document.body.classList.toggle('holoP-on',on);if(window._zones){requestAnimationFrame(_zones);setTimeout(_zones,420)}if(!on)return;ui();
  /* keep the panel on one screen of a dual-screen device, clear of the hinge */
  const rs=realSegs();P.style.maxHeight=P.style.width='';
@@ -441,19 +483,25 @@ function askMotion(){
  if(typeof D.requestPermission!='function'){if(!HO.motion)HO.motion='not needed';return Promise.resolve()}
  if(HO.motion=='granted')return Promise.resolve();
  HO.motion='asking';
- try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access wasn’t allowed, so drag on the map to look around. Reload the page to be asked again.',5000)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
+ try{return D.requestPermission().then(r=>{HO.motion=r;if(r!='granted')c.toast('Motion access wasn’t allowed — drag on the map to look around.',4200)}).catch(e=>{HO.motion='error: '+(e&&e.name||e);HO.lastErr=String(e&&e.message||e)})}
  catch(e){HO.motion='error: '+(e&&e.name||e);return Promise.resolve()}}
 let prevMode=S.mode=='pyramid'?'window':S.mode;
-function setMode(m){if(S.mode!='pyramid'&&m=='pyramid')prevMode=S.mode;S.mode=m;put('m3',m);c.fitNow();ui();
+function setMode(m){if(S.mode!='pyramid'&&m=='pyramid')prevMode=S.mode;S.mode=m;put('m3',m);c.fitNow();ui();if(window._zones)requestAnimationFrame(_zones);
  if(m=='pyramid')c.toast('Pyramid: tap × to leave',2600)}
 function setFold(f){S.fold=f;put('fold',f);c.fitNow();ui()}
 function setOn(on){
  H.on=on?1:0;put('',on?1:0);c.holoUI();c.ping(on?760:420);
  if(on){askMotion().then(()=>{if(H.on&&S.track&&!(window.FaceTrack&&FaceTrack.live))c.faceOn(true)});if(posture()=='folded'&&realSegs()&&S.mode=='window'){S.mode='table';S.fold='half'}}
- else{c.faceOff();c.toast('Hologram off')}
- c.fitNow();ui()}
-/* once a mode is picked the panel gets out of the way; the Hologram button opens it again */
-let lt=0;function later(){clearTimeout(lt);lt=setTimeout(()=>{if(P.classList.contains('on')&&!P.querySelector('details.more[open]')){show(false);if(S.mode!='pyramid')c.toast('Tap Hologram to change the mode',2200)}},1100)}
+ else{c.faceOff();show(false);c.toast('Hologram off')}
+ c.fitNow();ui();if(window._zones)requestAnimationFrame(_zones)}
+/* compact floating dock clicks */
+HB.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.m){setMode(b.dataset.m);c.ping(600)}
+ else if(b.classList.contains('re')){if(window.FaceTrack)FaceTrack.recenter();G.has=0;H.tx=H.ty=0;c.toast('Re-centred')}
+ else if(b.classList.contains('opt')){askMotion();show(true)}
+ else if(b.classList.contains('off')){setOn(false)}});
+/* once a mode is picked in the full sheet, get out of the way */
+let lt=0;function later(){clearTimeout(lt);lt=setTimeout(()=>{if(P.classList.contains('on')&&!P.querySelector('details.more[open]'))show(false)},900)}
 P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.m){const m=b.dataset.m;setMode(m);c.ping(600);if(m!='table')later()}
  else if(b.dataset.f){if(!b.disabled){setFold(b.dataset.f);c.ping(560);later()}}
@@ -464,14 +512,14 @@ P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 hin.oninput=()=>{S.hinge=+hin.value;put('hinge',S.hinge);q('.hr output').textContent=hingeDeg()+'°'};
 trk.onchange=()=>{S.track=trk.checked;put('trk3',S.track?1:0);if(H.on){if(S.track)c.faceOn(true);else c.faceOff()}status()};
 fxc.onchange=()=>{S.fx=fxc.checked;put('fx',S.fx?1:0)};
-gn.oninput=()=>{S.gain=+gn.value;put('gain',S.gain);q('.gno').textContent='×'+S.gain.toFixed(2)};
+gn.oninput=()=>{S.gain=+gn.value;put('gain2',S.gain);q('.gno').textContent='×'+S.gain.toFixed(2)};
 px.oninput=()=>{S.pxmm=+px.value;put('pxmm3',S.pxmm);q('.pxo').textContent=S.pxmm.toFixed(2);q('.ruler').style.width=(50*S.pxmm)+'px'};
 addEventListener('keydown',e=>{if(e.key=='Escape'){if(P.classList.contains('on'))show(false);else if(pyrOn)setMode('window')}});
-/* the hologram button: first tap turns it on and opens the panel, later taps open and close the panel.
-   The tap is also what lets Safari ask for the motion sensor and the camera. */
-const hb=$('#holo');if(hb)hb.onclick=()=>{if(!H.on){setOn(true);show(true)}else{askMotion();show(!P.classList.contains('on'))}};
+/* the hologram button: first tap turns Hologram ON unobstructed with the compact floating bar;
+   tapping again opens/closes the full settings drawer. */
+const hb=$('#holo');if(hb)hb.onclick=()=>{if(!H.on){setOn(true)}else{askMotion();show(!P.classList.contains('on'))}};
 /* hologram left on from last time: Safari needs a fresh tap before it gives motion or camera access */
-if(H.on){if(S.track&&!(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission))c.faceOn(true);
+if(H.on){ui();if(S.track&&!(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission))c.faceOn(true);
  const once=()=>{removeEventListener('touchend',once,true);removeEventListener('click',once,true);if(!H.on)return;askMotion().then(()=>{if(H.on&&S.track&&window.FaceTrack&&!FaceTrack.live)c.faceOn(true)})};addEventListener('touchend',once,true);addEventListener('click',once,true)}
 
 /* ---------- check panel: what the hologram sees, so a test on a real phone says exactly what fails ---------- */

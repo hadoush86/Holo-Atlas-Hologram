@@ -409,10 +409,11 @@ if(Q.noglass)document.body.classList.add('noglass');
 const isMob=matchMedia('(pointer: coarse)').matches||Math.min(screen.width,screen.height)<600;
 const cv=$('#c');let renderer;try{renderer=new T.WebGLRenderer({canvas:cv,antialias:!safeMode,powerPreference:safeMode?'default':'high-performance'})}catch(err){$('#boot').innerHTML='This device could not start 3D graphics. On iPhone, turn off Lockdown Mode for this site or close other tabs, then reload.<br><button class="pbtn" onclick="location.reload()">Reload</button>';return}
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();try{const n=(+sessionStorage.getItem('holo-atlas-closs')||0)+1;sessionStorage.setItem('holo-atlas-closs',String(n));if(n>=2){sessionStorage.setItem('holo-atlas-safe','1');sessionStorage.setItem('holo-atlas-safe-why','context-lost')}}catch(_){}const l=$('#load');l.textContent='Graphics memory was reset. Reloading…';l.classList.add('on');setTimeout(()=>location.reload(),1200)});
-const maxPR=Q.pr>0?clamp(Q.pr,.5,2.5):safeMode?1:(isMob?1.75:2.0);
+const maxPR=Q.pr>0?clamp(Q.pr,.5,2.5):safeMode?1:(isMob?1.5:2.0);
 let PR=Math.min(devicePixelRatio||1,maxPR);renderer.setPixelRatio(PR);PU.uPR.value=PR;
 let shadowSize=(safeMode||Q.noshadow)?0:(isMob?1024:2048);
-renderer.shadowMap.enabled=shadowSize>0;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.enabled=shadowSize>0;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+let shFrame=0;function dirtyShadow(){if(renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true}
 const scene=new T.Scene();scene.background=C(0x04060a);
 const cam=new T.PerspectiveCamera(38,1,.01,100);
 const sun=new T.DirectionalLight(0xffffff,2.6);sun.castShadow=shadowSize>0;if(shadowSize>0)sun.shadow.mapSize.set(shadowSize,shadowSize);Object.assign(sun.shadow.camera,{left:-3.3,right:3.3,top:3.3,bottom:-3.3,near:.5,far:22});sun.shadow.bias=-.0007;sun.shadow.normalBias=.008;scene.add(sun,sun.target);
@@ -664,6 +665,7 @@ function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
  MAT.glow.emissiveIntensity=p.n*2.2;
  const key=k+p.e.toFixed(0)+p.a.toFixed(0);if(key!==todKey){todKey=key;{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);const t=C(p.top),h=C(p.hor);g.addColorStop(0,'#'+t.clone().multiplyScalar(.55).getHexString());g.addColorStop(.62,'#'+t.clone().lerp(h,.6).multiplyScalar(.7).getHexString());g.addColorStop(1,'#'+h.clone().multiplyScalar(.75).getHexString());x.fillStyle=g;x.fillRect(0,0,2,256);if(realSky)realSky.dispose();realSky=new T.CanvasTexture(c);realSky.encoding=T.sRGBEncoding;if(style==0)scene.background=safeMode?C(k=='night'?0x060b16:0x101d2e):realSky}SK.uTop.value.set(p.top);SK.uHor.value.set(p.hor);SK.uGnd.value.set(p.g);SK.uSun.value.set(p.s).multiplyScalar(p.si/3);SK.uSunDir.value.copy(dir);
   if(pmrem){try{const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture}catch(e){pmrem=null;scene.environment=null}}else{if(envRT){envRT.dispose();envRT=null}scene.environment=null}}
+ dirtyShadow();
 }
 
 /* ---------- final grade ---------- */
@@ -714,9 +716,11 @@ async function load(id){const VV=V(id);
  if(img.width>texCap||img.height>texCap){const tc=document.createElement('canvas');tc.width=Math.min(img.width,texCap);tc.height=Math.min(img.height,texCap);tc.getContext('2d').drawImage(img,0,0,tc.width,tc.height);tex=new T.CanvasTexture(tc)}
  else tex=new T.Texture(img);
  tex.needsUpdate=true;tex.anisotropy=Math.min(safeMode?2:8,renderer.capabilities.getMaxAnisotropy());tex.encoding=T.LinearEncoding;
- const pg=new T.PlaneGeometry(S*k,S*k,n-1,n-1).rotateX(-PI/2),pa=pg.attributes.position,del=new Float32Array(pa.count);
- for(let i=0;i<pa.count;i++){const h=dem[i]/10,x=pa.getX(i),z=pa.getZ(i);pa.setY(i,h<=.4?-.0025-Math.min(.004,-h*k*.2):h*k);del[i]=Math.hypot(x,z)*.12}
- {const sm=new Float32Array(pa.count);for(let i=0;i<pa.count;i++){const y=pa.getY(i);sm[i]=y>0?Math.max(demS[i],.5)*k:y}pg.setAttribute('aSm',new T.BufferAttribute(sm,1))}
+ const gn=(isMob||safeMode)&&n>256?256:n;
+ const pg=new T.PlaneGeometry(S*k,S*k,gn-1,gn-1).rotateX(-PI/2),pa=pg.attributes.position,del=new Float32Array(pa.count);
+ const sm=new Float32Array(pa.count);
+ for(let i=0;i<pa.count;i++){const gy2=gn===n?i:(Math.round(((i/gn)|0)*(n-1)/(gn-1))*n+Math.round((i%gn)*(n-1)/(gn-1)));const h=dem[gy2]/10,x=pa.getX(i),z=pa.getZ(i),y=h<=.4?-.0025-Math.min(.004,-h*k*.2):h*k;pa.setY(i,y);sm[i]=y>0?Math.max(demS[gy2],.5)*k:y;del[i]=Math.hypot(x,z)*.12}
+ pg.setAttribute('aSm',new T.BufferAttribute(sm,1));
  pg.computeVertexNormals();pg.setAttribute('aBase',new T.BufferAttribute(new Float32Array(pa.count),1));pg.setAttribute('aDelay',new T.BufferAttribute(del,1));
  const tm=new T.Mesh(pg,terrMat);tm.userData.base=1;tm.receiveShadow=tm.castShadow=true;tm.customDepthMaterial=DEPTHX;tm.frustumCulled=false;g.add(tm);
  /* edge of the cut-out: a band showing the real height profile */
@@ -813,13 +817,13 @@ async function load(id){const VV=V(id);
     if(cp.length){const cgm=new T.BufferGeometry(),F=(a,n)=>new T.Float32BufferAttribute(a,n);cgm.setAttribute('position',F(cp,3));cgm.setAttribute('normal',F(cn,3));cgm.setAttribute('aBase',F(cb,1));cgm.setAttribute('aG',F(cgg,1));cgm.setAttribute('aId',F(ci,1));cgm.setAttribute('aDelay',F(cd,1));cgm.setAttribute('aCr',F(cr,1));cgm.setAttribute('aH',F(new Float32Array(cb.length),1));
      const cmh=mesh(cgm,MAT.crown);cmh.customDepthMaterial=DEPTHB;cmh.visible=false;g.add(cmh);ctxTicks.push(()=>{cmh.visible=U.uWine.value>.5})}}
   /* trees: planted where the satellite photo shows green canopy (not on roofs, not on steep slopes) */
-  if(S<=10000&&VV.trees!==false){const bm=bmx.getImageData(0,0,bmN,bmN).data,step=S<=4000?6:S<=7000?8:10,N=Math.floor(S/step),mats=[],cols=[],dl=[],M4=new T.Matrix4(),q4=new T.Quaternion(),cap=VV.maxTrees||26000;let cntT=0;
+  if(S<=10000&&VV.trees!==false){const bm=bmx.getImageData(0,0,bmN,bmN).data,step=S<=4000?6:S<=7000?8:10,N=Math.floor(S/step),mats=[],cols=[],dl=[],M4=new T.Matrix4(),q4=new T.Quaternion(),cap=(isMob||safeMode)?Math.min(VV.maxTrees||26000,10000):(VV.maxTrees||26000),crScale=(isMob||safeMode)?1.15:1;let cntT=0;
    for(let a=0;a<N&&cntT<cap;a++)for(let b2=0;b2<N&&cntT<cap;b2++){const x=(b2+R(a*7.1+b2)*.9)*step-S/2,z=(a+R(b2*3.3+a)*.9)*step-S/2;if(x*x+z*z>(S*.49)**2)continue;
     const ii=(clamp(Math.floor((z/S+.5)*iw),0,iw-1)*iw+clamp(Math.floor((x/S+.5)*iw),0,iw-1))*4,r=px[ii]/255,gg=px[ii+1]/255,bb=px[ii+2]/255,exg=2*gg-r-bb;
     if(exg<.07||gg>.62||gg<.09)continue;if(R(a*1.37+b2*2.11)>clamp((exg-.05)*7,0,.85))continue;
     if(bm[((Math.floor((z/S+.5)*bmN))*bmN+Math.floor((x/S+.5)*bmN))*4]>0)continue;
     const gy=ground(x,z);if(gy<1||Math.abs(ground(x+8,z)-gy)>7||Math.abs(ground(x,z+8)-gy)>7)continue;
-    const th=4+R(a+b2*.37)*8,cr=1.6+R(b2+a*.71)*2.4;M4.compose(new V3(x*k,gy*k*ex,z*k),q4.setFromEuler(new T.Euler(0,R(a*b2)*6,0)),new V3(cr*k,th*k*ex,cr*k));mats.push(M4.clone());
+    const th=4+R(a+b2*.37)*8,cr=(1.6+R(b2+a*.71)*2.4)*crScale;M4.compose(new V3(x*k,gy*k*ex,z*k),q4.setFromEuler(new T.Euler(0,R(a*b2)*6,0)),new V3(cr*k,th*k*ex,cr*k));mats.push(M4.clone());
     const c=C().setRGB(r*.8,gg*.85,bb*.7).convertSRGBToLinear();cols.push(c);dl.push(Math.hypot(x,z)*k*.12+.25+R(a+b2)*.3);cntT++}
    if(cntT){const im=new T.InstancedMesh(TREE,MAT.tree,cntT);mats.forEach((m4,i)=>{im.setMatrixAt(i,m4);im.setColorAt(i,cols[i])});
     im.geometry=TREE.clone();im.geometry.setAttribute('aBase',new T.InstancedBufferAttribute(new Float32Array(cntT),1));im.geometry.setAttribute('aDelay',new T.InstancedBufferAttribute(new Float32Array(dl),1));
@@ -1131,6 +1135,7 @@ let wasOpen=null;
 const Z={top:60,bot:1e9,tl:1e9,tb:0,free:1,cy:0,fw:1,cx:0};
 function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.toggle('compact',B.classList.contains('folded')||h<600||w<480);B.classList.toggle('short',h<520&&w>h);
  const st=$('#style').getBoundingClientRect(),tl=document.querySelector('#hud .tools').getBoundingClientRect(),ti=$('#ttl').getBoundingClientRect();let bt=$('#bottom').getBoundingClientRect();
+ {const hb=document.querySelector('#holoBar.on');if(hb&&B.classList.contains('holo')){const q=hb.getBoundingClientRect();if(q.height)bt={top:q.top-6}}}
  /* on a phone held upright the hologram panel is a sheet at the bottom: fit the map above it */
  {const hp=document.querySelector('#holoP.on');if(hp&&h>w&&w<=600){const q=hp.getBoundingClientRect();if(q.top>h*.3&&q.top<bt.top)bt={top:q.top-4}}}
  const bh=Math.max(0,h-bt.top);document.documentElement.style.setProperty('--bh',Math.round(bh-((parseFloat(getComputedStyle(B).getPropertyValue('--sb'))||0)+8))+'px');
@@ -1149,6 +1154,7 @@ function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.to
  /* hologram panel beside the map when the screen is wide: the map fits in what is left */
  {const hp=document.querySelector('#holoP.on');if(hp&&w>h){const q=hp.getBoundingClientRect();if(q.width){const l=sh?st.right+8:8,r=q.left-8;Z.fw=Math.max(.35,Math.min(Z.fw,(r-l)/w));Z.cx=w/2-(l+r)/2}}}
  if(B.classList.contains('stand')){Z.stand=true;const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
+ hudT=-9;lblSig='';
  if(typeof fitNow=='function')fitNow()}
 window._zones=zones;
 addEventListener('resize',()=>requestAnimationFrame(zones));
@@ -1165,7 +1171,7 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  setPaper(G(id).id);
  if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
- const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);
+ const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
  document.body.classList.remove('switching');opened=true;startPop()}
 addEventListener('resize',resize);
@@ -1177,7 +1183,7 @@ addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
-let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0;const pv=new V3(),wdPx=new Uint8Array(4);
+let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='';const pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
@@ -1186,13 +1192,18 @@ function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit)enterSafeMode('black-frame')}catch(_){}}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.uTime.value=time;idle+=dt;
- if(P.mode=='pop'){const t=P.t+=dt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;
-  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';U.uReveal.value=10;U.uPop.value=9;if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
- else if(P.mode=='collapse'){const k=clamp((P.t+=dt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
+ sizeCheck();accT+=dt;frames++;if(accT>2.0){window._fps=frames/accT;if(frames/accT<42&&PR>1.05){PR=Math.max(1,+(PR-.25).toFixed(2));renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ if(P.mode=='pop'){const t=P.t+=dt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
+  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
+ else if(P.mode=='collapse'){const k=clamp((P.t+=dt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=STY[style].on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
- {const pp=style==2||style==4||style==5,kk=1-Math.exp(-dt*4);U.uExag.value+=(exT*(pp?PAPX:1)-U.uExag.value)*kk;U.uHB.value+=((pp?PAPB:1)-U.uHB.value)*kk}
+ if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0)dirtyShadow();
+ {const pp=style==2||style==4||style==5,kk=1-Math.exp(-dt*4),exGoal=exT*(pp?PAPX:1),hbGoal=pp?PAPB:1;
+  const dex=exGoal-U.uExag.value,dhb=hbGoal-U.uHB.value;
+  U.uExag.value+=dex*kk;U.uHB.value+=dhb*kk;
+  if(Math.abs(dex)>.003||Math.abs(dhb)>.003)dirtyShadow()}
  U.uGlitch.value=0;
  if(idle>6&&focused<0&&!reduce&&!(stillT&&P.mode!='cover'))des.az+=dt*(P.mode=='cover'?.12:.04);
  const k=1-Math.exp(-dt*(P.mode=='pop'?2.5:5));cam_.az+=(des.az-cam_.az)*k;cam_.el+=(des.el-cam_.el)*k;cam_.dist+=(des.dist-cam_.dist)*k;cam_.tgt.lerp(des.tgt,k);
@@ -1223,32 +1234,38 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
   else if(H.dirty){H.dirty=0;cam.updateProjectionMatrix()}}}
  if(comp){try{comp.render()}catch(e){console.warn('post-processing disabled',e);enterSafeMode('composer-error')}}else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam);
  runWatchdog(now);
- if(act&&P.mode!='cover'&&P.mode!='off'){if(time-hudT>.5){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}const w=innerWidth,h=innerHeight,ey=U.uExag.value/(act.ex||1),L=[],HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
-  const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
-  marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
-   const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);e.style.transform=`translate(${X}px,${Y}px)`;e.style.zIndex=Math.round((1-pv.z)*1e5);L.push({e,i,X,Y,ok,p:(i===focused?9:m.k=='area'?-9:m.pri),z:pv.z})});
-  /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
-     label above its pin or, if that leaves the map or hits another label, below it; else hide it */
-  let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);
-  const poly=[];if(!HP){bx0=by0=1e9;bx1=by1=-1e9;const ry=root.position.y,top=ry+(act.maxY||0)*ey;for(let k=0;k<24;k++){const a=k/24*PI*2,cx=Math.cos(a)*RAD,cz=Math.sin(a)*RAD;pv.set(cx,ry,cz).project(cam);if(pv.z>1)continue;const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h;poly.push([X,Y]);bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);
-    pv.set(cx*.7,top,cz*.7).project(cam);if(pv.z<1)by0=Math.min(by0,(-pv.y*.5+.5)*h)}
-   if(bx1<bx0){bx0=by0=-1e9;bx1=by1=1e9}else{dpx=bx1-bx0;const mg=Math.max(14,dpx*.04);bx0-=Math.max(mg,40);bx1+=Math.max(mg,40);by0-=Math.max(mg,46);by1+=mg}}
-  const sl=Math.round(Math.max(10,Math.min(30,dpx*.045)));if(sl!==LBS){LBS=sl;lbl.style.setProperty('--s',sl+'px')}
-  bx0=Math.max(bx0,4);bx1=Math.min(bx1,w-4);by0=Math.max(by0,Z.stand?Z.top:4);by1=Math.min(by1,Z.stand?Z.bot:h-4);
-  const inDisc=(x,y)=>{if(poly.length<3)return true;let c=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const [xa,ya]=poly[a],[xb,yb]=poly[b];if((ya>y)!=(yb>y)&&x<(xb-xa)*(y-ya)/(yb-ya)+xa)c=!c}return c};
-  L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice(),hit=r=>{if(r.x0<bx0||r.x1>bx1||r.y0<by0||r.y1>by1)return true;for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0)return true;return false};
-  /* a label must also keep clear of every other pin, or two labels between two pins read as each other's */
-  const pins=L.filter(l=>l.ok),near=(r,self)=>{for(const o of pins)if(o!==self&&o.X>r.x0-10&&o.X<r.x1+10&&o.Y>r.y0-10&&o.Y<r.y1+10)return true;return false};
-  for(const l of L){let vis=l.ok,dn=false;const cl=l.e.classList,area=cl.contains('area'),lift=area?0:(cl.contains('peak')?Math.round(sl*.6):sl)+4,hw=l.e._w/2+4;
-   const pin={x0:l.X-5,x1:l.X+5,y0:l.Y-5,y1:l.Y+5};
-   if(vis&&!area&&(l.X<bx0||l.X>bx1||l.Y<by0||l.Y>by1))vis=false;
-   let r=null,st=null;
-   const lh=l.e._h||30;if(vis){r=area?{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lh/2-2,y1:l.Y+lh/2+2}:{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-lh,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
-    if(area?(hit(r)||!inDisc(r.x0+6,l.Y)||!inDisc(r.x1-6,l.Y)||!inDisc(l.X,l.Y-lh/2)||!inDisc(l.X,l.Y+lh/2)):(hit(r)||hit(st)||near(r,l))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+lh};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st)||near(r,l))vis=false;else dn=true}}}
-   if(vis){r={x0:r.x0-3,x1:r.x1+3,y0:r.y0-5,y1:r.y1+5}}
-   if(vis){taken.push(r);if(st)taken.push(st);if(!area)taken.push(pin)}
-   cl.toggle('hid',!vis);if(vis&&cl.contains('dn')!==dn)cl.toggle('dn',dn)}}
- sizeCheck();accT+=dt;frames++;if(accT>2.5){window._fps=frames/accT;if(frames/accT<34&&PR>1.1){PR=Math.max(1,PR-.35);renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ if(act&&P.mode!='cover'&&P.mode!='off'){
+  const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
+  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}
+  const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;
+  if(!sig||sig!==lblSig){lblSig=sig;
+   const ey=U.uExag.value/(act.ex||1),L=[];
+   const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
+   marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if((style==2||style==4)&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
+    const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);L.push({e,i,X,Y,ok,p:(i===focused?9:m.k=='area'?-9:m.pri),z:pv.z})});
+   /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
+      label above its pin or, if that leaves the map or hits another label, below it; else hide it */
+   let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);
+   const poly=[];if(!HP){bx0=by0=1e9;bx1=by1=-1e9;const ry=root.position.y,top=ry+(act.maxY||0)*ey;for(let k=0;k<24;k++){const a=k/24*PI*2,cx=Math.cos(a)*RAD,cz=Math.sin(a)*RAD;pv.set(cx,ry,cz).project(cam);if(pv.z>1)continue;const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h;poly.push([X,Y]);bx0=Math.min(bx0,X);bx1=Math.max(bx1,X);by0=Math.min(by0,Y);by1=Math.max(by1,Y);
+     pv.set(cx*.7,top,cz*.7).project(cam);if(pv.z<1)by0=Math.min(by0,(-pv.y*.5+.5)*h)}
+    if(bx1<bx0){bx0=by0=-1e9;bx1=by1=1e9}else{dpx=bx1-bx0;const mg=Math.max(14,dpx*.04);bx0-=Math.max(mg,40);bx1+=Math.max(mg,40);by0-=Math.max(mg,46);by1+=mg}}
+   const sl=Math.round(Math.max(10,Math.min(30,dpx*.045)));if(sl!==LBS){LBS=sl;lbl.style.setProperty('--s',sl+'px')}
+   bx0=Math.max(bx0,4);bx1=Math.min(bx1,w-4);by0=Math.max(by0,Z.stand?Z.top:4);by1=Math.min(by1,Z.stand?Z.bot:h-4);
+   const inDisc=(x,y)=>{if(poly.length<3)return true;let c=false;for(let a=0,b=poly.length-1;a<poly.length;b=a++){const [xa,ya]=poly[a],[xb,yb]=poly[b];if((ya>y)!=(yb>y)&&x<(xb-xa)*(y-ya)/(yb-ya)+xa)c=!c}return c};
+   L.sort((a,b)=>b.p-a.p||a.z-b.z);const taken=hudR.slice(),hit=r=>{if(r.x0<bx0||r.x1>bx1||r.y0<by0||r.y1>by1)return true;for(const t of taken)if(r.x0<t.x1&&r.x1>t.x0&&r.y0<t.y1&&r.y1>t.y0)return true;return false};
+   /* a label must also keep clear of every other pin, or two labels between two pins read as each other's */
+   const pins=L.filter(l=>l.ok),near=(r,self)=>{for(const o of pins)if(o!==self&&o.X>r.x0-10&&o.X<r.x1+10&&o.Y>r.y0-10&&o.Y<r.y1+10)return true;return false};
+   for(const l of L){let vis=l.ok,dn=false;const cl=l.e.classList,area=cl.contains('area'),lift=area?0:(cl.contains('peak')?Math.round(sl*.6):sl)+4,hw=l.e._w/2+4;
+    const pin={x0:l.X-5,x1:l.X+5,y0:l.Y-5,y1:l.Y+5};
+    if(vis&&!area&&(l.X<bx0||l.X>bx1||l.Y<by0||l.Y>by1))vis=false;
+    let r=null,st=null;
+    const lh=l.e._h||30;if(vis){r=area?{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lh/2-2,y1:l.Y+lh/2+2}:{x0:l.X-hw,x1:l.X+hw,y0:l.Y-lift-lh,y1:l.Y-lift+2};st={x0:l.X-3,x1:l.X+3,y0:l.Y-lift,y1:l.Y};
+     if(area?(hit(r)||!inDisc(r.x0+6,l.Y)||!inDisc(r.x1-6,l.Y)||!inDisc(l.X,l.Y-lh/2)||!inDisc(l.X,l.Y+lh/2)):(hit(r)||hit(st)||near(r,l))){if(area)vis=false;else{r={x0:l.X-hw,x1:l.X+hw,y0:l.Y+lift-2,y1:l.Y+lift+lh};st={x0:l.X-3,x1:l.X+3,y0:l.Y,y1:l.Y+lift};if(hit(r)||hit(st)||near(r,l))vis=false;else dn=true}}}
+    if(vis){r={x0:r.x0-3,x1:r.x1+3,y0:r.y0-5,y1:r.y1+5};taken.push(r);if(st)taken.push(st);if(!area)taken.push(pin);
+     if(l.e._x===undefined||Math.abs(l.X-l.e._x)>.35||Math.abs(l.Y-l.e._y)>.35){l.e._x=l.X;l.e._y=l.Y;l.e.style.transform=`translate3d(${l.X.toFixed(1)}px,${l.Y.toFixed(1)}px,0)`}
+     const zi=Math.round((1-l.z)*1e5);if(l.e._z!==zi){l.e._z=zi;l.e.style.zIndex=zi}
+     if(cl.contains('dn')!==dn)cl.toggle('dn',dn)}
+    if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}}}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
  window._atlas={go,style:st=>{try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,ready:()=>!busy&&P.mode=='live'};

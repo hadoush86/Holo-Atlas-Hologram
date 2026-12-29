@@ -17,14 +17,15 @@ let det=null,vid=null,stream=null,raf=0,lastTs=-1,lastRun=0,cv=null,cx=null;
 let cal=[],c0=null;const CALN=10;
 const base=new URL('face/',location.href).href;
 const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/',MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let mkDet=null;
 async function loadFrom(root,wasm,model){const m=await import(root+'vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(wasm);
- mkDet=d=>m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',minDetectionConfidence:.4});
+ mkDet=d=>m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:model,delegate:d},runningMode:'VIDEO',minDetectionConfidence:.35});
+ if(isIOS){FT.dg='CPU';return await mkDet('CPU')}
  try{const r=await mkDet('GPU');FT.dg='GPU';return r}catch(e){FT.dg='CPU';return await mkDet('CPU')}}
 async function loadDet(){if(det)return det;
  try{det=await loadFrom(base,base+'wasm',base+'bf.tflite')}catch(e){det=await loadFrom(CDN,CDN+'wasm',MODEL)}return det}
-/* the GPU path can see only black frames in some browsers (Safari on iPhone among them): if no face has been
-   found after a few seconds of frames, switch the detector to the CPU once */
+/* the GPU path can see only black frames in some browsers: if no face has been found quickly, switch to CPU once */
 let swapping=false;
 async function toCPU(){if(swapping||FT.dg!='GPU'||!mkDet)return;swapping=true;
  try{const d=await mkDet('CPU');try{det&&det.close&&det.close()}catch(e){}det=d;FT.dg='CPU';FT.n=FT.hits=0}catch(e){FT.lastErr='CPU: '+(e&&e.message||e)}swapping=false}
@@ -36,7 +37,7 @@ function mkVid(){
  document.body.appendChild(vid)}
 async function openCam(id){
  if(stream)stream.getTracks().forEach(t=>t.stop());
- const v={width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}};if(id)v.deviceId={exact:id};else v.facingMode='user';
+ const v={width:{ideal:320},height:{ideal:240},frameRate:{ideal:24}};if(id)v.deviceId={exact:id};else v.facingMode='user';
  stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
  if(!vid)mkVid();
  vid.srcObject=stream;try{await vid.play()}catch(e){}
@@ -48,18 +49,18 @@ async function openCam(id){
 let fc=null,fcx=null;
 function frame(){const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw||!vh)return null;
  if(!fc){fc=document.createElement('canvas');fcx=fc.getContext('2d',{willReadFrequently:false})}
- const k=Math.min(1,320/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}
+ const k=Math.min(1,224/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k);if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}
  fcx.drawImage(vid,0,0,w,h);return fc}
 let lastT=0;
-function loop(){raf=requestAnimationFrame(loop);if(!vid||vid.readyState<2||!det||swapping)return;const now=performance.now();
- if(now-lastRun<45)return;                                     /* about 20 detections a second: leaves the GPU to the map */
+function loop(){raf=requestAnimationFrame(loop);if(document.hidden||!vid||vid.readyState<2||!det||swapping)return;const now=performance.now();
+ if(now-lastRun<50)return;                                     /* ~20 detections/s on 224px frame: crisp response without starving Three.js */
  if(vid.currentTime>0&&vid.currentTime===lastTs)return;lastTs=vid.currentTime;lastRun=now;
  FT.vw=vid.videoWidth;FT.vh=vid.videoHeight;
  const src=frame();if(!src)return;
  const ts=Math.max(lastT+1,Math.round(now));lastT=ts;let r;
- try{r=det.detectForVideo(src,ts)}catch(e){FT.lastErr=String(e&&e.message||e).slice(0,120);FT.errs=(FT.errs||0)+1;if(FT.errs>20&&FT.dg=='GPU')toCPU();return}
+ try{r=det.detectForVideo(src,ts)}catch(e){FT.lastErr=String(e&&e.message||e).slice(0,120);FT.errs=(FT.errs||0)+1;if(FT.errs>8&&FT.dg=='GPU')toCPU();return}
  FT.n=(FT.n||0)+1;
- if(r&&r.detections&&r.detections.length)FT.hits=(FT.hits||0)+1;else if(FT.n>80&&!FT.hits&&FT.dg=='GPU')toCPU();
+ if(r&&r.detections&&r.detections.length)FT.hits=(FT.hits||0)+1;else if(FT.n>20&&!FT.hits&&FT.dg=='GPU')toCPU();
  const d=r&&r.detections&&r.detections[0];if(!d||!d.keypoints||d.keypoints.length<2){if(now-FT.last>700)FT.state='search';draw(null);return}
  const a=d.keypoints[0],b=d.keypoints[1],vw=vid.videoWidth||4,vh=vid.videoHeight||3;
  const mx=fx((a.x+b.x)/2,now),my=fy((a.y+b.y)/2,now),sp=fs(Math.hypot(a.x-b.x,(a.y-b.y)*vh/vw),now);
