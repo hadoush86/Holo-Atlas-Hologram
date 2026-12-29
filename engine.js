@@ -516,7 +516,12 @@ const cache={},lru=[];
 const SHARED_MATS=new Set([...Object.values(MAT),terrMat,waterMat,boatMat,paperMat,DEPTH,DEPTHB,DEPTHX]);
 function freeView(id){const d=cache[id];if(!d)return;delete cache[id];d.g.traverse(o=>{if(o.geometry&&o.geometry!==BOAT[0]&&o.geometry!==BOAT[1])o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m&&!SHARED_MATS.has(m)){if(m.map&&m.map!==d.tex&&m.map!==d.mask&&m.map!==d.lights)m.map.dispose();m.dispose()}}if(o.isInstancedMesh&&o.dispose)o.dispose()});[d.tex,d.mask,d.lights].forEach(t=>t&&t.dispose&&t.dispose());if(renderer&&renderer.renderLists)renderer.renderLists.dispose()}
 function touchView(id){const i=lru.indexOf(id);if(i>=0)lru.splice(i,1);lru.push(id);while(lru.length>2){const o=lru.shift();if(o!==cur)freeView(o);else lru.push(o)}}
-const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u});
+/* a request that never answers must not leave the map loading for ever: ask again after 30 s past every cache, take whichever
+   answer comes first, and give up after 2 minutes so the Retry button shows */
+const insist=(f,again=30000,stop=120000)=>new Promise((res,rej)=>{const t1=setTimeout(()=>f(1).then(ok,()=>{}),again),t2=setTimeout(()=>no(new Error('no answer')),stop);
+ function end(){clearTimeout(t1);clearTimeout(t2)}function ok(v){end();res(v)}function no(e){end();rej(e)}f(0).then(ok,no)});
+const grab=(u,as)=>insist(async n=>{const r=await fetch(n?u+'?again='+Date.now():u,n?{cache:'no-store'}:undefined);if(!r.ok)throw new Error('HTTP '+r.status+' '+u);return r[as]()});
+const loadImg=u=>insist(n=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error(u));i.src=n?u+'?again='+Date.now():u}));
 let demWorker=null,demSeq=0;const demPend=new Map();
 try{if(window.Worker&&location.protocol!=='file:'){demWorker=new Worker('worker.js?v='+(A.build||'r3'));demWorker.onmessage=e=>{const d=e.data,cb=demPend.get(d.id);if(cb){demPend.delete(d.id);cb(d)}};demWorker.onerror=()=>{demWorker=null;for(const cb of demPend.values())cb(null);demPend.clear()}}}catch(e){demWorker=null}
 function processDemInline(demB,n){const dem=new Int16Array(demB);
@@ -525,12 +530,12 @@ function processDemInline(demB,n){const dem=new Int16Array(demB);
   const o=new Float32Array(n*n);for(let x=0;x<n;x++)for(let y=0;y<n;y++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const yy=y+d;if(yy>=0&&yy<n){s2+=t[yy*n+x];c2++}}o[y*n+x]=s2/c2}a=o}
  return{dem,demS:a}}
 function processDem(demB,n){if(!demWorker)return Promise.resolve(processDemInline(demB,n));
- return new Promise(res=>{const id=++demSeq;demPend.set(id,d=>{if(!d)res(processDemInline(demB,n));else res({dem:new Int16Array(d.demBuf),demS:new Float32Array(d.demSBuf)})});
+ return new Promise(ok=>{const id=++demSeq,late=setTimeout(()=>{if(demPend.delete(id)){demWorker=null;res(processDemInline(demB,n))}},15000),res=v=>{clearTimeout(late);ok(v)};demPend.set(id,d=>{if(!d)res(processDemInline(demB,n));else res({dem:new Int16Array(d.demBuf),demS:new Float32Array(d.demSBuf)})});
   try{const copy=demB.slice(0);demWorker.postMessage({id,demBuf:copy,n},[copy])}catch(e){demPend.delete(id);demWorker=null;res(processDemInline(demB,n))}})}
 async function load(id){const VV=V(id);
  if(cache[id])return cache[id];
- const base=`data/${id}/`,mr=await fetch(base+'meta.json');if(!mr.ok)throw new Error('HTTP '+mr.status+' meta.json');const meta=await mr.json();
- const loadBin=async name=>{const r=await fetch(base+name+'.bin');if(r.ok)return r.arrayBuffer();
+ const base=`data/${id}/`,meta=await grab(base+'meta.json','json');
+ const loadBin=async name=>{try{return await grab(base+name+'.bin','arrayBuffer')}catch(e){if(!/^HTTP 404/.test(e.message))throw e}
   const r2=await fetch(base+name+'.b64.txt');if(!r2.ok)throw new Error(base+name+'.bin');
   const s=atob((await r2.text()).trim()),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer};
  const [demB,img,bldB]=await Promise.all([loadBin('dem'),loadImg(base+'img.jpg'),meta.nb?loadBin('bld'):null]);
@@ -1072,7 +1077,7 @@ addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
-let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
+let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
@@ -1080,15 +1085,15 @@ function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||
   const err0=gl.getError();if(err0===gl.INVALID_FRAMEBUFFER_OPERATION){enterSafeMode('fbo-error');return}
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit)enterSafeMode('black-frame')}catch(_){}}
-function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(.6,rdt0);/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it */last=now;time+=dt;U.uTime.value=time;idle+=dt;
- sizeCheck();accT+=Math.min(.25,rdt0);frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
- if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(P.t>0?1.5:.05,rdt0),slowNow=rdt0>.3;/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it; the first frame, held up by loading, doesn't count */last=now;time+=dt;U.uTime.value=time;idle+=dt;
+ sizeCheck();accT+=Math.min(slowPrev?2:.25,rdt0);slowPrev=slowNow;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0&&!slowNow)dirtyShadow();
   if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';lbEls.forEach(e=>e.style.opacity='1');U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
- else if(P.mode=='collapse'){const k=clamp((P.t+=adt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
+ else if(P.mode=='collapse'){const k=clamp((P.t+=adt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0&&!slowNow)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=(STY[style]||STY[0]).on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
- if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0)dirtyShadow();
+ if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0&&!slowNow)dirtyShadow();
  {const pp=style==2,kk=1-Math.exp(-dt*4),exGoal=exT*(pp?PAPX:1),hbGoal=pp?PAPB:1;
   const dex=exGoal-U.uExag.value,dhb=hbGoal-U.uHB.value;
   U.uExag.value+=dex*kk;U.uHB.value+=dhb*kk;
@@ -1161,6 +1166,6 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
  window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
  if(/[?&]fast/.test(location.search))reduceFast=1}
-resize();go(A.start||A.views[0].id).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
+resize();go(A.start||A.views[0].id).catch(e=>{/* never leave the opening screen up */console.error(e);busy=false;const ld=$('#load');ld.classList.add('on','err');ld.setAttribute('role','alert');ld.innerHTML='<span>The map could not start.</span><button class="retry" type="button">Reload</button>';ld.querySelector('.retry').onclick=()=>location.reload()}).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});
 })();

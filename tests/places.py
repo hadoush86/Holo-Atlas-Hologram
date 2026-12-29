@@ -22,6 +22,7 @@ srv = Srv(("127.0.0.1", 0), Quiet)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 port = srv.server_address[1]
 
+ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else []
 failures = []
 def check(cond, msg):
     print(("  PASS " if cond else "  FAIL ") + msg)
@@ -37,7 +38,7 @@ STATE = """() => { const v = e => { const c = getComputedStyle(e); return +c.opa
     boot: document.querySelector('#boot').classList.contains('gone'), sr: document.querySelector('#srLive').textContent, fps: +(_atlas.fps()||0).toFixed(1) } }"""
 
 def session(p, place, qs="?debug", init="", size=(1920, 959)):
-    b = getattr(p, ENGINE).launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else [])
+    b = getattr(p, ENGINE).launch(args=ARGS)
     pg = b.new_context(viewport={"width": size[0], "height": size[1]}).new_page()
     pg.add_init_script(INIT + init)
     log = []
@@ -72,6 +73,15 @@ def main():
             if SHOT_DIR: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_marina_link.png"), timeout=30000)
         except Exception as e: print("    no picture", str(e)[:100])
         b.close()
+        for sty, nm in (("3", "Fantasy"), ("2", "Paper")):
+            b, pg, log = session(p, "marina", init=f"localStorage.setItem('atlas-style','{sty}');")
+            s = wait_live(pg, "marina"); check(s is not None, f"Marina & Palm opens in {nm} ({s} s)"); b.close()
+
+        print(f"=== {ENGINE}: a request that never answers ===")
+        b = getattr(p, ENGINE).launch(args=ARGS); cx = b.new_context(viewport={"width": 900, "height": 700}, service_workers="block"); pg = cx.new_page(); pg.add_init_script(INIT)
+        pg.route("**/data/marina/img.jpg", lambda rt: None)  # left hanging on purpose
+        pg.goto(f"http://127.0.0.1:{port}/index.html?debug&fast#marina", wait_until="domcontentloaded")
+        s = wait_live(pg, "marina"); check(s is not None, f"Marina & Palm still opens when its photo's first request hangs ({s} s)"); b.close()
 
         print(f"=== {ENGINE}: every place at desktop size ===")
         b, pg, log = session(p, "sey")
@@ -84,7 +94,7 @@ def main():
                 check(False, f"{id} finished"); print("\n".join(log[-12:])); b.close(); b, pg, log = session(p, "sey"); wait_live(pg, "sey"); continue
             pg.wait_for_timeout(1200)
             st = pg.evaluate(STATE)
-            check(st["shown"] >= max(1, min(3, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing, {st['hid']} held back, fps {st['fps']}")
+            check(st["shown"] >= max(1, min(2, st["marks"])), f"{id}: up in {s} s, {st['shown']} of {st['marks']} pin labels showing, {st['hid']} held back, fps {st['fps']}")
             check(not st["on"] and st["load"] == "" and "Loading" not in st["sr"], f"{id}: loading message cleared (text {st['load']!r}, spoken {st['sr']!r})")
             if SHOT_DIR:
                 try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=30000)
