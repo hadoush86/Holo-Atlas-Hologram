@@ -33,7 +33,8 @@ with sync_playwright() as p:
     pg.wait_for_function("() => window._atlas && _atlas.ready()")
     for v in pg.evaluate("() => ATLAS.views.map(v => [v.id, v.nav, v.name])")[PART - 1::OF]:
         id, nav, name = v
-        check(nav in name or id == "sey", f"{id}: button '{nav}', heading '{name}'")
+        words = lambda t: set(t.lower().replace("&", " ").split())
+        check(words(nav) <= words(name) or id == "sey", f"{id}: button '{nav}', heading '{name}'")
         pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id)
         pg.evaluate("() => _atlas.jump()"); pg.evaluate(FRAMES, 3)
         o = pg.evaluate(SHOWN); T = pg.evaluate("() => _atlas.pins().map(m => [m.t, m.k])"); D = pg.evaluate("() => _atlas.cam.dist")
