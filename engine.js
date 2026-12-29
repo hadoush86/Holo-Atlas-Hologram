@@ -820,7 +820,9 @@ cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;
  else if(ptr.size==2){seen('zoom');const[a,b]=[...ptr.values()];des.dist=clamp(dist0*pin0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.018,18);pan(dx/2,dy/2)}});
 function pan(dx,dy){const s=des.dist*.0016,c=Math.cos(des.az),sn=Math.sin(des.az);des.tgt.x-=(dx*c-dy*sn)*s;des.tgt.z-=(-dx*sn-dy*c)*s;const r=Math.hypot(des.tgt.x,des.tgt.z);if(r>2.8){des.tgt.x*=2.8/r;des.tgt.z*=2.8/r}}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-const up=e=>{ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* a tap on a pin's dot, or on a creature itself, opens it, not only a tap on its name */
+let pinXY=[];const pickAt=(x,y,R)=>{let b=null,bd=R*R;for(const l of pinXY){const d=(l.X-x)**2+(l.Y-y)**2;if(d<bd){bd=d;b=l}}return b};
+const up=e=>{const q=ptr.get(e.pointerId);if(e.type=='pointerup'&&q&&!q.m&&ptr.size===1&&!e.button&&Math.hypot(e.clientX-q.sx,e.clientY-q.sy)<7&&P.mode=='live'){const l=pickAt(e.clientX,e.clientY,e.pointerType=='mouse'?20:26);if(l&&l.i!==focused)focus(l.i)}ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y;p.m=1}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();idle=0;seen('zoom');des.dist=clamp(des.dist*(1+e.deltaY*.0012),.018,18)},{passive:false});
 /* ---------- hologram: head-coupled off-axis view ---------- */
 const H={pop:1.45,z:1,on:0,x:0,y:0,tx:0,ty:0,hov:-99,tilt:-99,tx0:0,ty0:0,box:null};
@@ -980,8 +982,8 @@ addEventListener('keydown',e=>{
  if(k=='a'||(onCanvas&&e.key=='ArrowLeft')){e.preventDefault();idle=0;des.az+=.18;return}
  if(k=='d'||(onCanvas&&e.key=='ArrowRight')){e.preventDefault();idle=0;des.az-=.18;return}
  const ids=CT.flatMap(c=>c.cities.flatMap(t=>[t.ov,...t.views])),i=ids.indexOf(cur);
- if(e.key=='ArrowRight'||e.key==']'){go(ids[(i+1)%ids.length]);announce('Loading '+V(ids[(i+1)%ids.length]).name)}
- if(e.key=='ArrowLeft'||e.key=='['){go(ids[(i+ids.length-1)%ids.length]);announce('Loading '+V(ids[(i+ids.length-1)%ids.length]).name)}
+ if(e.key=='ArrowRight'||e.key==']'){go(ids[(i+1)%ids.length])}
+ if(e.key=='ArrowLeft'||e.key=='['){go(ids[(i+ids.length-1)%ids.length])}
 });
 function tick(){}
 setInterval(()=>{if(todMode=='live')applyTod()},30000);
@@ -1049,18 +1051,18 @@ function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o
  if(grew&&act&&P.mode=='live'&&focused<0)startPop()}
 let pend=null;
 async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)return;busy=true;pend=null;const prevId=cur;const first=!cur;cur=id;if(!first)document.body.classList.add('switching');hud(id);if(act)unfocus();
- const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading…';ld.classList.add('on');
+ const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading '+V(id).name+'…';ld.classList.add('on');announce('Loading '+V(id).name);
  let data;try{const [d]=await Promise.all([load(id),new Promise(r=>{if(first||!(P.mode=='pop'||P.mode=='live'))r();else collapse(r)})]);data=d}
  catch(e){console.error(e);document.body.classList.remove('switching');if(first)$('#boot').classList.add('gone');ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
- ld.classList.remove('on','err');ld.removeAttribute('role');
+ ld.classList.remove('on','err');ld.removeAttribute('role');ld.textContent='';
  try{localStorage.setItem(A.key+'-place',id);history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(_){}
  if(act)root.remove(act.g);act=data;root.add(act.g);TM.uImg.value=act.tex;TM.uAlb.value=V(id).alb||.7;if(act.deep){TM.uDeep.value.copy(act.deep);TM.uWL.value.set(act.wl[0],act.wl[1])}{const g=G(id).id,P={sey:[0x6ff2e2,0x14b4d2,0x1a62b0,1,1,.45,0],dxb:[0x82d6dc,0x2a9ec2,0x1d6c9e,.7,.5,.35,.42],abu:[0x88d8da,0x2ca4c2,0x1c6e9c,.75,.55,.35,.45],cape:[0x4fae9f,0x24788a,0x1d5a7e,.35,.18,.8,.22]}[g]||[0x5ee8dc,0x0e9cc4,0x0a3a78,.7,.6,.5,0];WG.uShal.value.set(P[0]);WG.uMid.value.set(P[1]);WG.uDeep2.value.set(P[2]);WG.uClear.value=P[3];WG.uCaus.value=P[4];WG.uFoam.value=P[5];WG.uFloor.value=P[6]}TM.uLights.value=act.lights||act.tex;TM.uHasL.value=act.lights?1:0;TM.uWater.value=act.mask;waterMat.uniforms.uImg.value=act.tex;waterMat.uniforms.uMask.value=act.mask;
  setPaper(G(id).id);
- if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;syncFantasy()}
+ if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;if(style!==targetStyle)applyStyle(targetStyle);syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
  const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
- document.body.classList.remove('switching');opened=true;startPop()}
+ document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop()}
 addEventListener('resize',resize);
 /* Safari can fire 'resize' before the new size is known (turning the phone, folding or unfolding it,
    the address bar sliding), which left the map drawn at the old size with a black strip and the labels
@@ -1078,11 +1080,11 @@ function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||
   const err0=gl.getError();if(err0===gl.INVALID_FRAMEBUFFER_OPERATION){enterSafeMode('fbo-error');return}
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit)enterSafeMode('black-frame')}catch(_){}}
-function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.uTime.value=time;idle+=dt;
- sizeCheck();accT+=dt;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
- if(P.mode=='pop'){const t=P.t+=dt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
-  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
- else if(P.mode=='collapse'){const k=clamp((P.t+=dt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(.6,rdt0);/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it */last=now;time+=dt;U.uTime.value=time;idle+=dt;
+ sizeCheck();accT+=Math.min(.25,rdt0);frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
+  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';lbEls.forEach(e=>e.style.opacity='1');U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
+ else if(P.mode=='collapse'){const k=clamp((P.t+=adt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=(STY[style]||STY[0]).on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
@@ -1131,6 +1133,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
    marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if(style==2&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
     const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);L.push({e,i,X,Y,ok,p:(i===focused?9:m.k=='area'?-9:m.pri),z:pv.z})});
+   pinXY=L.filter(l=>l.ok&&l.p>-9);
    /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
       label above its pin or, if that leaves the map or hits another label, below it; else hide it */
    let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);

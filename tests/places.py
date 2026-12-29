@@ -89,6 +89,37 @@ def main():
             if SHOT_DIR:
                 try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=30000)
                 except Exception as e: print("    no picture", str(e)[:100])
+        print(f"=== {ENGINE}: looks, creatures and controls ===")
+        # a look picked just before changing place is kept (it used to be lost, leaving Fantasy behind)
+        pg.evaluate("() => _atlas.go('sey')"); wait_live(pg, "sey")
+        pg.evaluate("() => document.querySelector('#style [data-s=\"3\"]').click()"); pg.wait_for_timeout(1500); wait_live(pg, "sey")
+        pg.evaluate("() => { document.querySelector('#style [data-s=\"0\"]').click(); _atlas.go('ladigue') }"); wait_live(pg, "ladigue"); pg.wait_for_timeout(1000)
+        k = pg.evaluate("() => ({ fan: _atlas.U.uFan.value, cre: document.querySelectorAll('#labels .cre').length, marks: _atlas.marks() })")
+        check(k["fan"] == 0 and k["cre"] == 0 and "Anse Source d'Argent" in k["marks"], f"Fantasy to Real then La Digue shows the real map ({k})")
+        # Anse Source d'Argent is on the south-west coast: nearer the viewer than La Passe now that the view opens from there
+        # creatures: names showing, and tapping one records it
+        pg.evaluate("() => document.querySelector('#style [data-s=\"3\"]').click()"); pg.wait_for_timeout(1500); wait_live(pg, "ladigue"); pg.wait_for_timeout(1500)
+        c = pg.evaluate("""() => { const v = [...document.querySelectorAll('#labels .cre:not(.hid) button')].filter(b => +getComputedStyle(b.parentNode).opacity > .5); const all = document.querySelectorAll('#labels .cre').length;
+          if (v[0]) v[0].click(); return { all, shown: v.length, found: document.querySelector('#hunt b').textContent } }""")
+        check(c["shown"] >= 1 and c["found"] == "1", f"Creature names show and tapping one records it ({c})")
+        pg.keyboard.press("Escape")
+        # controls: hidden ones come back for the mouse and an arrow key, and stay while the mouse is on them
+        idle = "() => document.body.classList.contains('idle')"
+        cur = "() => location.hash"
+        pg.mouse.move(900, 500); pg.evaluate("() => document.body.classList.add('idle')"); h0 = pg.evaluate(cur)
+        pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(300)
+        check(not pg.evaluate(idle) and pg.evaluate(cur) == h0 and not pg.evaluate("() => document.body.classList.contains('switching')"), "First arrow key wakes hidden controls without changing place")
+        pg.evaluate("() => document.body.classList.add('idle')"); pg.mouse.move(700, 400); pg.wait_for_timeout(200)
+        check(not pg.evaluate(idle), "Moving the mouse wakes hidden controls")
+        pg.evaluate("() => document.body.classList.add('idle')"); pg.locator("#set").click(force=True); pg.wait_for_timeout(300)
+        ver = pg.evaluate("() => document.querySelector('#setVer') && document.querySelector('#setVer').textContent + '|' + ATLAS.build")
+        check(pg.evaluate("() => document.querySelector('#setS').classList.contains('on')"), "A mouse click on a hidden control works the first time")
+        check(ver and ver.split("|")[0].endswith(ver.split("|")[1].upper()), f"Settings shows the version ({ver})")
+        pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+        bx = pg.locator("#style").bounding_box(); pg.mouse.move(bx["x"] + bx["width"] / 2, bx["y"] + bx["height"] / 2); pg.wait_for_timeout(9500)
+        check(not pg.evaluate(idle), "Controls stay while the mouse rests on them")
+        pg.mouse.move(960, 480); pg.wait_for_timeout(9500)
+        check(pg.evaluate(idle), "Controls still rest after 7 quiet seconds")
         errs = [l for l in log if l.startswith(("PAGEERR", "error"))]
         check(not errs, f"No errors while visiting every place ({errs[:3]})")
         b.close()
