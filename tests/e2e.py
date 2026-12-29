@@ -71,12 +71,13 @@ def sample_pixels(pg):
       };
     }""")
 
+# controls stay visible in tests: by design they rest after 7 quiet seconds, which a slow runner reaches between steps
 def open_page(p, qs="?debug&fast", init="", vp=None, dpr=2):
     vp = vp or {"width": 390, "height": 844}
     b = p.webkit.launch()
     ctx = b.new_context(viewport=vp, device_scale_factor=dpr, is_mobile=(min(vp["width"], vp["height"]) < 600), has_touch=(min(vp["width"], vp["height"]) < 600))
     pg = ctx.new_page()
-    pg.add_init_script("localStorage.setItem('atlas-coach','1');\n" + init + "\n" + HOOK)
+    pg.add_init_script("localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-set','{\"rest\":0}');\n" + init + "\n" + HOOK)
     errs, reqs = [], []
     pg.on("pageerror", lambda e: errs.append("PAGEERR: " + str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
@@ -132,7 +133,9 @@ with sync_playwright() as p:
     })();
     """
     b, pg, _, _ = open_page(p, "?debug&fast#sey", sim_black)
-    pg.wait_for_timeout(850)
+    # a slow runner draws few frames, so wait for the watchdog itself instead of a fixed time
+    try: pg.wait_for_function("() => _atlas.renderInfo().safe", timeout=10000)
+    except Exception: pass
     pg.evaluate("() => { window.__SIM_OFF = true; }")
     wd = pg.evaluate("() => _atlas.renderInfo()")
     check(wd["safe"] is True and wd["safeReason"] == "black-frame" and wd["pr"] == 1,
