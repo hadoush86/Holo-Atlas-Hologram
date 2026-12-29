@@ -960,7 +960,7 @@ if($('#jourTabs'))$('#jourTabs').addEventListener('click',e=>{const b=e.target.c
 if($('#jourGrid'))$('#jourGrid').addEventListener('click',e=>{const b=e.target.closest('button.jitem');if(!b)return;jumpToCreature(b.dataset.k,b.dataset.v)});
 if($('#jourGoFan'))$('#jourGoFan').onclick=()=>{if(window._closeJour)window._closeJour();else $('#jourS').classList.remove('on');targetStyle=3;if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}if(!busy&&act&&(P.mode=='live'||P.mode=='pop'))collapse(()=>{applyStyle(3);startPop()});else applyStyle(3)}};
 applyStyle(style);
-const srEl=$('#srLive');function announce(t){if(srEl&&t){srEl.textContent='';requestAnimationFrame(()=>{srEl.textContent=t})}}
+const srEl=$('#srLive');let srT=0;function announce(t){if(srEl&&t){srEl.textContent='';clearTimeout(srT);srT=setTimeout(()=>{srEl.textContent=t},40)}}
 /* info sheet */
 $('#info').onclick=()=>{if(!act)return;const m=act.meta,sc=(m.scenes||[]).map(d=>d.slice(0,4)+'-'+d.slice(4,6)).filter((x,i,a)=>a.indexOf(x)==i);
  $('#iv').textContent=`${V(cur).name}: ${Math.round(m.size/1000)} km across. ${m.exag>1?`Relief can be stretched ×${m.exag}. `:'Heights are true to scale. '}Satellite passes: ${sc.slice(0,4).join(', ')||'n/a'}.${m.nb?` ${m.nb.toLocaleString()} mapped buildings.`:''}`;

@@ -275,7 +275,8 @@ with sync_playwright() as p:
     c1 = pg.evaluate("() => ({ az: _atlas.cam.az, dist: _atlas.cam.dist })")
     check(c1["az"] != c0["az"] and c1["dist"] < c0["dist"], f"Keyboard ArrowRight/+ orbits & zooms canvas ({c0} -> {c1})")
     pg.keyboard.press("r")
-    pg.wait_for_timeout(200)
+    try: pg.wait_for_function("() => /north/i.test(document.querySelector('#srLive').textContent)", timeout=5000)
+    except Exception: pass
     sr = pg.evaluate("() => document.querySelector('#srLive').textContent")
     check("north" in sr.lower(), f"Keyboard 'R' resets north & announces via #srLive ({sr!r})")
 
