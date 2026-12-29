@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# a newer push to a pull request replaces the run of the older one
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   qa:
     runs-on: ubuntu-latest
