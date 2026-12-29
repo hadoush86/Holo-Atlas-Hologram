@@ -35,6 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,12 +45,14 @@ jobs:
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps ${{ matrix.engine }}
-      - name: Open all 22 places
+      - name: Open every place (the three parts together cover all 22)
+        env:
+          PLACES_PART: ${{ matrix.part }}/3
         run: python3 -u tests/places.py ${{ matrix.engine }} shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: places-${{ matrix.engine }}
+          name: places-${{ matrix.engine }}-${{ matrix.part }}
           path: shots
           retention-days: 7
   names:

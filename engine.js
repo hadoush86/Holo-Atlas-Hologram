@@ -1007,7 +1007,7 @@ $('#help').onclick=()=>coach(true);
 const used={};function seen(k){used[k]=1;const h=$('#hint');if(h&&h.dataset.k==k)nextHint()}
 const HINTS=[['orbit','Drag to turn the model'],['zoom','Pinch to zoom in for detail'],['tap','Tap a label to learn more']];let hi=-1;
 function hintsOn(){hi=-1;nextHint()}
-function nextHint(){const h=$('#hint');hudT=-9;lblSig='';/* names keep clear of the hint */do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
+function nextHint(){const h=$('#hint');hudT=-9;lblSig='';/* measure the hint again */do{hi++}while(hi<HINTS.length&&used[HINTS[hi][0]]);if(hi>=HINTS.length){h.classList.remove('on');return}h.dataset.k=HINTS[hi][0];h.querySelector('span').textContent=HINTS[hi][1];h.className='gl on '+HINTS[hi][0]}
 /* ---------- sound ---------- */
 let ac=null,snd=true;try{snd=localStorage.getItem(A.key+'-snd')!=='0'}catch(e){}
 const sb=$('#snd');const sndUI=()=>{sb.setAttribute('aria-pressed',snd);sb.setAttribute('aria-label',snd?'Sound on':'Sound off')};sndUI();
@@ -1079,6 +1079,12 @@ addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
+/* the hint slides along to a spot with no name or pin under it, and waits if there is none; the names keep their place */
+let hintB=null,hintX=0;
+function placeHint(taken,own,w){const b=hintB,el=$('#hint');if(!b)return;
+ const clear=x=>{const a=b.x+x-b.w-6,c=b.x+x+b.w+6;if(x&&(a<8||c>w-8))return false;for(let i=x?0:own;i<taken.length;i++){const t=taken[i];if(a<t.x1&&c>t.x0&&b.y-4<t.y1&&b.y+b.h+4>t.y0)return false}return true};
+ let x=clear(hintX)?hintX:null;for(let d=0;x===null&&d<w/2;d+=16)x=clear(d)?d:clear(-d)?-d:null;
+ el.classList.toggle('wait',x===null);if(x!==null&&x!==hintX){hintX=x;el.style.setProperty('--hx',x+'px')}}
 let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
@@ -1133,7 +1139,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  runWatchdog(now);
  if(act&&P.mode!='cover'&&P.mode!='off'&&performance.now()>=lblFreezeUntil){
   const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
-  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#hint.on'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}}
+  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}const hb=$('#hint.on');hintB=hb&&hb.offsetWidth?{x:hb.offsetLeft,y:hb.offsetTop,w:hb.offsetWidth/2,h:hb.offsetHeight}:null}
   const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;
   if(!sig||sig!==lblSig){lblSig=sig;
    const ey=U.uExag.value/(act.ex||1),L=[];
@@ -1163,7 +1169,8 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
      if(l.e._x===undefined||Math.abs(l.X-l.e._x)>.35||Math.abs(l.Y-l.e._y)>.35){l.e._x=l.X;l.e._y=l.Y;l.e.style.transform=`translate3d(${l.X.toFixed(1)}px,${l.Y.toFixed(1)}px,0)`}
      const zi=Math.round((1-l.z)*1e5);if(l.e._z!==zi){l.e._z=zi;l.e.style.zIndex=zi}
      if(cl.contains('dn')!==dn)cl.toggle('dn',dn)}
-    if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}}}
+    if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}
+   placeHint(taken,hudR.length,w)}}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
  window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),pins:()=>marks,cam:des,jump:()=>{cam_.az=des.az;cam_.el=des.el;cam_.dist=des.dist;cam_.tgt.copy(des.tgt)},H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};

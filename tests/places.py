@@ -100,6 +100,7 @@ def main():
         b, pg, log = session(p, "sey")
         print("    first place", wait_live(pg, "sey"))
         ids = ONLY or pg.evaluate("() => ATLAS.views.map(v => v.id)")
+        n, of = map(int, os.environ.get("PLACES_PART", "1/1").split("/")); ids = ids[n - 1::of]  # parts run side by side
         for id in ids:
             pg.evaluate("id => { _atlas.go(id) }", id)
             s = wait_live(pg, id)

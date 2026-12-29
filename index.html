@@ -245,8 +245,8 @@ body.folded #tod{width:44px;padding:0;justify-content:center}body.folded #todL{d
 #fcam{position:fixed;z-index:5;right:16px;top:calc(var(--st) + 84px);padding:4px;border-radius:18px;border:0;color:#7fe9ff;font:600 11px/1 inherit;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}#fcam[hidden]{display:none}#fcam canvas{width:96px;height:72px;border-radius:14px;display:block;background:#000}
 #toast{max-width:min(92vw,520px);text-align:center;position:fixed;z-index:6;left:50%;top:calc(var(--st) + 84px);transform:translate(-50%,-8px);padding:8px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-#hint{position:fixed;z-index:3;left:50%;bottom:calc(var(--bh,110px) + var(--sb) + 16px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:24px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
-#hint.on{opacity:1}
+#hint{position:fixed;z-index:3;left:50%;bottom:calc(var(--bh,110px) + var(--sb) + 16px);transform:translateX(calc(-50% + var(--hx,0px)));width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:24px;font-size:14px;opacity:0;transition:opacity .4s,transform .3s;pointer-events:none}
+#hint.on{opacity:1}#hint.wait{opacity:0}
 #hint svg{width:30px;height:30px;flex:none}
 #hint .g{display:none}#hint.orbit .g1,#hint.zoom .g2,#hint.tap .g3{display:block}
 /* gesture guide */

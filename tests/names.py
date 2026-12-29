@@ -25,6 +25,8 @@ FRAMES = "n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFram
 SHOWN = "() => [...document.querySelectorAll('#labels .lb')].map(e => !e.classList.contains('hid'))"
 ZOOM = """([i, d]) => { const a = _atlas, m = a.pins()[i], g = m.k == 'area'; if (!g) { a.focus(i); a.jump() } const t = a.cam.tgt.clone(), el = a.cam.el;
   if (!g) a.unfocus(); else t.set(m.p[0], a.cam.tgt.y, m.p[2]); a.cam.tgt.copy(t); a.cam.el = el; a.cam.dist = d; a.jump() }"""
+OVER = """() => { const h = document.querySelector('#hint.on:not(.wait)'); if (!h) return []; const q = h.getBoundingClientRect(); return [...document.querySelectorAll('#labels .lb:not(.hid) button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top }).map(e => e.textContent) }"""
+HINT = """() => { const h = document.querySelector('#hint'); return !h.classList.contains('on') ? 'off' : h.classList.contains('wait') ? 'waiting' : 'shown, moved ' + (h.style.getPropertyValue('--hx') || '0px') }"""
 with sync_playwright() as p:
     b = getattr(p, ENGINE).launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else [])
     pg = b.new_context(viewport={"width": 1400, "height": 800}).new_page(); pg.set_default_timeout(120000)
@@ -39,8 +41,10 @@ with sync_playwright() as p:
         pg.evaluate("() => _atlas.jump()"); pg.evaluate(FRAMES, 3)
         o = pg.evaluate(SHOWN); T = pg.evaluate("() => _atlas.pins().map(m => [m.t, m.k])"); D = pg.evaluate("() => _atlas.cam.dist")
         if SHOTS: pg.screenshot(path=os.path.join(SHOTS, f"{ENGINE}_{id}.jpg"), type="jpeg", quality=70, timeout=60000)
-        over = pg.evaluate("""() => { const h = document.querySelector('#hint.on'); if (!h) return 0; const q = h.getBoundingClientRect(); return [...document.querySelectorAll('#labels .lb:not(.hid) button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top }).map(e => e.textContent) }""")
-        check(not over, f"{id}: no name under the hint ({over})")
+        # the hint slides to a clear spot (0.3 s) or waits; it never sits on a name, and names never wait for it
+        try: pg.wait_for_function(f"() => !({OVER})().length", timeout=15000); over = []
+        except Exception: over = pg.evaluate(OVER)
+        check(not over, f"{id}: no name under the hint ({over}), hint {pg.evaluate(HINT)}")
         for i, (t, k) in enumerate(T):
             if o[i]: continue
             got = None
