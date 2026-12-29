@@ -1,43 +1,70 @@
-/* Holo Atlas Offline Service Worker (r3.2)
-   - App shell precached on install
-   - Cache-first for immutable assets (fonts, lib, photos, face models)
-   - Stale-while-revalidate for data/ and HTML/JS so updates roll out cleanly while staying offline-ready */
-const CACHE = 'holo-atlas-r3.2';
+/* Holo Atlas Offline Service Worker (r3.3)
+   - App shell precached on install; if a file fails, the previous version stays in charge and the browser tries again
+   - Maps and photos live in their own cache, which new versions keep (saved places survive updates)
+   - Cache-first for versioned assets (fonts, lib, face models)
+   - Stale-while-revalidate for data/, photos/ and JS so corrections still arrive */
+const CACHE = 'holo-atlas-r3.3';
+const PLACES = 'holo-atlas-places';
+const isPlace = (u) => /\/(data|photos)\//.test(new URL(u).pathname);
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './fonts/fonts.css?v=r3.2',
-  './lib/three.min.js?v=r3.2',
-  './lib/BufferGeometryUtils.js?v=r3.2',
-  './lib/CopyShader.js?v=r3.2',
-  './lib/LuminosityHighPassShader.js?v=r3.2',
-  './lib/EffectComposer.js?v=r3.2',
-  './lib/RenderPass.js?v=r3.2',
-  './lib/ShaderPass.js?v=r3.2',
-  './lib/UnrealBloomPass.js?v=r3.2',
-  './face.js?v=r3.2',
-  './info.js?v=r3.2',
-  './fantasy.js?v=r3.2',
-  './holo.js?v=r3.2',
-  './engine.js?v=r3.2',
-  './worker.js?v=r3.2',
+  './fonts/fonts.css?v=r3.3',
+  './lib/three.min.js?v=r3.3',
+  './lib/BufferGeometryUtils.js?v=r3.3',
+  './lib/CopyShader.js?v=r3.3',
+  './lib/LuminosityHighPassShader.js?v=r3.3',
+  './lib/EffectComposer.js?v=r3.3',
+  './lib/RenderPass.js?v=r3.3',
+  './lib/ShaderPass.js?v=r3.3',
+  './lib/UnrealBloomPass.js?v=r3.3',
+  './face.js?v=r3.3',
+  './info.js?v=r3.3',
+  './fantasy.js?v=r3.3',
+  './holo.js?v=r3.3',
+  './engine.js?v=r3.3',
+  './worker.js?v=r3.3',
+  './fonts/cormorant-italic-latin-ext.woff2',
+  './fonts/cormorant-italic-latin.woff2',
+  './fonts/cormorant-normal-latin-ext.woff2',
+  './fonts/cormorant-normal-latin.woff2',
+  './fonts/inter-latin-ext.woff2',
+  './fonts/inter-latin.woff2',
+  './fonts/sora-latin-ext.woff2',
+  './fonts/sora-latin.woff2',
+  './apple-touch-icon.png',
   './icon-192.png',
   './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
+/* carry places saved by older versions over, then drop only this app's old caches
+   (other apps on the same address keep theirs) */
+async function tidy() {
+  const old = (await caches.keys()).filter((k) => k.startsWith('holo-atlas-') && k !== CACHE && k !== PLACES);
+  const places = await caches.open(PLACES);
+  for (const k of old) {
+    try {
+      const c = await caches.open(k);
+      for (const req of await c.keys()) {
+        if (!isPlace(req.url) || await places.match(req)) continue;
+        const res = await c.match(req);
+        if (res) await places.put(req, res);
+      }
+    } catch (_) { /* storage full: the place is fetched again when opened */ }
+    await caches.delete(k);
+  }
+}
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil(tidy().catch(() => {}).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -46,7 +73,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isImmutable = /\/(fonts|photos|lib|face)\//.test(url.pathname);
+  const isImmutable = /\/(fonts|lib|face)\//.test(url.pathname);
   if (isImmutable) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
@@ -79,7 +106,7 @@ self.addEventListener('fetch', (event) => {
       const net = fetch(req).then((res) => {
         if (res.ok) {
           const cp = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, cp)).catch(() => {});
+          caches.open(isPlace(req.url) ? PLACES : CACHE).then((c) => c.put(req, cp)).catch(() => {});
         }
         return res;
       }).catch(() => hit);

@@ -337,3 +337,11 @@ Guggenheim Abu Dhabi: no published description of the finished facade yet, so it
 
 Later checks in round 7: the hologram panel in landscape no longer sits on the country switch or the places strip,
 and the Pyramid hint sits beside the square on a sideways phone.
+
+# R3.3 (29 Dec 2026): sharpness, offline maps, La Digue pin
+- Sharpness: it dropped when the map ran slowly and never came back until a reload. It now returns once the map runs
+  smoothly, and stays full when a softer picture would be no faster (Low Power Mode caps the frame rate).
+- Offline: Settings has "Save all maps offline (75 MB)". Saved maps and photos survive new versions, the first place opened
+  is saved too, and an update that arrives with a broken file no longer replaces a working copy.
+  Clearing old versions now leaves other apps on the same address alone.
+- La Digue pin on the islands overview moved about 1 km, onto Anse Source d'Argent (same coordinates as the La Digue map).

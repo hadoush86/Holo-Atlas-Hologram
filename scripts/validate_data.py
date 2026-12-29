@@ -82,6 +82,13 @@ woffs = glob.glob(os.path.join(ROOT, "fonts", "*.woff2"))
 check(os.path.isfile(fcss) and len(woffs) >= 6, f"Self-hosted fonts/fonts.css and {len(woffs)} WOFF2 files present")
 check("fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html, "Zero external Google Fonts links in index.html")
 
+# 5b. The La Digue pin on the islands overview names Anse Source d'Argent, so it must sit on that beach
+def _pin(view, title):
+    ms = json.load(open(os.path.join(ROOT, "data", view, "meta.json"), encoding="utf-8"))["marks"]
+    return next(m for m in ms if m["t"] == title and m["k"] == "pin")
+a, b_ = _pin("sey", "La Digue"), _pin("ladigue", "Anse Source d'Argent")
+check(abs(a["lon"] - b_["lon"]) < 1e-3 and abs(a["lat"] - b_["lat"]) < 1e-3, "La Digue overview pin matches the beach pin on the La Digue map")
+
 # 6. Cache busting, CSP, WCAG viewport, SW, licences, copy hygiene
 scripts = re.findall(r'<script\s+src="([^"]+)"', html)
 unver = [s for s in scripts if "?v=" not in s]

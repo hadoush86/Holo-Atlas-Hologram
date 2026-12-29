@@ -71,12 +71,13 @@ def sample_pixels(pg):
       };
     }""")
 
+# controls stay visible in tests: by design they rest after 7 quiet seconds, which a slow runner reaches between steps
 def open_page(p, qs="?debug&fast", init="", vp=None, dpr=2):
     vp = vp or {"width": 390, "height": 844}
     b = p.webkit.launch()
     ctx = b.new_context(viewport=vp, device_scale_factor=dpr, is_mobile=(min(vp["width"], vp["height"]) < 600), has_touch=(min(vp["width"], vp["height"]) < 600))
     pg = ctx.new_page()
-    pg.add_init_script("localStorage.setItem('atlas-coach','1');\n" + init + "\n" + HOOK)
+    pg.add_init_script("localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-set','{\"rest\":0}');\n" + init + "\n" + HOOK)
     errs, reqs = [], []
     pg.on("pageerror", lambda e: errs.append("PAGEERR: " + str(e)))
     pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
@@ -131,8 +132,12 @@ with sync_playwright() as p:
       };
     })();
     """
+    # fixed daylight: by design the check is off at night, so with the real sky this only passed before sunset in Seychelles
     b, pg, _, _ = open_page(p, "?debug&fast#sey", sim_black)
-    pg.wait_for_timeout(850)
+    pg.evaluate("() => _atlas.tod('day')")
+    # a slow runner draws few frames, so wait for the watchdog itself instead of a fixed time
+    try: pg.wait_for_function("() => _atlas.renderInfo().safe", timeout=10000)
+    except Exception: pass
     pg.evaluate("() => { window.__SIM_OFF = true; }")
     wd = pg.evaluate("() => _atlas.renderInfo()")
     check(wd["safe"] is True and wd["safeReason"] == "black-frame" and wd["pr"] == 1,
@@ -314,7 +319,32 @@ with sync_playwright() as p:
     check(not pg.evaluate("() => document.body.classList.contains('folded')"), "Unfolded 768x884 detected as unfolded")
     b.close()
 
-srv.shutdown()
+    # R3.3: sharpness recovers, every map can be saved, saved maps open with the server gone
+    print("=== E2E GATE R3.3: Sharpness recovery & offline maps ===")
+    b, pg, errs, _ = open_page(p, "?debug&fast#sey")
+    sh = pg.evaluate("""() => {
+      const run = (f, n) => { const s = { good: 0, wait: 3, hold: 0, from: 0, raised: 99 }; let p = 1.5; for (let k = 0; k < n; k++) p = _atlas.nextSharp(s, p, 1.5, f(k)); return p; };
+      return { slowThenFast: run(k => k < 5 ? 25 : 60, 30), capped30: run(() => 30, 10), dropped: run(() => 25, 1) };
+    }""")
+    check(sh["slowThenFast"] == 1.5 and sh["capped30"] == 1.5 and sh["dropped"] == 1.25, f"Sharpness drops when slow and comes back ({sh})")
+    pg.wait_for_function("() => navigator.serviceWorker && navigator.serviceWorker.controller", timeout=30000)
+    pg.evaluate("() => document.querySelector('#set').click()")
+    pg.wait_for_timeout(400)
+    check(pg.locator("#setOffline").is_visible(), "Save all maps button is visible in Settings")
+    if SHOT_DIR: pg.screenshot(path=os.path.join(SHOT_DIR, "r33_settings.png"))
+    pg.evaluate("() => document.querySelector('#setOffline').click()")
+    pg.wait_for_function("() => document.querySelector('#setOffline').textContent === 'All maps saved offline'", timeout=120000)
+    srv.shutdown(); srv.server_close()
+    pg.goto(f"http://127.0.0.1:{port}/index.html?debug&fast#mosque", wait_until="domcontentloaded")
+    pg.reload(wait_until="domcontentloaded")
+    pg.wait_for_function("() => window._atlas && _atlas.ready()", timeout=30000)
+    pg.wait_for_timeout(400)
+    r = sample_pixels(pg)
+    check(r["lit"] >= 15 and "Sheikh Zayed Grand Mosque" in pg.evaluate("() => _atlas.marks().join()"), f"A place never opened before draws with the server gone ({r['lit']}/25)")
+    b.close()
+
+try: srv.shutdown()
+except Exception: pass
 print(f"\n=== E2E SUMMARY: {len(failures)} failures ===")
 for f in failures:
     print("  - " + f)
