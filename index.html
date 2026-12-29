@@ -18,7 +18,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: 
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="fonts/fonts.css?v=r3.3">
+<link rel="stylesheet" href="fonts/fonts.css?v=r3.4">
 <style>
 /* VOICE: calm, premium, quietly futuristic — a first-party maps app with a hologram soul.
    IDEA: a light-field table; unfolding the phone switches on the projector.
@@ -565,13 +565,14 @@ body.folded #jourS.on{transform:none}
  </div>
  <p class="note" id="setN"></p>
  <div class="srow"><button class="pl" id="setShare">Share place</button><button class="pl" id="setOffline" hidden>Save all maps offline (75 MB)</button><button class="pl" id="setInstall" hidden>Install app</button><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
+ <p class="note" id="setVer"></p>
 </div>
 <div id="jourS" class="sheet gl" role="dialog" aria-modal="true" aria-labelledby="jourH"><i class="grab"></i><button class="x" id="jourX" aria-label="Close">×</button>
  <div class="jhd"><p class="eb top">Fantasy Field Journal</p><h3 id="jourH">100 Creatures</h3><p class="k" id="jourSub"></p></div>
  <div class="jbar" aria-hidden="true"><i id="jourFill"></i></div>
  <div class="jtabs" id="jourTabs" role="group" aria-label="Filter creatures by region"></div>
  <div class="jgrid" id="jourGrid"></div>
- <div class="jfoot"><span id="jourHint">Tap any creature to visit its home in Fantasy mode.</span><button type="button" id="jourGoFan">Explore Fantasy</button></div>
+ <div class="jfoot"><span id="jourHint">Tap an entry to visit its home, then tap the creature on the map to record it.</span><button type="button" id="jourGoFan">Explore Fantasy</button></div>
 </div>
 <div id="iris" aria-hidden="true"><figure><img alt=""></figure><div class="it"><p class="eb"></p><h2></h2></div></div>
 <div id="toast" class="gl" role="status"></div>
@@ -588,7 +589,7 @@ body.folded #jourS.on{transform:none}
 </div></div>
 
 <script>
-window.ATLAS={key:'atlas',build:'r3.3',start:'sey',wall:0xece6da,
+window.ATLAS={key:'atlas',build:'r3.4',start:'sey',wall:0xece6da,
 groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['capetown','city','capepoint','boulders','constantia','winelands','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
 countries:[{id:'sc',name:'Seychelles',cities:[{name:'Seychelles',ov:'sey',views:['mahe','victoria','praslin','ladigue']}]},
  {id:'za',name:'South Africa',cities:[{name:'Cape Town',ov:'capetown',views:['city','capepoint','boulders','constantia']},{name:'Cape Winelands',ov:'winelands',views:['stellenbosch','franschhoek']}]},
@@ -598,7 +599,7 @@ views:[
  {id:'mahe',nav:'Mahé',name:'Mahé',sub:'Victoria, Beau Vallon & Morne Seychellois',tz:'Indian/Mahe',lat:-4.68,acc:'#5ff7e4',cover:'#0d4d52',az:5.9,el:.6,roofs:1},
  {id:'victoria',nav:'Victoria',name:'Victoria',sub:'Capital of the Seychelles · Mahé',tz:'Indian/Mahe',lat:-4.62,acc:'#5ff7e4',cover:'#0d4d52',az:2.4,el:.5,roofs:1},
  {id:'praslin',nav:'Praslin',name:'Praslin',sub:'Vallée de Mai, Anse Lazio & Curieuse',tz:'Indian/Mahe',lat:-4.32,acc:'#5ff7e4',cover:'#0d4d52',az:5.6,el:.55,roofs:1},
- {id:'ladigue',nav:'La Digue',name:'La Digue',sub:'Anse Source d’Argent',tz:'Indian/Mahe',lat:-4.36,acc:'#5ff7e4',cover:'#0d4d52',az:2.2,el:.55,roofs:1},
+ {id:'ladigue',nav:'La Digue',name:'La Digue',sub:'Anse Source d’Argent',tz:'Indian/Mahe',lat:-4.36,acc:'#5ff7e4',cover:'#0d4d52',az:5.6,el:.55,roofs:1},
  {id:'city',nav:'City Bowl',name:'Table Mountain',sub:'City Bowl, Lion’s Head & the Waterfront',tz:'Africa/Johannesburg',lat:-33.93,acc:'#7fe9ff',cover:'#5b1d2b',az:2.75,el:.5,roofs:1},
  {id:'capetown',nav:'Cape Town',name:'Cape Town',sub:'From Robben Island to Cape Point',tz:'Africa/Johannesburg',lat:-34.08,acc:'#7fe9ff',cover:'#5b1d2b',az:2.6,el:.62},
  {id:'capepoint',nav:'Cape Point',name:'Cape Point',sub:'Lighthouses of 1860 and 1919',tz:'Africa/Johannesburg',lat:-34.35,acc:'#9fe3ff',cover:'#5b1d2b',roofs:1},
@@ -729,23 +730,23 @@ desc:{
 }};
 {const h=location.hash.slice(1);let sv='';try{sv=localStorage.getItem(window.ATLAS.key+'-place')||''}catch(e){}const pick=[h,sv].find(x=>x&&window.ATLAS.views.some(v=>v.id==x));if(pick)window.ATLAS.start=pick}
 </script>
-<script src="lib/three.min.js?v=r3.3"></script>
-<script src="lib/BufferGeometryUtils.js?v=r3.3"></script>
-<script src="lib/CopyShader.js?v=r3.3"></script>
-<script src="lib/LuminosityHighPassShader.js?v=r3.3"></script>
-<script src="lib/EffectComposer.js?v=r3.3"></script>
-<script src="lib/RenderPass.js?v=r3.3"></script>
-<script src="lib/ShaderPass.js?v=r3.3"></script>
-<script src="lib/UnrealBloomPass.js?v=r3.3"></script>
-<script src="face.js?v=r3.3"></script><script src="info.js?v=r3.3"></script>
+<script src="lib/three.min.js?v=r3.4"></script>
+<script src="lib/BufferGeometryUtils.js?v=r3.4"></script>
+<script src="lib/CopyShader.js?v=r3.4"></script>
+<script src="lib/LuminosityHighPassShader.js?v=r3.4"></script>
+<script src="lib/EffectComposer.js?v=r3.4"></script>
+<script src="lib/RenderPass.js?v=r3.4"></script>
+<script src="lib/ShaderPass.js?v=r3.4"></script>
+<script src="lib/UnrealBloomPass.js?v=r3.4"></script>
+<script src="face.js?v=r3.4"></script><script src="info.js?v=r3.4"></script>
 <script>ATLAS.info=window.ATLAS_INFO||{};</script>
 <script>/* ground-level photos from Wikimedia Commons for sites the Wikipedia extracts had none for; each shows its photographer and licence */
 (()=>{const R={"Anse Lazio": {"p": "photos/anse-lazio.jpg", "c": "Bjørn Christian Tørrissen", "l": "CC BY-SA 4.0"}, "Côte d'Or": {"p": "photos/cote-d-or.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Curieuse Island": {"p": "photos/curieuse-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Grand Anse": {"p": "photos/grand-anse.jpg", "c": "Sunshine lady", "l": "CC BY 3.0"}, "Baie Ste Anne": {"p": "photos/baie-ste-anne.jpg", "c": "Radosław Botev", "l": "CC BY 3.0 pl"}, "Beau Vallon": {"p": "photos/beau-vallon.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Anse Major": {"p": "photos/anse-major.jpg", "c": "Marion Schneider & Christoph Aistleitner", "l": "Public domain"}, "Port Launay": {"p": "photos/port-launay.jpg", "c": "So Seychelles", "l": "CC BY 2.0"}, "Eden Island": {"p": "photos/eden-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Royale": {"p": "photos/anse-royale.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Intendance": {"p": "photos/anse-intendance.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Sauzier Waterfall": {"p": "photos/sauzier-waterfall.jpg", "c": "Andi258014A", "l": "CC BY-SA 4.0"}, "Sainte Anne Marine Park": {"p": "photos/sainte-anne-marine-park.jpg", "c": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD", "l": "Public domain"}, "Mission Ruins": {"p": "photos/mission-ruins.jpg", "c": "Radosław Botev", "l": "Attribution"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Dubai Marina": {"p": "photos/dubai-marina.jpg", "c": "Norlando Pobre", "l": "CC BY 2.0"}, "Dubai Creek": {"p": "photos/dubai-creek.jpg", "c": "CT Cooper", "l": "Public domain"}, "The Dubai Mall": {"p": "photos/the-dubai-mall.jpg", "c": "Marek Ślusarczyk (Tupungato) Photo portfolio", "l": "CC BY 3.0"}, "Jumeirah Beach Residence": {"p": "photos/jumeirah-beach-residence.jpg", "c": "Milkwalkie", "l": "CC BY-SA 4.0"}, "Al Fahidi": {"p": "photos/al-fahidi.jpg", "c": "Delta.jpg", "l": "CC BY-SA 4.0"}, "Dubai Museum": {"p": "photos/dubai-museum.jpg", "c": "Jasonbalaba", "l": "CC BY-SA 4.0"}, "Gold Souk": {"p": "photos/gold-souk.jpg", "c": "HighKing", "l": "Public domain"}, "Deira Clocktower": {"p": "photos/deira-clocktower.jpg", "c": "Iwona Rege", "l": "CC BY-SA 4.0"}, "Emirates Palace": {"p": "photos/emirates-palace.jpg", "c": "Guilhem Vellut from Annecy, France", "l": "CC BY 2.0"}, "Corniche": {"p": "photos/corniche.jpg", "c": "Aravind Sivaraj", "l": "CC BY-SA 3.0"}, "Saadiyat Beach": {"p": "photos/saadiyat-beach.jpg", "c": "Adman Payne", "l": "CC BY-SA 4.0"}, "Yas Waterworld": {"p": "photos/yas-waterworld.jpg", "c": "LittleOneM", "l": "CC BY-SA 4.0"}, "Wahat Al Karama": {"p": "photos/wahat-al-karama.jpg", "c": "Rifat Yakan", "l": "CC BY-SA 4.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
-<script src="fantasy.js?v=r3.3"></script>
-<script src="holo.js?v=r3.3"></script>
-<script src="engine.js?v=r3.3"></script>
+<script src="fantasy.js?v=r3.4"></script>
+<script src="holo.js?v=r3.4"></script>
+<script src="engine.js?v=r3.4"></script>
 <script>
 /* Liquid Glass: a light that follows tilt (or the finger), and glass pills that spring to the selected option */
 (()=>{const r=document.documentElement.style;let tx=25,ty=0,cx=25,cy=0,raf=0;
@@ -880,7 +881,10 @@ desc:{
   if(k=='iris'&&S.iris)setTimeout(()=>reveal(),250);
   if(!k||k=='stand'){const r=stand();if(k=='stand')say(S.stand=='on'&&!r?'Stand view needs the phone unfolded and held sideways, half-open like a small laptop.':S.stand=='auto'?(sense()?'Turns on by itself when the phone reports it is half-open.':'This browser doesn’t report the fold, so Auto can’t tell when the phone is half-open. Choose On, then hold the phone half-open and sideways.'):r?'The map is on the upper half, the time and places on the lower half.':'')}}
  /* ---- controls rest out of sight ---- */
- let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on')||!$('#boot').classList.contains('gone');
+ /* never hide while the mouse rests on a control, or on one that the keyboard was last used to reach */
+ let kb=false;addEventListener('keydown',()=>{kb=true},true);addEventListener('pointerdown',()=>{kb=false},true);addEventListener('pointermove',e=>{if(e.movementX||e.movementY)kb=false},{capture:true,passive:true});
+ const CTL='#hud .tools,#style,#hunt,#bottom';const over=()=>{try{return !!document.querySelector(CTL.split(',').map(q=>q+':hover').join())&&matchMedia('(hover:hover)').matches||kb&&!!document.querySelector(CTL.split(',').map(q=>q+' :focus-visible').join()+',#hunt:focus-visible')}catch(e){return false}};
+ let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on')||B.classList.contains('switching')||!$('#boot').classList.contains('gone')||over();
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
  let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});
  function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle')}
@@ -891,8 +895,10 @@ desc:{
  addEventListener('pointerup',e=>{if(!tg||e.pointerType=='mouse')return;const g=tg;tg=null;if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>14)return;if(pend)clearTimeout(pend.t);pend={b:g.b,t:setTimeout(()=>{const b=pend&&pend.b;pend=null;if(b&&b.isConnected&&!b.disabled){b._fb=performance.now();b.click()}},420)}},{capture:true,passive:true});
  addEventListener('click',e=>{const b=e.target.closest&&e.target.closest(TAPS);if(!b)return;if(pend&&b===pend.b){clearTimeout(pend.t);pend=null}if(e.isTrusted&&b._fb&&performance.now()-b._fb<1500){b._fb=0;e.stopImmediatePropagation();e.preventDefault()}},true);
  function wake(){B.classList.remove('idle');clearTimeout(t);lw=performance.now();if(S.rest)t=setTimeout(rest,RW)}
+ /* with the controls hidden, the first arrow key only brings them back; it doesn't also change the place */
+ addEventListener('keydown',e=>{if(!B.classList.contains('idle')||document.activeElement===$('#c'))return;if(['ArrowRight','ArrowLeft','[',']'].includes(e.key)){wake();e.preventDefault();e.stopImmediatePropagation()}},true);
  ['pointerdown','keydown','wheel'].forEach(e=>addEventListener(e,wake,{capture:true,passive:true}));
- addEventListener('pointermove',e=>{if(e.buttons)wake()},{capture:true,passive:true});
+ addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='mouse'&&(e.movementX||e.movementY||B.classList.contains('idle')))wake()},{capture:true,passive:true});
  /* ---- the place's local time ---- */
  const lt=$('#lt'),sc=$('#standC');let ltB=null;
  function tick(){const id=curId();if(!id)return;const v=view(id);let tm='',dt='';
@@ -924,6 +930,7 @@ desc:{
  let wasF=B.classList.contains('folded'),wasH=B.classList.contains('holo'),t0=performance.now();
  new MutationObserver(()=>{const f=B.classList.contains('folded'),h=B.classList.contains('holo');if(f===wasF&&h===wasH)return;const opened=wasF&&!f;wasF=f;wasH=h;if(opened&&performance.now()-t0>2500)reveal();stand()}).observe(B,{attributes:true,attributeFilter:['class']});
  window._display={S,set:(k,v)=>{S[k]=v;save();ui();apply(k)},stand,tick};
+ {const ve=$('#setVer');if(ve)ve.textContent='Holo Atlas '+String(A.build||'').toUpperCase()}
  ui();apply();wake();setTimeout(()=>{tick();stand()},1500)})();
 </script>
 </body>

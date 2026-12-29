@@ -516,7 +516,12 @@ const cache={},lru=[];
 const SHARED_MATS=new Set([...Object.values(MAT),terrMat,waterMat,boatMat,paperMat,DEPTH,DEPTHB,DEPTHX]);
 function freeView(id){const d=cache[id];if(!d)return;delete cache[id];d.g.traverse(o=>{if(o.geometry&&o.geometry!==BOAT[0]&&o.geometry!==BOAT[1])o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms)if(m&&!SHARED_MATS.has(m)){if(m.map&&m.map!==d.tex&&m.map!==d.mask&&m.map!==d.lights)m.map.dispose();m.dispose()}}if(o.isInstancedMesh&&o.dispose)o.dispose()});[d.tex,d.mask,d.lights].forEach(t=>t&&t.dispose&&t.dispose());if(renderer&&renderer.renderLists)renderer.renderLists.dispose()}
 function touchView(id){const i=lru.indexOf(id);if(i>=0)lru.splice(i,1);lru.push(id);while(lru.length>2){const o=lru.shift();if(o!==cur)freeView(o);else lru.push(o)}}
-const loadImg=u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u});
+/* a request that never answers must not leave the map loading for ever: ask again after 30 s past every cache, take whichever
+   answer comes first, and give up after 2 minutes so the Retry button shows */
+const insist=(f,again=30000,stop=120000)=>new Promise((res,rej)=>{const t1=setTimeout(()=>f(1).then(ok,()=>{}),again),t2=setTimeout(()=>no(new Error('no answer')),stop);
+ function end(){clearTimeout(t1);clearTimeout(t2)}function ok(v){end();res(v)}function no(e){end();rej(e)}f(0).then(ok,no)});
+const grab=(u,as)=>insist(async n=>{const r=await fetch(n?u+'?again='+Date.now():u,n?{cache:'no-store'}:undefined);if(!r.ok)throw new Error('HTTP '+r.status+' '+u);return r[as]()});
+const loadImg=u=>insist(n=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error(u));i.src=n?u+'?again='+Date.now():u}));
 let demWorker=null,demSeq=0;const demPend=new Map();
 try{if(window.Worker&&location.protocol!=='file:'){demWorker=new Worker('worker.js?v='+(A.build||'r3'));demWorker.onmessage=e=>{const d=e.data,cb=demPend.get(d.id);if(cb){demPend.delete(d.id);cb(d)}};demWorker.onerror=()=>{demWorker=null;for(const cb of demPend.values())cb(null);demPend.clear()}}}catch(e){demWorker=null}
 function processDemInline(demB,n){const dem=new Int16Array(demB);
@@ -525,12 +530,12 @@ function processDemInline(demB,n){const dem=new Int16Array(demB);
   const o=new Float32Array(n*n);for(let x=0;x<n;x++)for(let y=0;y<n;y++){let s2=0,c2=0;for(let d=-r;d<=r;d++){const yy=y+d;if(yy>=0&&yy<n){s2+=t[yy*n+x];c2++}}o[y*n+x]=s2/c2}a=o}
  return{dem,demS:a}}
 function processDem(demB,n){if(!demWorker)return Promise.resolve(processDemInline(demB,n));
- return new Promise(res=>{const id=++demSeq;demPend.set(id,d=>{if(!d)res(processDemInline(demB,n));else res({dem:new Int16Array(d.demBuf),demS:new Float32Array(d.demSBuf)})});
+ return new Promise(ok=>{const id=++demSeq,late=setTimeout(()=>{if(demPend.delete(id)){demWorker=null;res(processDemInline(demB,n))}},15000),res=v=>{clearTimeout(late);ok(v)};demPend.set(id,d=>{if(!d)res(processDemInline(demB,n));else res({dem:new Int16Array(d.demBuf),demS:new Float32Array(d.demSBuf)})});
   try{const copy=demB.slice(0);demWorker.postMessage({id,demBuf:copy,n},[copy])}catch(e){demPend.delete(id);demWorker=null;res(processDemInline(demB,n))}})}
 async function load(id){const VV=V(id);
  if(cache[id])return cache[id];
- const base=`data/${id}/`,mr=await fetch(base+'meta.json');if(!mr.ok)throw new Error('HTTP '+mr.status+' meta.json');const meta=await mr.json();
- const loadBin=async name=>{const r=await fetch(base+name+'.bin');if(r.ok)return r.arrayBuffer();
+ const base=`data/${id}/`,meta=await grab(base+'meta.json','json');
+ const loadBin=async name=>{try{return await grab(base+name+'.bin','arrayBuffer')}catch(e){if(!/^HTTP 404/.test(e.message))throw e}
   const r2=await fetch(base+name+'.b64.txt');if(!r2.ok)throw new Error(base+name+'.bin');
   const s=atob((await r2.text()).trim()),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer};
  const [demB,img,bldB]=await Promise.all([loadBin('dem'),loadImg(base+'img.jpg'),meta.nb?loadBin('bld'):null]);
@@ -820,7 +825,9 @@ cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;
  else if(ptr.size==2){seen('zoom');const[a,b]=[...ptr.values()];des.dist=clamp(dist0*pin0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.018,18);pan(dx/2,dy/2)}});
 function pan(dx,dy){const s=des.dist*.0016,c=Math.cos(des.az),sn=Math.sin(des.az);des.tgt.x-=(dx*c-dy*sn)*s;des.tgt.z-=(-dx*sn-dy*c)*s;const r=Math.hypot(des.tgt.x,des.tgt.z);if(r>2.8){des.tgt.x*=2.8/r;des.tgt.z*=2.8/r}}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-const up=e=>{ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* a tap on a pin's dot, or on a creature itself, opens it, not only a tap on its name */
+let pinXY=[];const pickAt=(x,y,R)=>{let b=null,bd=R*R;for(const l of pinXY){const d=(l.X-x)**2+(l.Y-y)**2;if(d<bd){bd=d;b=l}}return b};
+const up=e=>{const q=ptr.get(e.pointerId);if(e.type=='pointerup'&&q&&!q.m&&ptr.size===1&&!e.button&&Math.hypot(e.clientX-q.sx,e.clientY-q.sy)<7&&P.mode=='live'){const l=pickAt(e.clientX,e.clientY,e.pointerType=='mouse'?20:26);if(l&&l.i!==focused)focus(l.i)}ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y;p.m=1}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();idle=0;seen('zoom');des.dist=clamp(des.dist*(1+e.deltaY*.0012),.018,18)},{passive:false});
 /* ---------- hologram: head-coupled off-axis view ---------- */
 const H={pop:1.45,z:1,on:0,x:0,y:0,tx:0,ty:0,hov:-99,tilt:-99,tx0:0,ty0:0,box:null};
@@ -953,7 +960,7 @@ if($('#jourTabs'))$('#jourTabs').addEventListener('click',e=>{const b=e.target.c
 if($('#jourGrid'))$('#jourGrid').addEventListener('click',e=>{const b=e.target.closest('button.jitem');if(!b)return;jumpToCreature(b.dataset.k,b.dataset.v)});
 if($('#jourGoFan'))$('#jourGoFan').onclick=()=>{if(window._closeJour)window._closeJour();else $('#jourS').classList.remove('on');targetStyle=3;if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}if(!busy&&act&&(P.mode=='live'||P.mode=='pop'))collapse(()=>{applyStyle(3);startPop()});else applyStyle(3)}};
 applyStyle(style);
-const srEl=$('#srLive');function announce(t){if(srEl&&t){srEl.textContent='';requestAnimationFrame(()=>{srEl.textContent=t})}}
+const srEl=$('#srLive');let srT=0;function announce(t){if(srEl&&t){srEl.textContent='';clearTimeout(srT);srT=setTimeout(()=>{srEl.textContent=t},40)}}
 /* info sheet */
 $('#info').onclick=()=>{if(!act)return;const m=act.meta,sc=(m.scenes||[]).map(d=>d.slice(0,4)+'-'+d.slice(4,6)).filter((x,i,a)=>a.indexOf(x)==i);
  $('#iv').textContent=`${V(cur).name}: ${Math.round(m.size/1000)} km across. ${m.exag>1?`Relief can be stretched ×${m.exag}. `:'Heights are true to scale. '}Satellite passes: ${sc.slice(0,4).join(', ')||'n/a'}.${m.nb?` ${m.nb.toLocaleString()} mapped buildings.`:''}`;
@@ -980,8 +987,8 @@ addEventListener('keydown',e=>{
  if(k=='a'||(onCanvas&&e.key=='ArrowLeft')){e.preventDefault();idle=0;des.az+=.18;return}
  if(k=='d'||(onCanvas&&e.key=='ArrowRight')){e.preventDefault();idle=0;des.az-=.18;return}
  const ids=CT.flatMap(c=>c.cities.flatMap(t=>[t.ov,...t.views])),i=ids.indexOf(cur);
- if(e.key=='ArrowRight'||e.key==']'){go(ids[(i+1)%ids.length]);announce('Loading '+V(ids[(i+1)%ids.length]).name)}
- if(e.key=='ArrowLeft'||e.key=='['){go(ids[(i+ids.length-1)%ids.length]);announce('Loading '+V(ids[(i+ids.length-1)%ids.length]).name)}
+ if(e.key=='ArrowRight'||e.key==']'){go(ids[(i+1)%ids.length])}
+ if(e.key=='ArrowLeft'||e.key=='['){go(ids[(i+ids.length-1)%ids.length])}
 });
 function tick(){}
 setInterval(()=>{if(todMode=='live')applyTod()},30000);
@@ -1049,18 +1056,18 @@ function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o
  if(grew&&act&&P.mode=='live'&&focused<0)startPop()}
 let pend=null;
 async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)return;busy=true;pend=null;const prevId=cur;const first=!cur;cur=id;if(!first)document.body.classList.add('switching');hud(id);if(act)unfocus();
- const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading…';ld.classList.add('on');
+ const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading '+V(id).name+'…';ld.classList.add('on');announce('Loading '+V(id).name);
  let data;try{const [d]=await Promise.all([load(id),new Promise(r=>{if(first||!(P.mode=='pop'||P.mode=='live'))r();else collapse(r)})]);data=d}
  catch(e){console.error(e);document.body.classList.remove('switching');if(first)$('#boot').classList.add('gone');ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
- ld.classList.remove('on','err');ld.removeAttribute('role');
+ ld.classList.remove('on','err');ld.removeAttribute('role');ld.textContent='';
  try{localStorage.setItem(A.key+'-place',id);history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(_){}
  if(act)root.remove(act.g);act=data;root.add(act.g);TM.uImg.value=act.tex;TM.uAlb.value=V(id).alb||.7;if(act.deep){TM.uDeep.value.copy(act.deep);TM.uWL.value.set(act.wl[0],act.wl[1])}{const g=G(id).id,P={sey:[0x6ff2e2,0x14b4d2,0x1a62b0,1,1,.45,0],dxb:[0x82d6dc,0x2a9ec2,0x1d6c9e,.7,.5,.35,.42],abu:[0x88d8da,0x2ca4c2,0x1c6e9c,.75,.55,.35,.45],cape:[0x4fae9f,0x24788a,0x1d5a7e,.35,.18,.8,.22]}[g]||[0x5ee8dc,0x0e9cc4,0x0a3a78,.7,.6,.5,0];WG.uShal.value.set(P[0]);WG.uMid.value.set(P[1]);WG.uDeep2.value.set(P[2]);WG.uClear.value=P[3];WG.uCaus.value=P[4];WG.uFoam.value=P[5];WG.uFloor.value=P[6]}TM.uLights.value=act.lights||act.tex;TM.uHasL.value=act.lights?1:0;TM.uWater.value=act.mask;waterMat.uniforms.uImg.value=act.tex;waterMat.uniforms.uMask.value=act.mask;
  setPaper(G(id).id);
- if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;syncFantasy()}
+ if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;if(style!==targetStyle)applyStyle(targetStyle);syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
  const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
- document.body.classList.remove('switching');opened=true;startPop()}
+ document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop()}
 addEventListener('resize',resize);
 /* Safari can fire 'resize' before the new size is known (turning the phone, folding or unfolding it,
    the address bar sliding), which left the map drawn at the old size with a black strip and the labels
@@ -1070,7 +1077,7 @@ addEventListener('orientationchange',()=>[60,250,600,1200].forEach(t=>setTimeout
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(sizeCheck,60));
 
 const easeO=x=>1-Math.pow(1-clamp(x),3);
-let last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
+let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
@@ -1078,15 +1085,15 @@ function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||
   const err0=gl.getError();if(err0===gl.INVALID_FRAMEBUFFER_OPERATION){enterSafeMode('fbo-error');return}
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit)enterSafeMode('black-frame')}catch(_){}}
-function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;U.uTime.value=time;idle+=dt;
- sizeCheck();accT+=dt;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
- if(P.mode=='pop'){const t=P.t+=dt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0)dirtyShadow();
-  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
- else if(P.mode=='collapse'){const k=clamp((P.t+=dt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(P.t>0?1.5:.05,rdt0),slowNow=rdt0>.3;/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it; the first frame, held up by loading, doesn't count */last=now;time+=dt;U.uTime.value=time;idle+=dt;
+ sizeCheck();accT+=Math.min(slowPrev?2:.25,rdt0);slowPrev=slowNow;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0&&!slowNow)dirtyShadow();
+  if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';lbEls.forEach(e=>e.style.opacity='1');U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
+ else if(P.mode=='collapse'){const k=clamp((P.t+=adt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0&&!slowNow)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=(STY[style]||STY[0]).on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
- if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0)dirtyShadow();
+ if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0&&!slowNow)dirtyShadow();
  {const pp=style==2,kk=1-Math.exp(-dt*4),exGoal=exT*(pp?PAPX:1),hbGoal=pp?PAPB:1;
   const dex=exGoal-U.uExag.value,dhb=hbGoal-U.uHB.value;
   U.uExag.value+=dex*kk;U.uHB.value+=dhb*kk;
@@ -1131,6 +1138,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    const tq=y=>{const q=y/U.uTerr.value;return U.uTerr.value*(Math.floor(q)+(f=>f<.78?0:f>=1?1:((f-.78)/.22)**2*(3-2*(f-.78)/.22))(q-Math.floor(q)))};
    marks.forEach((m,i)=>{let y=m.cre?m.p[1]:m.p[1]*(m.k=='peak'||!act.meta.nb?ey:1);if(style==2&&m.gy>0)y+=(tq(m.gy/(act.ex||1))*(act.ex||1)-m.gy)*(m.k=='peak'||!act.meta.nb?ey:1);(HP?HP(pv.set(m.p[0],y+root.position.y,m.p[2])):pv.set(m.p[0],y+root.position.y,m.p[2]).project(cam));const e=lbEls[i];if(!e)return;
     const X=(pv.x*.5+.5)*w,Y=(-pv.y*.5+.5)*h,ok=pv.z<1&&U.uReveal.value>y-.1&&X>-40&&X<w+40&&Y>Z.top+14&&Y<Z.bot&&!(X>Z.tl-40&&Y<Z.tb+14);L.push({e,i,X,Y,ok,p:(i===focused?9:m.k=='area'?-9:m.pri),z:pv.z})});
+   pinXY=L.filter(l=>l.ok&&l.p>-9);
    /* labels stay on the map: find the disc's outline on screen, size the stems to the map, put each
       label above its pin or, if that leaves the map or hits another label, below it; else hide it */
    let bx0=-1e9,bx1=1e9,by0=-1e9,by1=1e9,dpx=Math.min(w,h);
@@ -1158,6 +1166,6 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
  window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),cam:des,H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
  if(/[?&]fast/.test(location.search))reduceFast=1}
-resize();go(A.start||A.views[0].id).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
+resize();go(A.start||A.views[0].id).catch(e=>{/* never leave the opening screen up */console.error(e);busy=false;const ld=$('#load');ld.classList.add('on','err');ld.setAttribute('role','alert');ld.innerHTML='<span>The map could not start.</span><button class="retry" type="button">Reload</button>';ld.querySelector('.retry').onclick=()=>location.reload()}).then(()=>{resize();setTimeout(()=>$('#boot').classList.add('gone'),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});
 })();

@@ -1,30 +1,30 @@
-/* Holo Atlas Offline Service Worker (r3.3)
+/* Holo Atlas Offline Service Worker (r3.4)
    - App shell precached on install; if a file fails, the previous version stays in charge and the browser tries again
    - Maps and photos live in their own cache, which new versions keep (saved places survive updates)
    - Cache-first for versioned assets (fonts, lib, face models)
    - Stale-while-revalidate for data/, photos/ and JS so corrections still arrive */
-const CACHE = 'holo-atlas-r3.3';
+const CACHE = 'holo-atlas-r3.4';
 const PLACES = 'holo-atlas-places';
 const isPlace = (u) => /\/(data|photos)\//.test(new URL(u).pathname);
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './fonts/fonts.css?v=r3.3',
-  './lib/three.min.js?v=r3.3',
-  './lib/BufferGeometryUtils.js?v=r3.3',
-  './lib/CopyShader.js?v=r3.3',
-  './lib/LuminosityHighPassShader.js?v=r3.3',
-  './lib/EffectComposer.js?v=r3.3',
-  './lib/RenderPass.js?v=r3.3',
-  './lib/ShaderPass.js?v=r3.3',
-  './lib/UnrealBloomPass.js?v=r3.3',
-  './face.js?v=r3.3',
-  './info.js?v=r3.3',
-  './fantasy.js?v=r3.3',
-  './holo.js?v=r3.3',
-  './engine.js?v=r3.3',
-  './worker.js?v=r3.3',
+  './fonts/fonts.css?v=r3.4',
+  './lib/three.min.js?v=r3.4',
+  './lib/BufferGeometryUtils.js?v=r3.4',
+  './lib/CopyShader.js?v=r3.4',
+  './lib/LuminosityHighPassShader.js?v=r3.4',
+  './lib/EffectComposer.js?v=r3.4',
+  './lib/RenderPass.js?v=r3.4',
+  './lib/ShaderPass.js?v=r3.4',
+  './lib/UnrealBloomPass.js?v=r3.4',
+  './face.js?v=r3.4',
+  './info.js?v=r3.4',
+  './fantasy.js?v=r3.4',
+  './holo.js?v=r3.4',
+  './engine.js?v=r3.4',
+  './worker.js?v=r3.4',
   './fonts/cormorant-italic-latin-ext.woff2',
   './fonts/cormorant-italic-latin.woff2',
   './fonts/cormorant-normal-latin-ext.woff2',
@@ -72,6 +72,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('again')) return; /* a second try after no answer goes straight to the network */
 
   const isImmutable = /\/(fonts|lib|face)\//.test(url.pathname);
   if (isImmutable) {
