@@ -345,3 +345,20 @@ and the Pyramid hint sits beside the square on a sideways phone.
   is saved too, and an update that arrives with a broken file no longer replaces a working copy.
   Clearing old versions now leaves other apps on the same address alone.
 - La Digue pin on the islands overview moved about 1 km, onto Anse Source d'Argent (same coordinates as the La Digue map).
+
+# R3.4 (29 Dec 2026): fixes from a desktop test of R3.3
+
+Ten findings from a tester using a browser that draws 3D in software, at 1920x959. The new `tests/places.py` opens all 22 places at that size in Chromium and WebKit with the rise-up running, and reproduced the slow ones.
+
+1. Marina & Palm stuck on the opening message: not reproduced (its files are sound and it opens in both engines, in every look). The app could wait for ever when one request, or the elevation worker, never answered. It now asks again after 30 s past every cache, does the elevation work itself after 15 s, and shows Retry after 2 minutes.
+2. Anse Source d'Argent looked as if it was on the north coast: the pin was right, but La Digue opened looking from the north-east. It now opens from the south-west.
+3. Pin names missing: the rise-up used at most 0.05 s of animation per frame, so at one frame every few seconds 3.6 s took minutes, and names only appear at its end. It now runs on real time.
+4. Slow changes of look and place: same cause. Shadows are also redrawn less while frames are slow.
+5. Fantasy left behind in Real: opening a place while the look was changing dropped the new look. The chosen look is now applied when the place arrives.
+6. Pyramid hologram: removed on purpose in R3.1 (commit cef570c). Not brought back.
+7. Journal: creatures are recorded by tapping them on the map. Names now appear on time, and tapping the creature or a pin's dot works too. The journal says so.
+8. Loading words stayed in the page: cleared once the place is up, and the spoken message names the right place.
+9. Hidden controls: moving the mouse brings them back, they stay while the mouse or keyboard is on them, and the first arrow key only wakes them.
+10. Dark ellipse while loading: the empty table before the land rises. Shorter now that the rise-up keeps time.
+
+Settings now shows the version.
