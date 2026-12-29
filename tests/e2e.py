@@ -139,14 +139,30 @@ with sync_playwright() as p:
           f"Watchdog detects black frame and escalates to Safe Mode ({wd})")
     b.close()
 
-    # 3. 5 Styles, 5 Destinations, Memory Bounds, Single-Tap Card, Compass, Field Journal, Persistence, Penguins
+    # 3. 3 Styles, 5 Destinations, Memory Bounds, Single-Tap Card, Compass, Field Journal, Persistence, Penguins
     print("\n=== E2E GATE 3: Styles, Regions, Taps, Compass, Field Journal, Persistence & Penguins ===")
     b, pg, errs, _ = open_page(p, "?debug&fast#sey", dpr=3)
-    for st, nm in [(2, "paper"), (3, "fantasy"), (4, "cocoa"), (5, "wine"), (0, "real")]:
+    style_ids = pg.evaluate("() => [...document.querySelectorAll('#style button[data-s]')].map(b => b.dataset.s)")
+    check(style_ids == ["0", "2", "3"], f"#style shows only Real/Paper/Fantasy (got {style_ids})")
+    for st, nm in [(2, "paper"), (3, "fantasy"), (0, "real")]:
         pg.evaluate(f"_atlas.style({st})")
         pg.wait_for_timeout(300)
         rs = sample_pixels(pg)
         check(rs["lit"] >= 12, f"Style {nm} renders non-black ({rs['lit']}/25)")
+
+    # Rapid style-switch mid-collapse must land on final clicked style (Fantasy)
+    pg.click("#style button[data-s='2']")
+    pg.wait_for_timeout(80)
+    pg.click("#style button[data-s='3']")
+    pg.wait_for_timeout(1100)
+    final_st = pg.evaluate("() => document.querySelector('#style button[aria-pressed=\"true\"]')?.dataset.s")
+    check(final_st == "3", f"Rapid Paper->Fantasy switch lands cleanly on Fantasy (got data-s={final_st})")
+    pg.evaluate("_atlas.style(0)")
+    pg.wait_for_timeout(250)
+
+    # Gesture hint retains .gl Liquid Glass class when shown
+    hint_gl = pg.evaluate("() => document.querySelector('#hint').classList.contains('gl')")
+    check(hint_gl, "#hint retains .gl Liquid Glass class")
 
     # Single-tap landmark
     lbl_t = pg.evaluate("""() => {
@@ -192,11 +208,20 @@ with sync_playwright() as p:
     check(len(errs) == 0, f"0 console/page errors across Gate 3 (errs={errs[:2]})")
     b.close()
 
-    # 4. Hologram 2.0 + Extreme Tilt, Close Zoom & 360-deg Rotation Stress Test
+    # 4. Hologram 2.0 (Window & Tabletop only; no Pyramid) + Extreme Tilt, Close Zoom & 360-deg Rotation Stress Test
     print("\n=== E2E GATE 4: Hologram 2.0 & Extreme Tilt/Rotation Stress Test ===")
-    b, pg, errs, _ = open_page(p, "?debug&fast#sey", dpr=3)
+    b, pg, errs, _ = open_page(p, "?debug&fast#sey", "localStorage.setItem('atlas-style','5');localStorage.setItem('atlas-holom3','pyramid');localStorage.setItem('atlas-tod','day');", dpr=3)
+    mig_st = pg.evaluate("() => document.querySelector('#style button[aria-pressed=\"true\"]')?.dataset.s")
+    check(mig_st == "0", f"Saved Wine style ('5') migrates cleanly to Real ('0') (got {mig_st})")
     pg.click("#holo")
     pg.wait_for_timeout(600)
+    holo_modes = pg.evaluate("""() => ({
+      bar: [...document.querySelectorAll('#holoBar button[data-m]')].map(b => b.dataset.m),
+      panel: [...document.querySelectorAll('#holoP .mc button[data-m]')].map(b => b.dataset.m),
+      active: document.querySelector('#holoBar button[aria-pressed="true"]')?.dataset.m
+    })""")
+    check(holo_modes["bar"] == ["window", "table"] and holo_modes["panel"] == ["window", "table"] and holo_modes["active"] == "window",
+          f"Hologram has Window & Tabletop only and migrates saved 'pyramid'->'window' ({holo_modes})")
     rh1 = sample_pixels(pg)
     check(rh1["litNonVoid"] >= 4, f"Hologram 3D Window renders non-VOID ({rh1['litNonVoid']}/25)")
     pg.click("#holoBar button[data-m='table']")
@@ -216,12 +241,17 @@ with sync_playwright() as p:
     pg.wait_for_timeout(260)
     rw = sample_pixels(pg)
     check(rw["litNonVoid"] >= 4, f"3D Window close-zoom (d=0.35) extreme tilt renders non-VOID ({rw['litNonVoid']}/25)")
+    # Change lighting while in hologram, then exit -> background restores cleanly without error
+    pg.click("#tod")
+    pg.wait_for_timeout(150)
     pg.click("#holoBar .off")
     pg.wait_for_timeout(300)
+    rx = sample_pixels(pg)
+    check(rx["lit"] >= 15 and len(errs) == 0, f"Exiting Hologram after TOD change restores sky cleanly ({rx['lit']}/25, errs={errs[:2]})")
     b.close()
 
-    # 5. WCAG 2.2 AA (Keyboard 3D Controls, Modal Focus Trap & Return Focus) + Landscape/Foldable
-    print("\n=== E2E GATE 5: WCAG 2.2 AA (Keyboard, Focus Trap) & Landscape/Foldable ===")
+    # 5. WCAG 2.2 AA (Keyboard 3D Controls, Modal Focus Trap, Layered Escape & Return Focus) + Landscape/Foldable
+    print("\n=== E2E GATE 5: WCAG 2.2 AA (Keyboard, Focus Trap, Layered Escape) & Landscape/Foldable ===")
     b, pg, errs, _ = open_page(p, "?debug&fast#sey", vp={"width": 1280, "height": 800}, dpr=1)
     # Keyboard orbit & zoom on focused canvas
     pg.focus("#c")
@@ -236,7 +266,9 @@ with sync_playwright() as p:
     sr = pg.evaluate("() => document.querySelector('#srLive').textContent")
     check("north" in sr.lower(), f"Keyboard 'R' resets north & announces via #srLive ({sr!r})")
 
-    # Settings dialog focus trap & return focus
+    # Layered Escape: open landmark card, then open Settings; 1st Escape closes Settings only, 2nd closes card
+    pg.evaluate("() => { const b = document.querySelector('#labels .lb:not(.hid):not(.area) button'); b && b.click(); }")
+    pg.wait_for_timeout(300)
     pg.focus("#set")
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(250)
@@ -251,8 +283,12 @@ with sync_playwright() as p:
     check(pg.locator("#setShare").is_visible(), "Share place button is visible in Settings")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(200)
-    ret_id = pg.evaluate("() => document.activeElement && document.activeElement.id")
-    check(ret_id == "set", f"Closing Settings restores focus to #set trigger (got #{ret_id})")
+    esc1 = pg.evaluate("() => ({ set: document.querySelector('#setS').classList.contains('on'), card: document.querySelector('#card').classList.contains('on'), focusId: document.activeElement && document.activeElement.id })")
+    check(not esc1["set"] and esc1["card"] and esc1["focusId"] == "set", f"1st Escape closes Settings only, restores focus to #set, keeps card ({esc1})")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    card_after = pg.evaluate("() => document.querySelector('#card').classList.contains('on')")
+    check(not card_after, "2nd Escape closes underlying landmark card")
     b.close()
 
     # Landscape 844x390 & Unfolded 768x884

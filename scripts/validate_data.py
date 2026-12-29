@@ -97,5 +97,19 @@ for fn in ("index.html", "engine.js", "face.js"):
     txt = open(os.path.join(ROOT, fn), encoding="utf-8").read()
     check("claude" not in txt.lower(), f"Zero 'Claude' strings in {fn}")
 
+# 7. Removed features stay removed (no Cocoa, Wine style, or Pyramid hologram) & SW version parity
+style_btns = re.findall(r'<button\s+data-s="(\d+)"', html)
+check(style_btns == ["0", "2", "3"], f"Look toolbar has exactly Real/Paper/Fantasy (got {style_btns})")
+holo_js = open(os.path.join(ROOT, "holo.js"), encoding="utf-8").read()
+engine_js = open(os.path.join(ROOT, "engine.js"), encoding="utf-8").read()
+check("pyramid" not in holo_js.lower() and "holopyr" not in holo_js.lower(), "Zero Pyramid hologram leftovers in holo.js")
+check("uchoc" not in engine_js.lower() and "uwine" not in engine_js.lower(), "Zero Cocoa/Wine shader leftovers in engine.js")
+build_m = re.search(r"build:'([^']+)'", html)
+sw_js = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+if build_m:
+    bv = build_m.group(1)
+    check(f"holo-atlas-{bv}" in sw_js and f"./fonts/fonts.css?v={bv}" in sw_js and f"./engine.js?v={bv}" in sw_js,
+          f"sw.js precache matches index.html build version ({bv})")
+
 print(f"\n=== VALIDATOR SUMMARY: {len(errors)} errors ===")
 sys.exit(1 if errors else 0)

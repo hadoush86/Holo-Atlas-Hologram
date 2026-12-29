@@ -22,7 +22,7 @@ self.onmessage = function(ev) {
       }
     }
   }
-  /* 3-pass separable box blur for smooth height contours (Paper/Cocoa/Wine modes) */
+  /* 3-pass separable box blur for smooth height contours (Paper mode) */
   let a = new Float32Array(len);
   for (let i = 0; i < len; i++) a[i] = dem[i] / 10;
   const r = Math.max(2, Math.round(n / 128));

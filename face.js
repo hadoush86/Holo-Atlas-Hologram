@@ -12,11 +12,10 @@ const FT=window.FaceTrack={live:false,state:'off',x:0,y:0,z:1,ax:0,ay:0,last:0,l
 function OE(mc,beta,dc){let x=null,dx=0,t=0;const al=(c,dt)=>{const r=2*Math.PI*c*dt;return r/(r+1)};
  return (v,now)=>{if(x===null){x=v;t=now;return v}const dt=Math.max(1e-3,(now-t)/1000);t=now;const d=(v-x)/dt;dx+=al(dc,dt)*(d-dx);const c=mc+beta*Math.abs(dx);x+=al(c,dt)*(v-x);return x}}
 let fx,fy,fs;
-let det=null,vid=null,stream=null,raf=0,lastTs=-1,lastRun=0,cv=null,cx=null;
+let det=null,vid=null,stream=null,raf=0,lastTs=-1,lastRun=0,cv=null,cx=null,runId=0;
 /* calibration: the centre is the average of the first frames after start / Recenter */
 let cal=[],c0=null;const CALN=10;
 const base=new URL('face/',location.href).href;
-const CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/',MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 let mkDet=null;
 async function loadFrom(root,wasm,model){const m=await import(root+'vision_bundle.mjs');const fs=await m.FilesetResolver.forVisionTasks(wasm);
@@ -24,7 +23,7 @@ async function loadFrom(root,wasm,model){const m=await import(root+'vision_bundl
  if(isIOS){FT.dg='CPU';return await mkDet('CPU')}
  try{const r=await mkDet('GPU');FT.dg='GPU';return r}catch(e){FT.dg='CPU';return await mkDet('CPU')}}
 async function loadDet(){if(det)return det;
- try{det=await loadFrom(base,base+'wasm',base+'bf.tflite')}catch(e){det=await loadFrom(CDN,CDN+'wasm',MODEL)}return det}
+ det=await loadFrom(base,base+'wasm',base+'bf.tflite');return det}
 /* the GPU path can see only black frames in some browsers: if no face has been found quickly, switch to CPU once */
 let swapping=false;
 async function toCPU(){if(swapping||FT.dg!='GPU'||!mkDet)return;swapping=true;
@@ -35,12 +34,15 @@ function mkVid(){
  ['playsinline','muted','autoplay'].forEach(a=>vid.setAttribute(a,''));
  vid.style.cssText='position:fixed;left:0;bottom:0;width:48px;height:36px;opacity:.01;pointer-events:none;z-index:-5';
  document.body.appendChild(vid)}
-async function openCam(id){
+async function openCam(id,myRun){
  if(stream)stream.getTracks().forEach(t=>t.stop());
  const v={width:{ideal:320},height:{ideal:240},frameRate:{ideal:24}};if(id)v.deviceId={exact:id};else v.facingMode='user';
- stream=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+ const st=await navigator.mediaDevices.getUserMedia({video:v,audio:false});
+ if(myRun!==undefined&&myRun!==runId){st.getTracks().forEach(t=>t.stop());return null}
+ stream=st;
  if(!vid)mkVid();
  vid.srcObject=stream;try{await vid.play()}catch(e){}
+ if(myRun!==undefined&&myRun!==runId){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(vid)vid.srcObject=null;return null}
  const tr=stream.getVideoTracks()[0];FT.label=tr&&tr.label||'Camera';
  try{FT.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput');const s=tr.getSettings&&tr.getSettings().deviceId;FT.di=Math.max(0,FT.devs.findIndex(d=>d.deviceId==s))}catch(e){}
  FT.reset();return vid}
@@ -76,15 +78,16 @@ function draw(f){if(!cx||!vid)return;const w=cv.width,h=cv.height;cx.save();cx.t
  if(f){cx.fillStyle='#7fe9ff';cx.shadowColor='#7fe9ff';cx.shadowBlur=8;cx.beginPath();cx.arc((1-f.mx)*w,f.my*h,4,0,7);cx.fill();cx.shadowBlur=0}}
 FT.attach=c=>{cv=c;cx=c?c.getContext('2d'):null};
 FT.ok=()=>FT.live&&FT.state=='tracking'&&performance.now()-FT.last<700;
-FT.start=async function(id){FT.err='';
+FT.start=async function(id){const myRun=++runId;FT.err='';
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){FT.state='nocam';FT.err='NoCameraAPI';return false}
  FT.state='asking';
- try{await openCam(id)}catch(e){const n=e&&e.name||'Error';FT.state=/NotFound|Overconstrained|NotReadable/.test(n)?'nocam':'denied';FT.err=n;return false}
+ try{const v=await openCam(id,myRun);if(!v||myRun!==runId)return false}catch(e){if(myRun!==runId)return false;const n=e&&e.name||'Error';FT.state=/NotFound|Overconstrained|NotReadable/.test(n)?'nocam':'denied';FT.err=n;return false}
  FT.state='loading';
- try{await loadDet()}catch(e){FT.state='failed';FT.err='Model: '+(e&&e.message||e);FT.stop();return false}
+ try{await loadDet()}catch(e){if(myRun!==runId)return false;FT.state='failed';FT.err='Model: '+(e&&e.message||e);FT.stop();return false}
+ if(myRun!==runId){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(vid)vid.srcObject=null;return false}
  FT.live=true;FT.state='search';cancelAnimationFrame(raf);loop();return true};
-FT.next=async function(){if(!FT.devs.length)return false;const i=(FT.di+1)%FT.devs.length;try{await openCam(FT.devs[i].deviceId);FT.di=i;return true}catch(e){return false}};
-FT.stop=function(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;FT.live=false;FT.state='off';if(vid)vid.srcObject=null};
+FT.next=async function(){if(!FT.live||!FT.devs.length)return false;const myRun=runId,i=(FT.di+1)%FT.devs.length;try{const v=await openCam(FT.devs[i].deviceId,myRun);if(!v||myRun!==runId)return false;FT.di=i;return true}catch(e){return false}};
+FT.stop=function(){runId++;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;FT.live=false;FT.state='off';if(vid)vid.srcObject=null};
 FT.recenter=()=>{cal=[];c0=null};
 FT.reset=()=>{fx=OE(1.2,6,1);fy=OE(1.2,6,1);fs=OE(.8,2,1);FT.recenter();FT.ax=FT.ay=0};
 FT.reset();
