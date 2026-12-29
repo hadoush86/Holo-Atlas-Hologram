@@ -74,17 +74,18 @@ const _vr=new V3(),_vu=new V3(),_vn=new V3(),_va=new V3(),_vb=new V3(),_vc=new V
 function kooima(k,pa,pb,pc,pe,n,f){
  _vr.subVectors(pb,pa).normalize();_vu.subVectors(pc,pa).normalize();_vn.crossVectors(_vr,_vu).normalize();
  _va.subVectors(pa,pe);_vb.subVectors(pb,pe);_vc.subVectors(pc,pe);
- const d=Math.max(1e-4,-_va.dot(_vn)),s=n/d;
+ const d=Math.max(1e-3,-_va.dot(_vn)),nc=Math.min(n,Math.max(.01,d*.25)),s=nc/d;
  k.position.copy(pe);k.quaternion.setFromRotationMatrix(_m4.makeBasis(_vr,_vu,_vn));k.updateMatrixWorld(true);
- k.projectionMatrix.makePerspective(_vr.dot(_va)*s,_vr.dot(_vb)*s,_vu.dot(_vc)*s,_vu.dot(_va)*s,n,f);
+ k.matrixWorldInverse.copy(k.matrixWorld).invert();
+ k.projectionMatrix.makePerspective(_vr.dot(_va)*s,_vr.dot(_vb)*s,_vu.dot(_vc)*s,_vu.dot(_va)*s,nc,Math.max(f,nc+50));
  k.projectionMatrixInverse.copy(k.projectionMatrix).invert();return d}
 const vc=[0,1,2,3].map(()=>new T.PerspectiveCamera(38,1,.05,400));
 
 /* ---------- gyroscope: where the eye is relative to the screen, from how the phone has turned ----------
    deviceorientation angles are in the phone's natural (portrait) frame whatever the screen does, so the
    relative rotation is computed in that frame and then turned by the screen's rotation (portrait, either
-   landscape, upside down). The eye starts straight in front; the reference drifts slowly (about 20 s) to
-   whatever way the phone is being held, so a new grip becomes the new centre without washing out tilt. */
+   landscape, upside down). The eye starts straight in front; the reference drifts slowly (about 16 s) to
+   whatever way the phone is being held, and adapts quickly if the phone is rotated sharply. */
 const G={q:new T.Quaternion(),q0:new T.Quaternion(),t:-1e9,has:0,tx:0,ty:0,n:0};
 const XA=new V3(1,0,0),YA=new V3(0,1,0),ZA=new V3(0,0,1),_qx=new T.Quaternion(),_qy=new T.Quaternion(),_qr=new T.Quaternion(),_gv=new V3();
 function scrAngle(){let o=typeof window.orientation=='number'?window.orientation:(screen.orientation&&screen.orientation.angle)||0;return((o%360)+360)%360}
@@ -95,10 +96,11 @@ function onOri(ev){
  if(!G.has||now-G.t>5000){G.q0.copy(G.q);G.has=1}
  const dt=Math.min(.25,Math.max(0,(now-G.t)/1000));G.t=now;G.n++;
  _qr.copy(G.q).invert().multiply(G.q0);_gv.set(0,0,1).applyQuaternion(_qr);
- const o=scrAngle()*d,co=Math.cos(o),so=Math.sin(o),sx=_gv.x*co-_gv.y*so,sy=_gv.x*so+_gv.y*co,sz=Math.max(.22,_gv.z);
- G.tx=clamp(sx/sz,-1.6,1.6);G.ty=clamp(sy/sz,-1.6,1.6);
- G.q0.slerp(G.q,1-Math.exp(-dt/20))}
+ const o=scrAngle()*d,co=Math.cos(o),so=Math.sin(o),sx=_gv.x*co-_gv.y*so,sy=_gv.x*so+_gv.y*co,sz=Math.max(.45,_gv.z);
+ G.tx=1.25*Math.tanh((sx/sz)*.85);G.ty=1.15*Math.tanh((sy/sz)*.85);
+ G.q0.slerp(G.q,_gv.z<.35?.22:1-Math.exp(-dt/16))}
 addEventListener('deviceorientation',onOri);
+addEventListener('orientationchange',()=>{G.has=0});
 G.live=now=>now-G.t<900&&G.n>2;
 HO.gyro=G;
 
@@ -250,15 +252,16 @@ HO.frame=function(now,dt){
    tall peaks and towers physically pop OUT toward the viewer while the chamber recedes deep behind it. */
 function windowMode(e){
  cam.updateMatrixWorld();_R.setFromMatrixColumn(cam.matrixWorld,0);_U.setFromMatrixColumn(cam.matrixWorld,1);_N.setFromMatrixColumn(cam.matrixWorld,2);_q.copy(cam.quaternion);
- const d=cam_.dist,g=.45,tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
+ const d=cam_.dist,g=Math.min(.45,d*.15),tf=Math.tan(cam.fov*PI/360),hs=(d-g)*tf,ws=hs*cam.aspect,W=innerWidth,Hh=innerHeight;
  _S.copy(cam.position).addScaledVector(_N,-(d-g));                      /* glass plane right across the front of the map: peaks pop OUT, chamber recedes IN, map stays centered */
  const kw=2*ws/(W/S.pxmm),De=clamp(e.D*kw,d*.75,d*1.12);                /* prevent telephoto flattening on narrow phone screens */
- _e.copy(_S).addScaledVector(_N,De).addScaledVector(_R,e.dx*De).addScaledVector(_U,e.dy*De);
+ const dx=clamp(e.dx,-1.25,1.25),dy=clamp(e.dy,-1.05,1.05);
+ _e.copy(_S).addScaledVector(_N,De).addScaledVector(_R,dx*De).addScaledVector(_U,dy*De);
  _e.lerp(cam.position,1-H.amt);                                         /* smooth glide from the orbit camera */
  _S.addScaledVector(_R,vo.x/W*2*ws).addScaledVector(_U,-vo.y/Hh*2*hs);  /* keep room for the open card */
  _a.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,-hs);_b.copy(_S).addScaledVector(_R,ws).addScaledVector(_U,-hs);_c.copy(_S).addScaledVector(_R,-ws).addScaledVector(_U,hs);
  const depth=Math.max(ws,hs)*1.75+2.5,eg=_t.subVectors(_e,_S).length();
- kooima(cam,_a,_b,_c,_e,Math.max(cam.near,(eg-3.5)*.45),eg+depth+60);dirty=1;
+ kooima(cam,_a,_b,_c,_e,Math.max(.02,Math.min(cam.near*2,De*.06)),eg+depth+60);dirty=1;
  const op=H.amt*(U.uStyle.value>1.5&&U.uStyle.value!=3?.8:1);
  box.visible=op>.01;if(box.visible){box.position.copy(_S);box.quaternion.copy(_q);box.scale.set(ws,hs,depth);box.material.uniforms.uS.value.copy(box.scale);box.material.uniforms.uA.value=op*1.15}}
 
@@ -289,12 +292,15 @@ function table_(e,flat){
  const fitv=c.fitV()||8,zoom=clamp(fitv/Math.max(.02,cam_.dist),.4,40),m=rmm/3.2*zoom;   /* mm per world unit */
  const az=cam_.az,ca=Math.cos(az),sa=Math.sin(az),tx=cam_.tgt.x,tz=cam_.tgt.z;
  const toW=(v,o)=>{const x=(v.x-Fc.x)/m,z=(v.z-Fc.z)/m;return o.set(x*ca+z*sa+tx,(v.y-Fc.y)/m,-x*sa+z*ca+tz)};
- const em=n0[0].clone().addScaledVector(XA,e.dx).addScaledVector(n0[1],e.dy).normalize().multiplyScalar(e.D).add(Fc);
+ const em=n0[0].clone().addScaledVector(XA,clamp(e.dx,-1.25,1.25)).addScaledVector(n0[1],clamp(e.dy,-.68,.95)).normalize();
+ /* keep eye strictly above the tabletop plane (>= ~18 deg) so tilting never dips under the floor or clips the map */
+ em.y=Math.max(.32,em.y);if(!flat)em.z=Math.max(.35,em.z);
+ em.normalize().multiplyScalar(e.D).add(Fc);
  toW(em,_e);const ed=e.D/m;
  rects.forEach((r,i)=>{toW(mm(r,r.x,r.y+r.h),_a);toW(mm(r,r.x+r.w,r.y+r.h),_b);toW(mm(r,r.x,r.y),_c);
-  kooima(vc[i],_a,_b,_c,_e,Math.max(.02,ed*.3),ed+140);views.push({x:r.x,y:r.y,w:r.w,h:r.h,cam:vc[i]})});
+  kooima(vc[i],_a,_b,_c,_e,Math.max(.02,Math.min(.2,ed*.04)),ed+140);views.push({x:r.x,y:r.y,w:r.w,h:r.h,cam:vc[i]})});
  /* the main camera follows the floor view (labels, billboards) */
- const f=views[0].cam;cam.position.copy(f.position);cam.quaternion.copy(f.quaternion);cam.updateMatrixWorld(true);cam.projectionMatrix.copy(f.projectionMatrix);cam.projectionMatrixInverse.copy(f.projectionMatrixInverse);dirty=1;
+ const f=views[0].cam;cam.position.copy(f.position);cam.quaternion.copy(f.quaternion);cam.updateMatrixWorld(true);cam.matrixWorldInverse.copy(f.matrixWorldInverse);cam.projectionMatrix.copy(f.projectionMatrix);cam.projectionMatrixInverse.copy(f.projectionMatrixInverse);dirty=1;
  floor.visible=true;floor.material.uniforms.uO.value.set(tx,tz);floor.material.uniforms.uK.value=.4+.6*H.amt;
  back.visible=!flat;back.position.set(tx-sa*7,0,tz-ca*7);back.rotation.y=az;
  hingeLine(flat?null:L);

@@ -544,7 +544,7 @@ body.holoP-on.short #bottom{right:calc(var(--sr) + 68px + min(430px,calc(100vw -
 </div></div>
 
 <script>
-window.ATLAS={key:'atlas',build:'r1.5',start:'sey',wall:0xece6da,
+window.ATLAS={key:'atlas',build:'r1.6',start:'sey',wall:0xece6da,
 groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['capetown','city','capepoint','boulders','constantia','winelands','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
 countries:[{id:'sc',name:'Seychelles',cities:[{name:'Seychelles',ov:'sey',views:['mahe','victoria','praslin','ladigue']}]},
  {id:'za',name:'South Africa',cities:[{name:'Cape Town',ov:'capetown',views:['city','capepoint','boulders','constantia']},{name:'Cape Winelands',ov:'winelands',views:['stellenbosch','franschhoek']}]},
@@ -686,23 +686,23 @@ desc:{
 }};
 {const h=location.hash.slice(1);if(window.ATLAS.views.some(v=>v.id==h))window.ATLAS.start=h}
 </script>
-<script src="lib/three.min.js?v=r1.5"></script>
-<script src="lib/BufferGeometryUtils.js?v=r1.5"></script>
-<script src="lib/CopyShader.js?v=r1.5"></script>
-<script src="lib/LuminosityHighPassShader.js?v=r1.5"></script>
-<script src="lib/EffectComposer.js?v=r1.5"></script>
-<script src="lib/RenderPass.js?v=r1.5"></script>
-<script src="lib/ShaderPass.js?v=r1.5"></script>
-<script src="lib/UnrealBloomPass.js?v=r1.5"></script>
-<script src="face.js?v=r1.5"></script><script src="info.js?v=r1.5"></script>
+<script src="lib/three.min.js?v=r1.6"></script>
+<script src="lib/BufferGeometryUtils.js?v=r1.6"></script>
+<script src="lib/CopyShader.js?v=r1.6"></script>
+<script src="lib/LuminosityHighPassShader.js?v=r1.6"></script>
+<script src="lib/EffectComposer.js?v=r1.6"></script>
+<script src="lib/RenderPass.js?v=r1.6"></script>
+<script src="lib/ShaderPass.js?v=r1.6"></script>
+<script src="lib/UnrealBloomPass.js?v=r1.6"></script>
+<script src="face.js?v=r1.6"></script><script src="info.js?v=r1.6"></script>
 <script>ATLAS.info=window.ATLAS_INFO||{};</script>
 <script>/* ground-level photos from Wikimedia Commons for sites the Wikipedia extracts had none for; each shows its photographer and licence */
 (()=>{const R={"Anse Lazio": {"p": "photos/anse-lazio.jpg", "c": "Bjørn Christian Tørrissen", "l": "CC BY-SA 4.0"}, "Côte d'Or": {"p": "photos/cote-d-or.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Curieuse Island": {"p": "photos/curieuse-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Grand Anse": {"p": "photos/grand-anse.jpg", "c": "Sunshine lady", "l": "CC BY 3.0"}, "Baie Ste Anne": {"p": "photos/baie-ste-anne.jpg", "c": "Radosław Botev", "l": "CC BY 3.0 pl"}, "Beau Vallon": {"p": "photos/beau-vallon.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Anse Major": {"p": "photos/anse-major.jpg", "c": "Marion Schneider & Christoph Aistleitner", "l": "Public domain"}, "Port Launay": {"p": "photos/port-launay.jpg", "c": "So Seychelles", "l": "CC BY 2.0"}, "Eden Island": {"p": "photos/eden-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Royale": {"p": "photos/anse-royale.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Intendance": {"p": "photos/anse-intendance.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Sauzier Waterfall": {"p": "photos/sauzier-waterfall.jpg", "c": "Andi258014A", "l": "CC BY-SA 4.0"}, "Sainte Anne Marine Park": {"p": "photos/sainte-anne-marine-park.jpg", "c": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD", "l": "Public domain"}, "Mission Ruins": {"p": "photos/mission-ruins.jpg", "c": "Radosław Botev", "l": "Attribution"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Dubai Marina": {"p": "photos/dubai-marina.jpg", "c": "Norlando Pobre", "l": "CC BY 2.0"}, "Dubai Creek": {"p": "photos/dubai-creek.jpg", "c": "CT Cooper", "l": "Public domain"}, "The Dubai Mall": {"p": "photos/the-dubai-mall.jpg", "c": "Marek Ślusarczyk (Tupungato) Photo portfolio", "l": "CC BY 3.0"}, "Jumeirah Beach Residence": {"p": "photos/jumeirah-beach-residence.jpg", "c": "Milkwalkie", "l": "CC BY-SA 4.0"}, "Al Fahidi": {"p": "photos/al-fahidi.jpg", "c": "Delta.jpg", "l": "CC BY-SA 4.0"}, "Dubai Museum": {"p": "photos/dubai-museum.jpg", "c": "Jasonbalaba", "l": "CC BY-SA 4.0"}, "Gold Souk": {"p": "photos/gold-souk.jpg", "c": "HighKing", "l": "Public domain"}, "Deira Clocktower": {"p": "photos/deira-clocktower.jpg", "c": "Iwona Rege", "l": "CC BY-SA 4.0"}, "Emirates Palace": {"p": "photos/emirates-palace.jpg", "c": "Guilhem Vellut from Annecy, France", "l": "CC BY 2.0"}, "Corniche": {"p": "photos/corniche.jpg", "c": "Aravind Sivaraj", "l": "CC BY-SA 3.0"}, "Saadiyat Beach": {"p": "photos/saadiyat-beach.jpg", "c": "Adman Payne", "l": "CC BY-SA 4.0"}, "Yas Waterworld": {"p": "photos/yas-waterworld.jpg", "c": "LittleOneM", "l": "CC BY-SA 4.0"}, "Wahat Al Karama": {"p": "photos/wahat-al-karama.jpg", "c": "Rifat Yakan", "l": "CC BY-SA 4.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
-<script src="fantasy.js?v=r1.5"></script>
-<script src="holo.js?v=r1.5"></script>
-<script src="engine.js?v=r1.5"></script>
+<script src="fantasy.js?v=r1.6"></script>
+<script src="holo.js?v=r1.6"></script>
+<script src="engine.js?v=r1.6"></script>
 <script>
 /* Liquid Glass: a light that follows tilt (or the finger), and glass pills that spring to the selected option */
 (()=>{const r=document.documentElement.style;let tx=25,ty=0,cx=25,cy=0,raf=0;
