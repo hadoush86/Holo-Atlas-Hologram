@@ -54,6 +54,8 @@ with sync_playwright() as p:
         for i in range(1, n + 1): pg.mouse.move(r[0] + r[2] * (a + (z - a) * i / n), y); pg.wait_for_timeout(30)
         pg.mouse.up(); settle(pg)
 
+    # pressed by the page itself: on a slow machine a finger can land while the sheet is still sliding in
+    def shut(pg): pg.evaluate("() => document.querySelector('#postX').click()"); pg.wait_for_function("() => !document.querySelector('#postS').classList.contains('on')")
     def card(pg, name):
         pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on') && document.querySelector('#postI').complete && document.querySelector('#postI').naturalWidth"); pg.wait_for_timeout(700)
         o = pg.evaluate("""async () => { const i = document.querySelector('#postI'), a = document.querySelector('#postSave'), r = document.querySelector('#postS').getBoundingClientRect(), b = await new Promise((ok, no) => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); ok(g.getImageData(40, 40, c.width - 80, c.height - 220).data) });
@@ -118,7 +120,7 @@ with sync_playwright() as p:
         check(pg.evaluate("() => { const c = document.querySelector('#c'); return [c.width, c.height, c.style.width] }") == before, "The map is back at its own size")
         tap(pg, "#postX"); check(not pg.evaluate("() => document.querySelector('#postS').classList.contains('on')"), "The postcard closes")
         r = pg.evaluate("() => { const c = document.querySelector('#c'), P = CanvasRenderingContext2D.prototype, d = P.drawImage, a = [c.width, c.height] + ''; P.drawImage = () => { throw new Error('pretended') }; let o = 'threw'; try { o = _atlas.capture() } catch (e) { } P.drawImage = d; return [o, a === [c.width, c.height] + ''] }"); check(r == [None, True], f"A picture that fails leaves the map as it was ({r})")
-        pg.evaluate("() => { document.querySelector('#set').focus(); SUNDIAL.postcard(); document.querySelector('#holo').focus() }"); pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on')"); pg.wait_for_function("() => document.querySelector('#postS').contains(document.activeElement)"); tap(pg, "#postX"); pg.wait_for_timeout(800); f = pg.evaluate("() => document.activeElement.id"); check(f == "set", f"Closing the postcard goes back to where it was asked for ({f})")
+        pg.evaluate("() => { document.querySelector('#set').focus(); SUNDIAL.postcard(); document.querySelector('#holo').focus() }"); pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on')"); pg.wait_for_function("() => document.querySelector('#postS').contains(document.activeElement)"); shut(pg); f = pg.evaluate("() => document.activeElement.id"); check(f == "set", f"Closing the postcard goes back to where it was asked for ({f})")
         # the light of the picture is that of the time on the dial, also when it is taken before the next frame
         c = pg.evaluate("() => { _atlas.dial(480); _atlas.capture(); return _atlas.clock() }"); az = math.degrees(math.atan2(c["dir"][0], -c["dir"][2])) % 360; check(abs(az - c["az"]) < .5, f"A picture taken in the middle of a drag has the light of its own time ({az:.1f}, {c['az']:.1f})")
         print("=== Postcard, opened from the home screen (pretended) ===")
@@ -129,8 +131,8 @@ with sync_playwright() as p:
             try: pg.wait_for_function("() => document.querySelector('#postS').contains(document.activeElement)", timeout=30000)  # slow test machines draw a frame every few seconds
             except Exception: pass
             o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
-            if s: tap(pg, "#postShare"); o = pg.evaluate(SEE); check("Press and hold" in o[2], f"When sharing fails there, it says how to save ({o[2]})")
-            tap(pg, "#postX")
+            if s: pg.evaluate("() => document.querySelector('#postShare').click()"); pg.wait_for_function("() => document.querySelector('#postN').textContent"); o = pg.evaluate(SEE); check("Press and hold" in o[2], f"When sharing fails there, it says how to save ({o[2]})")
+            shut(pg)
         pg.context.close()
 
         print("=== Sideways ==="); pg = page("?debug&fast#marina", 844, 390, tod="sunset"); c = ck(pg); check(c["mode"] == "dial" and 0 < c["el"] < 8, f"An older saved choice of sunset becomes the time just before this place's sunset ({c})")
