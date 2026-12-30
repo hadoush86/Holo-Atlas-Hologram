@@ -623,11 +623,18 @@ button.pitem:hover{background:rgba(255,255,255,.12)}
 .pprev[hidden]{display:none}
 .pprev-sum{margin:0 0 6px;font:600 13.5px/1.35 Inter,sans-serif;color:#fff}
 .pprev-bad{margin:6px 0;font:500 12.5px/1.4 Inter,sans-serif;color:#ffd0a6}
+.plock{flex:none;margin:0 0 8px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
+.plock[hidden],.plock-confirm[hidden],#passDlConfirm[hidden]{display:none}
+.plock-confirm{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14)}
 .pconflict{margin:8px 0 0;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.18)}
-.pconflict legend{font:600 12.5px/1.2 Inter,sans-serif;color:#dceaf0;padding:0 4px}
-.pdiff-names{margin:4px 0 6px;font:400 12.5px/1.35 Inter,sans-serif;color:#b6cad4;word-break:break-word}
-.popt{display:flex;align-items:center;gap:8px;min-height:36px;font:400 13px/1.3 Inter,sans-serif;color:#eaf4f7;cursor:pointer}
-.popt input{width:18px;height:18px;accent-color:var(--acc)}
+.pconflict + .pconflict{margin-top:10px}
+.pconflict legend{font:600 13px/1.25 Inter,sans-serif;color:#fff;padding:0 4px;word-break:break-word}
+.popt-card{display:flex;align-items:flex-start;gap:8px;margin-top:7px;padding:8px 9px;border-radius:10px;background:rgba(255,255,255,.05);font:400 13px/1.35 Inter,sans-serif;color:#eaf4f7;cursor:pointer}
+.popt-card input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--acc)}
+.popt-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.popt-hd{font:600 12.5px/1.25 Inter,sans-serif;color:#fff}
+.pdiff-meta{font:500 11.5px/1.3 Inter,sans-serif;color:#a8c0cb}
+.pdiff-note{margin:1px 0 0;font:400 12.5px/1.4 Inter,sans-serif;color:#e0eaee;white-space:pre-wrap;word-break:break-word;-webkit-user-select:text;user-select:text}
 .pprev-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .pprev-act .pl{min-height:40px;padding:0 14px;border-radius:20px;font:600 13px/1 Inter,sans-serif;color:#eaf4f7;background:rgba(255,255,255,.1);text-shadow:none}
 #passUndoBar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:8px 12px;border-radius:14px;background:rgba(127,233,255,.14);box-shadow:inset 0 0 0 1px rgba(127,233,255,.4);font:500 12.5px/1.3 Inter,sans-serif;color:#eef9fc}
@@ -690,7 +697,7 @@ body.folded.short #jourMode{margin-bottom:6px}
  <div id="sdA" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="0"><svg aria-hidden="true"></svg></div>
 </section>
 <div id="parrow" aria-hidden="true"><svg viewBox="0 0 44 60"><path d="M22 4v44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M8 38l14 16 14-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-<div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="cpass" hidden><p class="palert" id="cpWarn" role="alert" hidden></p><div class="cp-acts"><button type="button" class="cp-btn" id="cpStamp" aria-pressed="false">Stamp visited</button><button type="button" class="cp-btn" id="cpDream" aria-pressed="false">Dream trip</button><button type="button" class="cp-btn" id="cpNoteBtn" aria-expanded="false">Add note</button></div><div class="cp-date" id="cpDateRow" hidden><label for="cpDate">Visited on</label><input type="date" id="cpDate"><button type="button" class="cp-link" id="cpClearDate" hidden>Clear date</button><button type="button" class="cp-link" id="cpRemoveStamp">Remove stamp</button></div><div class="cp-note-wrap" id="cpNoteWrap" hidden><div class="cp-nhd"><label for="cpNote">Private note</label><span id="cpCount">0 / 500</span></div><textarea id="cpNote" maxlength="500" rows="3" placeholder="Write a note saved only on this device…"></textarea><p class="cp-stat" id="cpStat" role="status"></p></div></div><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
+<div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="cpass" aria-live="off" hidden><p class="palert" id="cpWarn" role="alert" hidden></p><div class="cp-acts"><button type="button" class="cp-btn" id="cpStamp" aria-pressed="false">Stamp visited</button><button type="button" class="cp-btn" id="cpDream" aria-pressed="false">Dream trip</button><button type="button" class="cp-btn" id="cpNoteBtn" aria-expanded="false">Add note</button></div><div class="cp-date" id="cpDateRow" hidden><label for="cpDate">Visited on</label><input type="date" id="cpDate" min="1900-01-01"><button type="button" class="cp-link" id="cpClearDate" hidden>Clear date</button><button type="button" class="cp-link" id="cpRemoveStamp">Remove stamp</button></div><div class="cp-note-wrap" id="cpNoteWrap" hidden><div class="cp-nhd"><label for="cpNote">Private note</label><span id="cpCount">0 / 500</span></div><textarea id="cpNote" maxlength="500" rows="3" placeholder="Write a note saved only on this device…"></textarea><p class="cp-stat" id="cpStat"></p></div></div><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
 <div id="infoS" class="sheet gl" role="dialog" aria-modal="true" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
  <h3>Built from real data</h3><p id="iv"></p>
  <h4>Face tracking</h4><p>Hologram mode uses the front camera to follow your eyes and redraws the map from where your head is, so it looks like it sits inside the screen. The video never leaves your device. Some in-app browsers block camera access; open Holo Atlas directly in Safari or Chrome for face tracking: <a id="facelink" href="#" target="_blank" rel="noopener">Open in browser</a>.</p>
@@ -728,6 +735,20 @@ body.folded.short #jourMode{margin-bottom:6px}
  <div id="passPane" role="tabpanel" aria-labelledby="tabPass" hidden>
   <div class="phd"><p class="eb top">Private Passport</p><h3 id="passH">Travel Passport</h3><p class="k" id="passSub"></p></div>
   <p class="palert" id="passAlert" role="alert" hidden></p>
+  <div id="passLockBox" class="plock" hidden>
+   <div class="prow">
+    <button type="button" class="pl" id="passSaveRaw">Save the original text</button>
+    <button type="button" class="pl" id="passResetAsk">Start again</button>
+   </div>
+   <p class="pmsg" id="passRawMsg" role="status"></p>
+   <div class="plock-confirm" id="passResetConf" hidden>
+    <p class="psafe">This clears the unreadable passport so you can start fresh or restore a backup. The copy in atlas-passport-raw will be kept.</p>
+    <div class="prow">
+     <button type="button" class="pl acc-btn" id="passResetGo">Yes, clear and start again</button>
+     <button type="button" class="pl" id="passResetNo">Cancel</button>
+    </div>
+   </div>
+  </div>
   <div id="passUndoBar" hidden><span id="passUndoTxt"></span><button type="button" id="passUndo">Undo</button></div>
   <div class="pfilt" id="passFilter" role="group" aria-label="Filter saved landmarks"><button type="button" data-f="all" aria-pressed="true">All (0)</button><button type="button" data-f="visited" aria-pressed="false">Visited (0)</button><button type="button" data-f="dream" aria-pressed="false">Dream (0)</button></div>
   <div class="pbody">
@@ -738,6 +759,7 @@ body.folded.short #jourMode{margin-bottom:6px}
     <p class="pbakinfo" id="passBakInfo"></p>
     <div class="prow"><button type="button" class="pl" id="passBakFile">Back up file</button><button type="button" class="pl" id="passBakCode">Copy backup code</button></div>
     <p class="pmsg" id="passBakMsg" role="status"></p>
+    <div class="prow" id="passDlConfirm" hidden><button type="button" class="pl acc-btn" id="passBakDone">I have the file</button></div>
     <div class="pcode" id="passCodeOut" hidden><label for="passCodeTxt">Backup code</label><textarea id="passCodeTxt" readonly rows="3" spellcheck="false"></textarea><div class="prow"><button type="button" class="pl" id="passCodeCopy">Copy code</button><button type="button" class="pl" id="passCodeHide">Hide code</button></div></div>
     <div class="prow"><input type="file" id="passFileIn" accept=".json,.txt,application/json,text/plain" hidden><button type="button" class="pl" id="passRestFile">Restore from file</button><button type="button" class="pl" id="passRestToggle" aria-expanded="false">Paste backup code</button></div>
     <div class="pcode" id="passPasteWrap" hidden><label for="passPasteIn">Paste backup code or JSON</label><textarea id="passPasteIn" rows="3" spellcheck="false" placeholder="HOLO1:…"></textarea><div class="prow"><button type="button" class="pl acc-btn" id="passPasteGo">Preview restore</button></div></div>

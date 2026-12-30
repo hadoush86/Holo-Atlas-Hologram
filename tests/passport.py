@@ -96,17 +96,50 @@ with sync_playwright() as p:
         pg.dispatch_event("#cpDate", "change")
         pg.wait_for_timeout(120)
         check(read_store(pg)["entries"]["Burj Khalifa"]["date"] == "2025-11-15", "Changing date persists immediately")
+        # Check aria-live="off" on #cpass and quiet #cpStat updates (Fix 9)
+        check(pg.get_attribute("#cpass", "aria-live") == "off" and pg.get_attribute("#cpStat", "role") is None,
+              "#cpass sets aria-live=off and #cpStat has no live-region role")
+        # Clearing date moves focus back to #cpDate (Fix 10)
         pg.click("#cpClearDate")
         pg.wait_for_timeout(120)
         check(read_store(pg)["entries"]["Burj Khalifa"]["date"] == "", "Clearing date keeps visited stamp with empty date")
+        check(pg.evaluate("() => document.activeElement && document.activeElement.id") == "cpDate",
+              "Clear date moves focus back to #cpDate")
+        # Pre-1900 date rejected; half-typed/invalid date not reset while focused, restored on blur (Fix 11)
+        check(not pg.evaluate("() => PASSPORT.validYmd('1899-12-31')") and pg.evaluate("() => PASSPORT.validYmd('1900-01-01')"),
+              "validYmd rejects years before 1900 and accepts 1900-01-01")
         pg.fill("#cpDate", "2026-01-05")
         pg.dispatch_event("#cpDate", "change")
+        pg.wait_for_timeout(80)
+        pg.evaluate("""() => {
+            const d = document.querySelector('#cpDate');
+            d.focus();
+            d.value = '1899-05-01';
+            d.dispatchEvent(new Event('change', { bubbles: true }));
+            window.__dateDuringFocus = d.value;
+            d.blur();
+            window.__dateAfterBlur = d.value;
+        }""")
+        date_chk = pg.evaluate("() => ({ during: window.__dateDuringFocus, after: window.__dateAfterBlur, stored: JSON.parse(localStorage.getItem('atlas-passport')).entries['Burj Khalifa'].date })")
+        check(date_chk["during"] == "1899-05-01" and date_chk["after"] == "2026-01-05" and date_chk["stored"] == "2026-01-05",
+              f"Pre-1900 date kept while focused, rejected from storage, restored on blur ({date_chk})")
 
         pg.click("#cpNoteBtn")
         pg.fill("#cpNote", "View at dusk from the deck.")
         pg.wait_for_timeout(120)
         check(pg.text_content("#cpStat") == "Saved", "Note auto-saves while typing")
         check(pg.text_content("#cpCount") == "27 / 500", "Note counter updates")
+        # Typing again when already Saved does not mutate #cpStat text node (Fix 9)
+        pg.evaluate("""() => {
+            window.__statMuts = 0;
+            const s = document.querySelector('#cpStat');
+            window.__statObs = new MutationObserver(() => { window.__statMuts++; });
+            window.__statObs.observe(s, { childList: true, characterData: true, subtree: true });
+        }""")
+        pg.fill("#cpNote", "View at dusk from the deck!")
+        pg.wait_for_timeout(80)
+        stat_muts = pg.evaluate("() => { window.__statObs.disconnect(); return window.__statMuts; }")
+        check(stat_muts == 0, f"#cpStat text does not rewrite when already 'Saved' (muts={stat_muts})")
 
         # Check font-size >= 16px and user-select enabled on card fields
         styles_card = pg.evaluate("""() => ['cpNote','cpDate'].map(id => {
@@ -136,7 +169,7 @@ with sync_playwright() as p:
         check(not pg.evaluate("() => document.querySelector('#card').classList.contains('on')"), "Escape inside #cpNote closes #card")
         check(read_store(pg)["entries"]["Burj Khalifa"]["note"] == "Saved before Escape.", "Note typed before Escape is saved")
 
-        # Re-open, toggle dream, remove stamp keeps note & dream
+        # Re-open, toggle dream, remove stamp keeps note & dream and focuses #cpStamp (Fix 10)
         open_mark(pg, "Burj Khalifa")
         pg.click("#cpDream")
         pg.wait_for_timeout(100)
@@ -145,10 +178,12 @@ with sync_playwright() as p:
         ent = read_store(pg)["entries"]["Burj Khalifa"]
         check(ent["visited"] is False and ent["date"] == "" and ent["dream"] is True and ent["note"] == "Saved before Escape.",
               f"Removing stamp keeps note and dream ({ent})")
+        check(pg.evaluate("() => document.activeElement && document.activeElement.id") == "cpStamp",
+              "Remove stamp moves focus back to #cpStamp")
 
         # Put stamp back for cross-map test, check URL never changed
         pg.click("#cpStamp")
-        pg.wait_for_timeout(100)
+        pg.wait_for_timeout(150)
         shot(pg, "passport_card")
         check(pg.evaluate("() => location.href") == url0, "Web address never changes from passport actions")
 
@@ -199,8 +234,10 @@ with sync_playwright() as p:
         check(hunt_txt.isdigit(), f"#hunt pill keeps showing creature count ({hunt_txt!r})")
         pg.click("#hunt")
         pg.wait_for_function("() => document.querySelector('#jourS').classList.contains('on')")
+        pg.wait_for_timeout(200)
         check(pg.get_attribute("#tabJour", "aria-selected") == "true" and pg.locator("#jourGrid .jitem").count() == 100,
               "Journal opens on Field Journal first with 100 .jitem entries")
+        shot(pg, "passport_journal")
         pg.click("#tabPass")
         pg.wait_for_function("() => !document.querySelector('#passPane').hidden")
         check(pg.locator("#passPane .jitem").count() == 0, "Passport entries do not use .jitem class")
@@ -223,7 +260,7 @@ with sync_playwright() as p:
               "Dream filter shows dream entries including both-tagged place")
         pg.click("#passFilter button[data-f='all']")
 
-        # Tab trap reaches #passPasteIn textarea and wraps inside #jourS
+        # Tab trap reaches #passPasteIn textarea, swipe inside paste box does not close, Escape closes #jourS
         pg.click("#passRestToggle")
         pg.wait_for_timeout(120)
         styles_pass = pg.evaluate("""() => ['passPasteIn','passCodeTxt'].map(id => {
@@ -240,7 +277,26 @@ with sync_playwright() as p:
         wrapped_in = pg.evaluate("() => document.querySelector('#jourS').contains(document.activeElement)")
         check(still_trapped and wrapped_in, "Tab / Shift+Tab focus trap works with #passPasteIn textarea inside #jourS")
 
-        # Tapping passport entry from Fantasy switches to Real first and opens landmark card
+        pg.locator("#passPasteIn").scroll_into_view_if_needed()
+        pr_pos = pg.evaluate("() => { const r = document.querySelector('#passPasteIn').getBoundingClientRect(); return [r.x + 30, r.y + 20] }")
+        pg.evaluate("""([x, y]) => {
+            const n = document.querySelector('#passPasteIn');
+            n.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 92, pointerType: 'touch', clientX: x, clientY: y }));
+            n.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 92, pointerType: 'touch', clientX: x, clientY: y + 140 }));
+            window.__pasteSwiping = document.querySelector('#jourS').classList.contains('swiping');
+            n.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 92, pointerType: 'touch', clientX: x, clientY: y + 140 }));
+        }""", pr_pos)
+        pg.wait_for_timeout(120)
+        check(not pg.evaluate("() => window.__pasteSwiping") and pg.evaluate("() => document.querySelector('#jourS').classList.contains('on')"),
+              "Swiping inside #passPasteIn paste box does not drag or close #jourS")
+        pg.focus("#passPasteIn")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(180)
+        check(not pg.evaluate("() => document.querySelector('#jourS').classList.contains('on')"),
+              "Escape with #passPasteIn paste box focused closes #jourS")
+
+        # Re-open passport tab (verify Escape didn't break re-opening) and tap entry from Fantasy -> Real
+        open_passport_tab(pg)
         pg.locator("#passList button.pitem", has_text="Burj Khalifa").click()
         pg.wait_for_function("() => document.querySelector('#card').classList.contains('on') && document.querySelector('#cn').textContent === 'Burj Khalifa'")
         check(pg.evaluate("() => document.body.dataset.style === 'real'"), "Tapping passport entry from Fantasy switches to Real first")
@@ -261,7 +317,28 @@ with sync_playwright() as p:
         all_errs.extend(errs)
         cx.close()
 
-        # Sideways 844x390 layout check
+        # goToLandmark when target map fails to load must not falsely say "is not on this map" (Fix 12)
+        cx_fail = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, is_mobile=True, has_touch=True, service_workers="block")
+        cx_fail.add_init_script("if(!sessionStorage.s){sessionStorage.s=1;localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-set','{\"rest\":0}');localStorage.setItem('atlas-passport', JSON.stringify({ v: 1, updated: '2026-02-01T10:00:00.000Z', lastBackup: null, entries: { 'Sheikh Zayed Grand Mosque': { visited: true, date: '2026-02-01', dream: false, note: 'Load fail check.', view: 'abu', lon: 54.475, lat: 24.4128, updated: '2026-02-01T10:00:00.000Z' } } }));}")
+        pg_fail = cx_fail.new_page()
+        pg_fail.set_default_timeout(120000)
+        errs_fail = []
+        pg_fail.on("pageerror", lambda e: errs_fail.append("PAGEERR: " + str(e)))
+        pg_fail.route("**/data/abu/**", lambda r: r.abort())
+        pg_fail.goto(BASE + "?debug&fast#dxb", wait_until="domcontentloaded")
+        pg_fail.wait_for_function("() => window._atlas && _atlas.ready()")
+        pg_fail.evaluate(FRAMES, 4)
+        open_passport_tab(pg_fail)
+        pg_fail.locator("#passList button.pitem", has_text="Sheikh Zayed Grand Mosque").click()
+        pg_fail.wait_for_function("() => document.querySelector('#load').classList.contains('err')", timeout=15000)
+        pg_fail.wait_for_timeout(200)
+        fail_nav = pg_fail.evaluate("() => ({ loadErr: document.querySelector('#load').classList.contains('err'), toast: (document.querySelector('#toast') && document.querySelector('#toast').textContent) || '', cardOn: document.querySelector('#card').classList.contains('on') })")
+        page_errs_fail = [e for e in errs_fail if e.startswith("PAGEERR:")]
+        check(fail_nav["loadErr"] and "is not on this map" not in fail_nav["toast"] and not fail_nav["cardOn"] and len(page_errs_fail) == 0,
+              f"goToLandmark shows load error without falsely saying not on this map ({fail_nav}, pageErrs={page_errs_fail})")
+        cx_fail.close()
+
+        # Sideways 844x390 layout check + screenshots
         cx, pg, errs = open_ctx(b, 844, 390, qs="?debug&fast#dxb")
         open_mark(pg, "Burj Khalifa")
         pg.click("#cpStamp")
@@ -272,8 +349,14 @@ with sync_playwright() as p:
         check(cr["in"], f"Sideways 844x390 card fits on screen ({cr})")
         shot(pg, "passport_side_card")
         pg.click("#x")
-        open_passport_tab(pg)
+        pg.evaluate("() => document.querySelector('#hunt').click()")
+        pg.wait_for_function("() => document.querySelector('#jourS').classList.contains('on')")
         pg.wait_for_function("() => { const r = document.querySelector('#jourS').getBoundingClientRect(); return Math.abs(r.top - 8) < 2 && r.bottom <= innerHeight; }", timeout=10000)
+        pg.wait_for_timeout(150)
+        shot(pg, "passport_side_journal")
+        pg.evaluate("() => document.querySelector('#tabPass').click()")
+        pg.wait_for_function("() => !document.querySelector('#passPane').hidden")
+        pg.wait_for_timeout(150)
         jr = pg.evaluate("() => { const r = document.querySelector('#jourS').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), r: Math.round(r.right), b: Math.round(r.bottom), in: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, w: Math.round(r.width), h: Math.round(r.height) } }")
         check(jr["in"], f"Sideways 844x390 passport sheet fits on screen ({jr})")
         shot(pg, "passport_side_tab")
@@ -295,7 +378,7 @@ with sync_playwright() as p:
         open_passport_tab(pg)
         check("Not backed up yet" in pg.text_content("#passBakInfo"), "Initially shows Not backed up yet")
 
-        # Download JSON backup file
+        # Download JSON backup file — download alone must NOT update Last backup (Fix 4)
         with pg.expect_download() as dl_info:
             pg.click("#passBakFile")
         dl = dl_info.value
@@ -303,10 +386,18 @@ with sync_playwright() as p:
               f"Backup file name matches expected pattern ({dl.suggested_filename})")
         tmp_json = os.path.join(tempfile.gettempdir(), f"passport_test_{ENGINE}.json")
         dl.save_as(tmp_json)
-        json_text = open(tmp_json, encoding="utf-8").read()
         pg.wait_for_timeout(150)
+        check("Not backed up yet" in pg.text_content("#passBakInfo")
+              and "Download started" in pg.text_content("#passBakMsg")
+              and pg.locator("#passBakDone").is_visible(),
+              "File download alone does not update Last backup and shows I have the file")
+        # Confirming "I have the file" marks THAT payload backed up and moves focus to #passBakFile
+        pg.click("#passBakDone")
+        pg.wait_for_timeout(120)
         check("Last backup:" in pg.text_content("#passBakInfo") and "Up to date" in pg.text_content("#passBakInfo"),
-              "Last backup updates to Up to date after file download")
+              "Last backup updates to Up to date after pressing I have the file")
+        check(pg.evaluate("() => document.activeElement && document.activeElement.id") == "passBakFile",
+              "Pressing I have the file moves focus to #passBakFile")
 
         # Edit after backup -> Changes since last backup
         pg.evaluate("""() => new Promise(r => setTimeout(r, 25))""")
@@ -324,6 +415,24 @@ with sync_playwright() as p:
         code = pg.evaluate("() => window.__copied || document.querySelector('#passCodeTxt').value")
         check(code.startswith("HOLO1:") and code.count(":") == 2, f"Backup code uses HOLO1 prefix + checksum ({code[:24]}...)")
         check("Up to date" in pg.text_content("#passBakInfo"), "Last backup updates after code copy succeeds")
+
+        # Show code, add a stamp directly in storage, click Copy code again -> copied code holds new stamp (Fix 1)
+        pg.evaluate("""() => {
+            const d = JSON.parse(localStorage.getItem('atlas-passport'));
+            d.entries['Dubai Opera'] = { visited: true, date: '2026-04-02', dream: false, note: 'New stamp after code shown.', view: 'downtown', lon: 55.278, lat: 25.193, updated: new Date(Date.now() + 50).toISOString() };
+            d.updated = new Date(Date.now() + 50).toISOString();
+            localStorage.setItem('atlas-passport', JSON.stringify(d));
+        }""")
+        pg.click("#passCodeCopy")
+        pg.wait_for_timeout(150)
+        code_fresh = pg.evaluate("() => window.__copied")
+        decoded_fresh = pg.evaluate("c => PASSPORT.parseBackupText(c)", code_fresh)
+        check(decoded_fresh["ok"] and "Dubai Opera" in decoded_fresh["good"],
+              "Copy code re-reads storage and copies a fresh code containing the new stamp")
+        # resetTab() hides #passCodeOut (Fix 1)
+        pg.evaluate("() => PASSPORT.resetTab()")
+        check(pg.evaluate("() => document.querySelector('#passCodeOut').hidden"),
+              "resetTab() hides the backup code panel")
         all_errs.extend(errs)
         cx.close()
 
@@ -395,26 +504,87 @@ with sync_playwright() as p:
         pg3.wait_for_timeout(120)
         st3 = read_store(pg3)
         check("Burj Khalifa" in st3["entries"] and "Too Long Note" not in st3["entries"], "Partly bad restore saves valid entry and rejects 501-char note")
+        # Focus lands on #passUndo after Restore (Fix 10)
+        check(pg3.evaluate("() => document.activeElement && document.activeElement.id") == "passUndo",
+              "Focus moves to #passUndo after Restore")
 
-        # 7. __proto__ safety + conflict keep/backup + Undo
+        # Restore -> back up -> Undo -> shows Changes since last backup (Fix 3)
+        pg3.evaluate("() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.__copied = t; } }, configurable: true })")
+        pg3.click("#passBakCode")
+        pg3.wait_for_timeout(150)
+        check("Up to date" in pg3.text_content("#passBakInfo"), "Backup after restore shows Up to date before Undo")
+        pg3.click("#passUndo")
+        pg3.wait_for_timeout(150)
+        check("Changes since last backup" in pg3.text_content("#passBakInfo"),
+              "Restore -> back up -> Undo shows Changes since last backup")
+        check(pg3.evaluate("() => document.activeElement && document.activeElement.id") in ("passRestFile", "passRestToggle"),
+              "Focus moves to a restore button after Undo")
+
+        # Re-add Burj Khalifa & Dubai Opera for per-place conflict preview, screenshot, cancel/apply/undo focus checks
+        pg3.evaluate("""() => {
+            const d = { v: 1, updated: '2026-02-01T10:00:00.000Z', lastBackup: null, entries: {
+                'Burj Khalifa': { visited: true, date: '2026-02-01', dream: false, note: 'Good entry.', view: 'downtown', lon: 55.2744, lat: 25.1972, updated: '2026-02-01T10:00:00.000Z' },
+                'Dubai Opera': { visited: false, date: '', dream: true, note: 'Device dream note.', view: 'downtown', lon: 55.278, lat: 25.193, updated: '2026-02-01T10:00:00.000Z' }
+            }};
+            localStorage.setItem('atlas-passport', JSON.stringify(d));
+        }""")
+        # 7. __proto__ safety + per-place conflict preview (Fix 14) + stale preview (Fix 8) + Undo
         proto_backup = json.dumps({
             "v": 1,
             "entries": {
                 "__proto__": {"visited": True, "date": "2026-03-01", "dream": False, "note": "Proto safe.", "view": "dxb", "lon": 55.2, "lat": 25.2, "updated": "2026-03-01T10:00:00.000Z"},
-                "Burj Khalifa": {"visited": True, "date": "2026-02-01", "dream": False, "note": "Backup note.", "view": "downtown", "lon": 55.2744, "lat": 25.1972, "updated": "2026-02-01T12:00:00.000Z"}
+                "Burj Khalifa": {"visited": True, "date": "2026-02-05", "dream": True, "note": "Backup note.", "view": "downtown", "lon": 55.2744, "lat": 25.1972, "updated": "2026-02-05T12:00:00.000Z"},
+                "Dubai Opera": {"visited": True, "date": "2026-02-10", "dream": False, "note": "<b>Opera backup</b>", "view": "downtown", "lon": 55.278, "lat": 25.193, "updated": "2026-02-10T12:00:00.000Z"}
             }
         })
         pg3.click("#passRestToggle")
         pg3.fill("#passPasteIn", proto_backup)
         pg3.click("#passPasteGo")
+        pg3.wait_for_timeout(150)
+        check("1 new · 0 unchanged · 2 different" in pg3.text_content("#passPreview"), "Conflict preview counts 1 new and 2 different")
+        # Both versions shown per place with plain text (Fix 14)
+        conf_info = pg3.evaluate("""() => [...document.querySelectorAll('#passPreview fieldset.pconflict')].map(fs => ({
+            legend: fs.querySelector('legend').textContent,
+            text: fs.textContent,
+            keepChecked: fs.querySelector('input[value=keep]').checked,
+            tags: [...fs.querySelectorAll('.pdiff-note')].reduce((n, p) => n + p.children.length, 0)
+        }))""")
+        check(len(conf_info) == 2
+              and all(c["keepChecked"] and c["tags"] == 0 for c in conf_info)
+              and "Good entry." in conf_info[0]["text"] and "Backup note." in conf_info[0]["text"]
+              and "Device dream note." in conf_info[1]["text"] and "<b>Opera backup</b>" in conf_info[1]["text"],
+              f"Per-place conflict cards show both versions as plain text and default to keep ({conf_info})")
+        pg3.locator("#passPreview").scroll_into_view_if_needed()
         pg3.wait_for_timeout(120)
-        check("1 new · 0 unchanged · 1 different" in pg3.text_content("#passPreview"), "Conflict preview counts 1 new and 1 different")
-        # Default radio keeps device's version
-        check(pg3.evaluate("() => document.querySelector('#passPreview input[value=keep]').checked"), "Conflict defaults to keeping this device's version")
+        shot(pg3, "passport_preview")
+
+        # Cancel moves focus to a restore button (Fix 10)
+        pg3.click("#passRestCancel")
+        pg3.wait_for_timeout(100)
+        check(pg3.evaluate("() => document.activeElement && document.activeElement.id") in ("passRestFile", "passRestToggle"),
+              "Cancel moves focus to a restore button")
+
+        # Preview -> edit storage -> click Restore -> nothing overwritten, preview rebuilds (Fix 8)
+        pg3.fill("#passPasteIn", proto_backup)
+        pg3.click("#passPasteGo")
+        pg3.wait_for_timeout(100)
+        pg3.evaluate("""() => {
+            const d = JSON.parse(localStorage.getItem('atlas-passport'));
+            d.entries['Burj Khalifa'].note = 'Edited after preview.';
+            d.updated = new Date(Date.now() + 200).toISOString();
+            localStorage.setItem('atlas-passport', JSON.stringify(d));
+        }""")
+        pg3.click("#passRestApply")
+        pg3.wait_for_timeout(150)
+        stale_chk = pg3.evaluate("() => ({ msg: document.querySelector('#passRestMsg').textContent, prevVis: !document.querySelector('#passPreview').hidden, prevTxt: document.querySelector('#passPreview').textContent, hasProto: Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('atlas-passport')).entries, '__proto__'), bk: JSON.parse(localStorage.getItem('atlas-passport')).entries['Burj Khalifa'].note })")
+        check("changed" in stale_chk["msg"].lower() and stale_chk["prevVis"] and "Edited after preview." in stale_chk["prevTxt"] and not stale_chk["hasProto"] and stale_chk["bk"] == "Edited after preview.",
+              f"Stale preview refuses overwrite and rebuilds updated preview ({stale_chk['msg']})")
+
+        # Apply rebuilt preview with defaults (keep device) -> __proto__ added safely
         pg3.click("#passRestApply")
         pg3.wait_for_timeout(120)
         st_keep = pg3.evaluate("() => ({ bk: JSON.parse(localStorage.getItem('atlas-passport')).entries['Burj Khalifa'].note, hasProto: Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('atlas-passport')).entries, '__proto__'), polluted: ({}).visited === true })")
-        check(st_keep["bk"] == "Good entry." and st_keep["hasProto"] and not st_keep["polluted"],
+        check(st_keep["bk"] == "Edited after preview." and st_keep["hasProto"] and not st_keep["polluted"],
               f"Default keeps device note and stores __proto__ safely ({st_keep})")
         proto_orphan = pg3.locator("#passList .pitem-orphan", has_text="__proto__")
         check(proto_orphan.count() == 1 and proto_orphan.evaluate("el => el.tagName !== 'BUTTON'"), "__proto__ renders safely with no map link")
@@ -425,19 +595,45 @@ with sync_playwright() as p:
         has_proto_after = pg3.evaluate("() => Object.prototype.hasOwnProperty.call(JSON.parse(localStorage.getItem('atlas-passport')).entries, '__proto__')")
         check(not has_proto_after, "Undo reverts the restore completely")
 
-        # Restore again choosing backup's version
+        # Choose keep on Burj Khalifa and backup on Dubai Opera (per-place selection, Fix 14)
         pg3.click("#passRestToggle")
         pg3.fill("#passPasteIn", proto_backup)
         pg3.click("#passPasteGo")
         pg3.wait_for_timeout(100)
-        pg3.click("#passPreview input[value='backup']")
+        pg3.locator("#passPreview fieldset.pconflict", has_text="Dubai Opera").locator("input[value='backup']").click()
         pg3.click("#passRestApply")
         pg3.wait_for_timeout(120)
-        check(read_store(pg3)["entries"]["Burj Khalifa"]["note"] == "Backup note.", "Choosing backup version overwrites conflicting entry")
+        st_mix = read_store(pg3)["entries"]
+        check(st_mix["Burj Khalifa"]["note"] == "Edited after preview." and st_mix["Dubai Opera"]["note"] == "<b>Opera backup</b>",
+              "Per-place conflict choices keep Burj Khalifa and update Dubai Opera")
         all_errs.extend(errs3)
         cx3.close()
 
-        # 8. Storage full, unreadable stored data, newer stored data
+        # Sideways 844x390 restore preview screenshot
+        cx3s, pg3s, errs3s = open_ctx(b, 844, 390, qs="?debug&fast#dxb")
+        pg3s.evaluate("""() => {
+            const d = { v: 1, updated: '2026-02-01T10:00:00.000Z', lastBackup: null, entries: {
+                'Burj Khalifa': { visited: true, date: '2026-02-01', dream: false, note: 'Device note at dusk.', view: 'downtown', lon: 55.2744, lat: 25.1972, updated: '2026-02-01T10:00:00.000Z' },
+                'Dubai Opera': { visited: false, date: '', dream: true, note: 'Device dream note.', view: 'downtown', lon: 55.278, lat: 25.193, updated: '2026-02-01T10:00:00.000Z' }
+            }};
+            localStorage.setItem('atlas-passport', JSON.stringify(d));
+        }""")
+        pg3s.evaluate("() => document.querySelector('#hunt').click()")
+        pg3s.wait_for_function("() => document.querySelector('#jourS').classList.contains('on')")
+        pg3s.wait_for_function("() => { const r = document.querySelector('#jourS').getBoundingClientRect(); return Math.abs(r.top - 8) < 2 && r.bottom <= innerHeight; }", timeout=10000)
+        pg3s.evaluate("() => document.querySelector('#tabPass').click()")
+        pg3s.wait_for_function("() => !document.querySelector('#passPane').hidden")
+        pg3s.evaluate("() => document.querySelector('#passRestToggle').click()")
+        pg3s.fill("#passPasteIn", proto_backup)
+        pg3s.evaluate("() => document.querySelector('#passPasteGo').click()")
+        pg3s.wait_for_function("() => !document.querySelector('#passPreview').hidden")
+        pg3s.evaluate("() => document.querySelector('#passPreview').scrollIntoView({ block: 'start' })")
+        pg3s.wait_for_timeout(150)
+        shot(pg3s, "passport_side_preview")
+        all_errs.extend(errs3s)
+        cx3s.close()
+
+        # 8. Storage full while typing (note stays in box across redraw & pageshow, Fix 6)
         cx4, pg4, errs4 = open_ctx(b, 390, 844, qs="?debug&fast#dxb")
         open_mark(pg4, "Burj Khalifa")
         pg4.evaluate("() => { Storage.prototype.setItem = () => { const e = new Error('Quota'); e.name = 'QuotaExceededError'; throw e; }; }")
@@ -450,9 +646,14 @@ with sync_playwright() as p:
         pg4.wait_for_timeout(120)
         ns = pg4.text_content("#cpStat")
         check("Not saved" in ns and ns != "Saved", f"Storage full note does not report Saved ({ns!r})")
+        pg4.evaluate("() => { window.dispatchEvent(new Event('pageshow')); }")
+        pg4.wait_for_timeout(100)
+        check(pg4.input_value("#cpNote") == "Unsaved note",
+              "Storage full while typing keeps typed text in #cpNote across redraw and pageshow")
         all_errs.extend(errs4)
         cx4.close()
 
+        # Unreadable & newer stored data: quarantine verified + Start again + Save original text (Fix 5)
         for label, bad_raw, word in [
             ("unreadable stored data", "{broken", "could not be read"),
             ("newer stored data", '{"v":99,"entries":{}}', "newer version"),
@@ -462,12 +663,58 @@ with sync_playwright() as p:
             pg5.click("#cpStamp")
             pg5.wait_for_timeout(120)
             res = pg5.evaluate("() => ({ cur: localStorage.getItem('atlas-passport'), raw: localStorage.getItem('atlas-passport-raw'), warn: document.querySelector('#cpWarn').textContent })")
-            check(res["cur"] == bad_raw and res["raw"] == bad_raw and word in res["warn"].lower(),
+            check(res["cur"] == bad_raw and res["raw"] == bad_raw and word in res["warn"].lower() and "copied to" in res["warn"].lower(),
                   f"{label}: untouched, copied to atlas-passport-raw, warned ({res['warn'][:55]})")
             all_errs.extend(errs5)
             cx5.close()
 
-        # 9. Two open tabs do not wipe each other (safe=1 avoids dual SwiftShader contention in one renderer process)
+        # One invalid stored entry + one valid entry (read-only) + Save original text + Start again -> Restore (Fix 5b/c)
+        partial_raw = json.dumps({
+            "v": 1,
+            "updated": "2026-02-01T10:00:00.000Z",
+            "entries": {
+                "Burj Khalifa": {"visited": True, "date": "2026-02-01", "dream": False, "note": "Valid kept note.", "view": "downtown", "lon": 55.2744, "lat": 25.1972, "updated": "2026-02-01T10:00:00.000Z"},
+                "Bad Entry": {"visited": True, "date": "1800-01-01", "dream": False, "note": "Bad year.", "view": "downtown", "lon": 55.2, "lat": 25.2, "updated": "2026-02-01T10:00:00.000Z"}
+            }
+        })
+        cx5b, pg5b, errs5b = open_ctx(b, 390, 844, init=f"localStorage.setItem('atlas-passport', {json.dumps(partial_raw)});", qs="?debug&fast#dxb")
+        open_passport_tab(pg5b)
+        pinfo = pg5b.evaluate("() => ({ alert: document.querySelector('#passAlert').textContent, list: document.querySelector('#passList').textContent, cur: localStorage.getItem('atlas-passport'), raw: localStorage.getItem('atlas-passport-raw') })")
+        check("1 saved entry could not be read" in pinfo["alert"] and "Burj Khalifa" in pinfo["list"] and "Valid kept note." in pinfo["list"] and pinfo["cur"] == partial_raw and pinfo["raw"] == partial_raw,
+              "One invalid stored entry shows valid entries read-only, counts invalid, and leaves storage untouched")
+        with pg5b.expect_download() as raw_dl_info:
+            pg5b.click("#passSaveRaw")
+        check("raw" in raw_dl_info.value.suggested_filename, f"Save the original text downloads raw file ({raw_dl_info.value.suggested_filename})")
+        # Start again needs second confirmation, keeps raw copy, and unlocks Restore
+        pg5b.click("#passResetAsk")
+        pg5b.wait_for_timeout(80)
+        check(pg5b.locator("#passResetConf").is_visible() and pg5b.evaluate("() => localStorage.getItem('atlas-passport')") == partial_raw,
+              "Start again requires second confirmation before clearing")
+        pg5b.click("#passResetGo")
+        pg5b.wait_for_timeout(120)
+        after_reset = pg5b.evaluate("() => ({ cur: localStorage.getItem('atlas-passport'), raw: localStorage.getItem('atlas-passport-raw'), alertHidden: document.querySelector('#passAlert').hidden })")
+        check(after_reset["cur"] is None and after_reset["raw"] == partial_raw and after_reset["alertHidden"],
+              "Start again clears atlas-passport and keeps atlas-passport-raw")
+        pg5b.click("#passRestToggle")
+        pg5b.fill("#passPasteIn", json.dumps({"v": 1, "entries": {"Burj Khalifa": {"visited": True, "date": "2026-05-01", "dream": False, "note": "Restored after reset.", "view": "downtown", "lon": 55.2744, "lat": 25.1972, "updated": "2026-05-01T10:00:00.000Z"}}}))
+        pg5b.click("#passPasteGo")
+        pg5b.click("#passRestApply")
+        pg5b.wait_for_timeout(120)
+        check(read_store(pg5b)["entries"]["Burj Khalifa"]["note"] == "Restored after reset.",
+              "Restore works normally after Start again")
+        all_errs.extend(errs5b)
+        cx5b.close()
+
+        # Failed raw copy: must NOT say "copied" and must disable Start again (Fix 5a/c)
+        cx5c, pg5c, errs5c = open_ctx(b, 390, 844, init="localStorage.setItem('atlas-passport', '{broken'); const _s = Storage.prototype.setItem; Storage.prototype.setItem = function(k, v) { if (k === 'atlas-passport-raw') throw new Error('Quota'); return _s.call(this, k, v); };", qs="?debug&fast#dxb")
+        open_passport_tab(pg5c)
+        fail_raw = pg5c.evaluate("() => ({ alert: document.querySelector('#passAlert').textContent, raw: localStorage.getItem('atlas-passport-raw'), disabled: document.querySelector('#passResetAsk').disabled })")
+        check("failed" in fail_raw["alert"].lower() and "and copied" not in fail_raw["alert"].lower() and fail_raw["raw"] is None and fail_raw["disabled"],
+              f"Failed raw copy reports failure (not copied) and disables Start again ({fail_raw})")
+        all_errs.extend(errs5c)
+        cx5c.close()
+
+        # 9. Two open tabs: sync, both edit same note + missed storage event -> pageshow, stale Undo, share-in-flight edit
         cx6, t1, errs6 = open_ctx(b, 390, 844, qs="?debug&fast&safe=1#dxb")
         t2 = cx6.new_page()
         t2.set_default_timeout(120000)
@@ -484,11 +731,66 @@ with sync_playwright() as p:
         t1.wait_for_function("() => document.querySelector('#passList').textContent.includes('Dubai Opera')", timeout=15000)
         entries_both = read_store(t1)["entries"]
         check("Burj Khalifa" in entries_both and "Dubai Opera" in entries_both, f"Two open tabs keep both stamps and sync live ({list(entries_both.keys())})")
+
+        # Both tabs edit the same note (live sync), then simulate a missed storage event followed by pageshow (Fix 7)
+        t1.click("#jourX")
+        open_mark(t1, "Burj Khalifa")
+        t1.click("#cpNoteBtn")
+        t1.fill("#cpNote", "Tab 1 note.")
+        open_mark(t2, "Burj Khalifa")
+        t2.click("#cpNoteBtn")
+        t2.fill("#cpNote", "Tab 2 live note.")
+        t1.wait_for_function("() => document.querySelector('#cpNote').value === 'Tab 2 live note.'", timeout=15000)
+        check(t1.input_value("#cpNote") == "Tab 2 live note.", "Both tabs editing the same note syncs live via storage event")
+        t1.evaluate("""() => {
+            const d = JSON.parse(localStorage.getItem('atlas-passport'));
+            d.entries['Burj Khalifa'].note = 'Tab 2 missed note.';
+            d.entries['Burj Khalifa'].updated = new Date(Date.now() + 200).toISOString();
+            d.updated = new Date(Date.now() + 200).toISOString();
+            localStorage.setItem('atlas-passport', JSON.stringify(d));
+        }""")
+        t1.wait_for_timeout(120)
+        check(t1.input_value("#cpNote") == "Tab 2 live note.", "Same-window storage write simulated missed storage event on tab 1")
+        t1.evaluate("() => { window.dispatchEvent(new Event('pageshow')); }")
+        t1.wait_for_timeout(150)
+        check(t1.input_value("#cpNote") == "Tab 2 missed note.", "pageshow syncs missed storage event when both tabs edit the same note")
+
+        # Restore in t1 -> change in t2 -> press Undo in t1 -> t2's change survives (Fix 3)
+        t1.click("#x")
+        open_passport_tab(t1)
+        t1.click("#passRestToggle")
+        t1.fill("#passPasteIn", json.dumps({"v": 1, "entries": {"Museum of the Future": {"visited": True, "date": "2026-06-01", "dream": False, "note": "Restored item.", "view": "downtown", "lon": 55.28, "lat": 25.22, "updated": "2026-06-01T10:00:00.000Z"}}}))
+        t1.click("#passPasteGo")
+        t1.click("#passRestApply")
+        t1.wait_for_timeout(120)
+        t2.click("#cpDream")
+        t1.wait_for_timeout(150)
+        t1.click("#passUndo")
+        t1.wait_for_timeout(150)
+        undo_chk = t1.evaluate("() => ({ msg: document.querySelector('#passRestMsg').textContent, undoHidden: document.querySelector('#passUndoBar').hidden, dream: JSON.parse(localStorage.getItem('atlas-passport')).entries['Burj Khalifa'].dream, mus: !!JSON.parse(localStorage.getItem('atlas-passport')).entries['Museum of the Future'], focusId: document.activeElement && document.activeElement.id })")
+        check("no longer available" in undo_chk["msg"].lower() and undo_chk["undoHidden"] and undo_chk["dream"] is True and undo_chk["mus"] is True and undo_chk["focusId"] in ("passRestFile", "passRestToggle"),
+              f"Undo refuses to wipe tab 2's change after restore ({undo_chk})")
+
+        # Change in second tab while standalone share sheet is open -> shows Changes since last backup (Fix 2)
+        t1.evaluate("""() => {
+            Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
+            Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+            Object.defineProperty(navigator, 'share', { value: () => new Promise(res => { window.__resolveShare = res; }), configurable: true });
+        }""")
+        t1.click("#passBakFile")
+        t1.wait_for_function("() => typeof window.__resolveShare === 'function'")
+        t1.wait_for_timeout(50)
+        t2.fill("#cpNote", "Edited while share open.")
+        t2.wait_for_timeout(120)
+        t1.evaluate("() => window.__resolveShare()")
+        t1.wait_for_timeout(200)
+        check("Changes since last backup" in t1.text_content("#passBakInfo"),
+              "Change in second tab while share sheet is open shows Changes since last backup")
         all_errs.extend(errs6)
         cx6.close()
 
-        # 10. Home screen app path (navigator.standalone = true)
-        FAKE_APP = """([allowJson, allowTxt, behavior]) => {
+        # 10. Home screen app path (navigator.standalone = true), including share failure after canShare said yes
+        FAKE_APP = """([allowJson, allowTxt, behJson, behTxt]) => {
             window.__shared = [];
             const d = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true });
             d('standalone', true);
@@ -502,18 +804,21 @@ with sync_playwright() as p:
             d('share', async ({ files }) => {
                 const f = files[0];
                 window.__shared.push(f.name);
-                if (behavior === 'abort') { const e = new Error('cancel'); e.name = 'AbortError'; throw e; }
-                if (behavior === 'fail') throw new Error('share failed');
+                const beh = f.name.endsWith('.json') ? behJson : behTxt;
+                if (beh === 'abort') { const e = new Error('cancel'); e.name = 'AbortError'; throw e; }
+                if (beh === 'fail') throw new Error('share failed');
             });
         }"""
-        for label, aj, at, beh, expect_shared, expect_bak, expect_code in [
-            ("json share ok", True, True, "ok", ".json", True, False),
-            ("json share abort", True, True, "abort", ".json", False, False),
-            ("txt fallback ok", False, True, "ok", ".txt", True, False),
-            ("both refused -> code", False, False, "fail", "", False, True),
+        for label, aj, at, bj, bt, expect_shared, expect_bak, expect_code in [
+            ("json share ok", True, True, "ok", "ok", [".json"], True, False),
+            ("json share abort", True, True, "abort", "ok", [".json"], False, False),
+            ("json fails after canShare -> txt ok", True, True, "fail", "ok", [".json", ".txt"], True, False),
+            ("json fails after canShare -> code", True, False, "fail", "fail", [".json"], False, True),
+            ("txt fallback ok", False, True, "ok", "ok", [".txt"], True, False),
+            ("both refused -> code", False, False, "fail", "fail", [], False, True),
         ]:
             cx7, pg7, errs7 = open_ctx(b, 390, 844, qs="?debug&fast#dxb")
-            pg7.evaluate(FAKE_APP, [aj, at, beh])
+            pg7.evaluate(FAKE_APP, [aj, at, bj, bt])
             open_passport_tab(pg7)
             pg7.click("#passBakFile")
             pg7.wait_for_timeout(200)
@@ -523,7 +828,7 @@ with sync_playwright() as p:
                 codeVis: !document.querySelector('#passCodeOut').hidden,
                 msg: document.querySelector('#passBakMsg').textContent
             })""")
-            shared_ok = (out["shared"] == [] if not expect_shared else len(out["shared"]) == 1 and out["shared"][0].endswith(expect_shared))
+            shared_ok = len(out["shared"]) == len(expect_shared) and all(a.endswith(e) for a, e in zip(out["shared"], expect_shared))
             bak_ok = ("Last backup:" in out["bakInfo"]) == expect_bak
             code_ok = out["codeVis"] == expect_code
             check(shared_ok and bak_ok and code_ok, f"Home screen app ({label}): {out}")

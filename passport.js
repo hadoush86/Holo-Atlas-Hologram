@@ -15,6 +15,7 @@ const isIso=s=>typeof s=='string'&&s.length>=10&&s.length<=40&&!Number.isNaN(Dat
 function validYmd(s){
  if(typeof s!='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
  const p=s.split('-').map(Number),y=p[0],m=p[1],d=p[2];
+ if(y<1900)return false;
  const dt=new Date(Date.UTC(y,m-1,d));
  return dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;
 }
@@ -132,41 +133,79 @@ function parseBackupText(text){
 /* ---------- storage ---------- */
 function readStore(){
  let raw;
- try{raw=localStorage.getItem(KEY)}catch(_){return{ok:false,reason:'blocked',raw:null}}
+ try{raw=localStorage.getItem(KEY)}catch(_){return{ok:false,reason:'blocked',raw:null,partial:null,badCount:0}}
  if(raw===null)return{ok:true,data:emptyData()};
- if(raw==='')return{ok:false,reason:'corrupt',raw};
+ if(raw==='')return{ok:false,reason:'corrupt',raw,partial:null,badCount:0};
  let p;
- try{p=JSON.parse(raw)}catch(_){return{ok:false,reason:'corrupt',raw}}
- if(!isObj(p))return{ok:false,reason:'corrupt',raw};
- if(typeof p.v=='number'&&p.v>VER)return{ok:false,reason:'newer',raw};
- if(p.v!==VER||!isObj(p.entries))return{ok:false,reason:'corrupt',raw};
- if(p.updated!==null&&p.updated!==undefined&&!isIso(p.updated))return{ok:false,reason:'corrupt',raw};
- if(p.lastBackup!==null&&p.lastBackup!==undefined&&!isIso(p.lastBackup))return{ok:false,reason:'corrupt',raw};
+ try{p=JSON.parse(raw)}catch(_){return{ok:false,reason:'corrupt',raw,partial:null,badCount:0}}
+ if(!isObj(p))return{ok:false,reason:'corrupt',raw,partial:null,badCount:0};
+ if(typeof p.v=='number'&&p.v>VER)return{ok:false,reason:'newer',raw,partial:null,badCount:0};
+ if(p.v!==VER||!isObj(p.entries))return{ok:false,reason:'corrupt',raw,partial:null,badCount:0};
+ const badUpd=p.updated!==null&&p.updated!==undefined&&!isIso(p.updated);
+ const badBak=p.lastBackup!==null&&p.lastBackup!==undefined&&!isIso(p.lastBackup);
  const entries=newMap();
+ let goodCount=0,badCount=0;
  for(const k of Object.keys(p.entries)){
   const r=validateEntry(k,p.entries[k]);
-  if(!r.ok)return{ok:false,reason:'corrupt',raw};
-  setProp(entries,k,r.entry);
+  if(r.ok){setProp(entries,k,r.entry);goodCount++}
+  else badCount++;
  }
- return{ok:true,data:{v:VER,updated:p.updated||null,lastBackup:p.lastBackup||null,entries}};
+ const data={v:VER,updated:(!badUpd&&p.updated)||null,lastBackup:(!badBak&&p.lastBackup)||null,entries};
+ if(badUpd||badBak||badCount>0){
+  return{ok:false,reason:'corrupt',raw,partial:goodCount>0?data:null,badCount};
+ }
+ return{ok:true,data};
+}
+function verifyRawCopy(raw){
+ if(raw===null)return false;
+ try{return localStorage.getItem(RAW_KEY)===raw}catch(_){return false}
 }
 function quarantine(raw,reason){
- if(raw!==null&&(reason==='corrupt'||reason==='newer')){
-  try{if(localStorage.getItem(RAW_KEY)!==raw)localStorage.setItem(RAW_KEY,raw)}catch(_){}
- }
+ if(raw===null||(reason!=='corrupt'&&reason!=='newer'))return false;
+ try{
+  if(localStorage.getItem(RAW_KEY)!==raw)localStorage.setItem(RAW_KEY,raw);
+  return localStorage.getItem(RAW_KEY)===raw;
+ }catch(_){return false}
 }
-const lockMsg=r=>r==='newer'
- ?'Your saved passport was made by a newer version of Holo Atlas. It was left untouched and copied to '+RAW_KEY+'.'
- :r==='blocked'
- ?'Browser storage is unavailable here, so the passport cannot be read or saved.'
- :'Your saved passport could not be read. It was left untouched and copied to '+RAW_KEY+'.';
+function lockMsg(r){
+ const kind=r||lockState;
+ if(kind==='blocked')return'Browser storage is unavailable here, so the passport cannot be read or saved.';
+ if(kind==='newer'){
+  return'Your saved passport was made by a newer version of Holo Atlas. It was left untouched'
+   +(rawCopyOk?' and copied to '+RAW_KEY+'.':', but copying it to '+RAW_KEY+' failed.');
+ }
+ const lead=lockBadCount>0&&Object.keys(state.entries).length>0
+  ?(lockBadCount+' saved '+(lockBadCount===1?'entry':'entries')+' could not be read. Valid entries are shown read-only below. ')
+  :'Your saved passport could not be read. ';
+ return lead+'It was left untouched'
+  +(rawCopyOk?' and copied to '+RAW_KEY+'.':', but copying it to '+RAW_KEY+' failed.');
+}
 
 /* ---------- runtime state ---------- */
-let api=null,state=emptyData(),lockState=null,writeErr='',persisted=false;
+let api=null,state=emptyData(),lockState=null,lockRaw=null,lockBadCount=0,rawCopyOk=false;
+let writeErr='',persisted=false,noteDirty=false;
 let activeMark=null,noteOpen=false,lastKnownNote='',editBlurT=0;
 let tab='journal',filter='all',pendingRestore=null,undoSnap=null,restOpen=false;
+let dlUrl='',rawDlUrl='',pendingDlPayload=null,codeMode='backup';
 const viewCountry=newMap(),countryOrder=[],knownViews=new Set();
 const isStandalone=()=>navigator.standalone===true;
+
+function focusEl(el){
+ if(!el||!el.isConnected||el.disabled||el.hidden||el.offsetParent===null)return false;
+ try{el.focus({preventScroll:true});return document.activeElement===el}catch(_){return false}
+}
+function focusRestoreBtn(){
+ return focusEl($('#passRestFile'))||focusEl($('#passRestToggle'))||focusEl($('#tabPass'))||focusEl($('#jourX'));
+}
+function setTextIfChanged(el,txt){
+ if(el&&el.textContent!==txt)el.textContent=txt;
+}
+function setNoteStat(txt,isErr){
+ const stat=$('#cpStat');
+ if(!stat)return;
+ setTextIfChanged(stat,txt||'');
+ stat.classList.toggle('err',!!isErr);
+}
 
 function indexAtlas(){
  const A=(api&&api.atlas)||window.ATLAS||{};
@@ -190,12 +229,25 @@ function isKnownLandmark(title,viewId){
  return false;
 }
 function makePayload(){
- return{app:'holo-atlas-passport',v:VER,exported:new Date().toISOString(),entries:cloneEntries(state.entries)};
+ const updMs=state.updated?Date.parse(state.updated):0;
+ const exp=new Date(Math.max(Date.now(),Number.isFinite(updMs)?updMs:0)).toISOString();
+ return{app:'holo-atlas-passport',v:VER,exported:exp,entries:cloneEntries(state.entries)};
+}
+function applyReadFailure(res){
+ lockState=res.reason;
+ lockRaw=res.raw;
+ lockBadCount=res.badCount||0;
+ rawCopyOk=quarantine(res.raw,res.reason);
+ state=res.partial||emptyData();
 }
 function loadFromStore(){
  const res=readStore();
- if(res.ok){state=res.data;lockState=null;if(Object.keys(state.entries).length>0)persisted=true}
- else{lockState=res.reason;quarantine(res.raw,res.reason)}
+ if(res.ok){
+  state=res.data;lockState=null;lockRaw=null;lockBadCount=0;rawCopyOk=false;
+  if(Object.keys(state.entries).length>0)persisted=true;
+ }else{
+  applyReadFailure(res);
+ }
  return res.ok;
 }
 function askPersist(){
@@ -206,8 +258,7 @@ function askPersist(){
 function mutate(fn,opts){
  const fresh=readStore();
  if(!fresh.ok){
-  lockState=fresh.reason;
-  quarantine(fresh.raw,fresh.reason);
+  applyReadFailure(fresh);
   const msg=lockMsg(fresh.reason);
   writeErr=msg;
   renderCard();renderPass();
@@ -217,17 +268,22 @@ function mutate(fn,opts){
  }
  const hadCount=Object.keys(fresh.data.entries).length;
  fn(fresh.data);
- if(!(opts&&opts.keepUpdated))fresh.data.updated=new Date().toISOString();
+ if(!(opts&&opts.keepUpdated)){
+  const nowMs=Date.now();
+  const prevMs=fresh.data.updated?Date.parse(fresh.data.updated):0;
+  const bakMs=fresh.data.lastBackup?Date.parse(fresh.data.lastBackup):0;
+  fresh.data.updated=new Date(Math.max(nowMs,prevMs+1,bakMs+1)).toISOString();
+ }
  try{
   localStorage.setItem(KEY,JSON.stringify(fresh.data));
  }catch(e){
   writeErr='Could not save: device storage is full.';
-  renderCard();renderPass();
+  renderCard(noteDirty);renderPass();
   api&&api.toast&&api.toast(writeErr,3400);
   api&&api.announce&&api.announce(writeErr);
   return{ok:false,reason:'full'};
  }
- state=fresh.data;lockState=null;writeErr='';
+ state=fresh.data;lockState=null;lockRaw=null;lockBadCount=0;rawCopyOk=false;writeErr='';
  if(!(opts&&opts.keepUpdated))undoSnap=null;
  if(hadCount===0&&Object.keys(state.entries).length>0)askPersist();
  return{ok:true};
@@ -285,41 +341,44 @@ function renderCard(preserveInput){
  const warn=$('#cpWarn');
  if(warn){
   const txt=lockState?lockMsg(lockState):writeErr;
-  warn.hidden=!txt;warn.textContent=txt||'';
+  warn.hidden=!txt;
+  setTextIfChanged(warn,txt||'');
  }
  const stBtn=$('#cpStamp'),drBtn=$('#cpDream'),nbBtn=$('#cpNoteBtn');
  const dateRow=$('#cpDateRow'),dateIn=$('#cpDate'),clrBtn=$('#cpClearDate');
- const noteWrap=$('#cpNoteWrap'),noteEl=$('#cpNote'),cnt=$('#cpCount'),stat=$('#cpStat');
+ const noteWrap=$('#cpNoteWrap'),noteEl=$('#cpNote'),cnt=$('#cpCount');
  const visited=!!(e&&e.visited),dream=!!(e&&e.dream),note=e?e.note:'',date=e?e.date:'';
  if(stBtn){
   stBtn.setAttribute('aria-pressed',String(visited));
-  stBtn.textContent=visited?'Visited':'Stamp visited';
+  setTextIfChanged(stBtn,visited?'Visited':'Stamp visited');
   stBtn.setAttribute('aria-label',visited?'Remove visited stamp from '+title:'Stamp '+title+' as visited');
  }
  if(drBtn){
   drBtn.setAttribute('aria-pressed',String(dream));
-  drBtn.textContent=dream?'Dream trip ✓':'Dream trip';
+  setTextIfChanged(drBtn,dream?'Dream trip ✓':'Dream trip');
   drBtn.setAttribute('aria-label',dream?'Remove '+title+' from dream trips':'Add '+title+' to dream trips');
  }
  if(dateRow)dateRow.hidden=!visited;
  if(dateIn&&document.activeElement!==dateIn)dateIn.value=date;
  if(clrBtn)clrBtn.hidden=!date;
- const showNote=!!(noteOpen||note);
+ const keepNote=!!(preserveInput||noteDirty);
+ const showNote=!!(noteOpen||note||noteDirty);
  if(noteWrap)noteWrap.hidden=!showNote;
  if(nbBtn){
   nbBtn.setAttribute('aria-expanded',String(showNote));
-  nbBtn.textContent=note?'Edit note':'Add note';
+  setTextIfChanged(nbBtn,(note||(noteDirty&&noteEl&&noteEl.value))?'Edit note':'Add note');
  }
- if(noteEl&&!preserveInput){
+ if(noteEl&&!keepNote){
   noteEl.value=note;
   lastKnownNote=note;
  }
- if(cnt)cnt.textContent=(noteEl?noteEl.value.length:note.length)+' / '+MAX_NOTE;
- if(stat&&!preserveInput&&!writeErr){stat.textContent='';stat.classList.remove('err')}
+ if(cnt)setTextIfChanged(cnt,(noteEl?noteEl.value.length:note.length)+' / '+MAX_NOTE);
+ if(!keepNote&&!writeErr)setNoteStat('',false);
 }
 function onCard(m){
  clearCardEdit();
  writeErr='';
+ noteDirty=false;
  activeMark=m&&!m.cre?m:null;
  noteOpen=false;
  if(!activeMark){renderCard();return}
@@ -328,6 +387,7 @@ function onCard(m){
 }
 function onCloseCard(){
  clearCardEdit();
+ noteDirty=false;
  activeMark=null;
  noteOpen=false;
  const box=$('#cpass');
@@ -346,7 +406,14 @@ function setTab(next){
  const js=$('#jourS');if(js)js.setAttribute('aria-labelledby',tab==='passport'?'passH':'jourH');
  if(tab==='passport'){loadFromStore();renderPass()}
 }
-function resetTab(){setTab('journal')}
+function resetTab(){
+ hideCodePanel();
+ hideDlConfirm();
+ hidePreview();
+ const rc=$('#passResetConf');if(rc)rc.hidden=true;
+ const rm=$('#passRawMsg');if(rm){rm.textContent='';rm.classList.remove('err')}
+ setTab('journal');
+}
 function updateBakInfo(){
  const el=$('#passBakInfo');
  if(!el)return;
@@ -357,10 +424,29 @@ function updateBakInfo(){
 function renderPass(){
  const pane=$('#passPane');
  if(!pane)return;
+ const lockedRecoverable=lockState==='corrupt'||lockState==='newer';
+ if(lockedRecoverable)rawCopyOk=verifyRawCopy(lockRaw);
  const alertEl=$('#passAlert');
  if(alertEl){
   const msg=lockState?lockMsg(lockState):writeErr;
   alertEl.hidden=!msg;alertEl.textContent=msg||'';
+ }
+ const lockBox=$('#passLockBox'),resetAsk=$('#passResetAsk'),resetConf=$('#passResetConf'),rawMsg=$('#passRawMsg');
+ if(lockBox){
+  lockBox.hidden=!lockedRecoverable;
+  if(!lockedRecoverable){
+   if(resetConf)resetConf.hidden=true;
+   if(rawMsg){rawMsg.textContent='';rawMsg.classList.remove('err')}
+  }else{
+   if(resetAsk)resetAsk.disabled=!rawCopyOk;
+   if(!rawCopyOk){
+    if(resetConf)resetConf.hidden=true;
+    if(rawMsg&&!rawMsg.textContent){
+     rawMsg.textContent='Start again is unavailable because copying to '+RAW_KEY+' failed. Save the original text first.';
+     rawMsg.classList.add('err');
+    }
+   }
+  }
  }
  const undoBar=$('#passUndoBar');
  if(undoBar)undoBar.hidden=!undoSnap;
@@ -458,16 +544,37 @@ function setRestMsg(txt,isErr){
  el.classList.toggle('err',!!isErr);
  if(isErr)el.setAttribute('role','alert');else el.setAttribute('role','status');
 }
-function markBackedUp(){
- const r=mutate(d=>{d.lastBackup=new Date().toISOString()},{keepUpdated:true});
+function setRawMsg(txt,isErr){
+ const el=$('#passRawMsg');
+ if(!el)return;
+ el.textContent=txt||'';
+ el.classList.toggle('err',!!isErr);
+}
+function markBackedUp(payload){
+ const stamp=payload&&isIso(payload.exported)?payload.exported:new Date().toISOString();
+ const r=mutate(d=>{d.lastBackup=stamp},{keepUpdated:true});
  if(r.ok)updateBakInfo();
  return r.ok;
 }
+function hideDlConfirm(){
+ pendingDlPayload=null;
+ const el=$('#passDlConfirm');
+ if(el)el.hidden=true;
+}
+function hideCodePanel(){
+ codeMode='backup';
+ const out=$('#passCodeOut'),tx=$('#passCodeTxt'),lbl=out&&out.querySelector('label');
+ if(lbl)lbl.textContent='Backup code';
+ if(out)out.hidden=true;
+ if(tx)tx.value='';
+}
 function showCodePanel(code,msg,isErr){
- const out=$('#passCodeOut'),tx=$('#passCodeTxt');
+ const out=$('#passCodeOut'),tx=$('#passCodeTxt'),lbl=out&&out.querySelector('label');
+ if(lbl)lbl.textContent=codeMode==='raw'?'Original saved text':'Backup code';
  if(out)out.hidden=false;
  if(tx)tx.value=code;
- setBakMsg(msg,isErr);
+ if(codeMode==='raw')setRawMsg(msg,isErr);
+ else setBakMsg(msg,isErr);
 }
 async function copyText(text,txEl){
  try{
@@ -499,48 +606,63 @@ async function shareFile(file){
  }
 }
 async function backupFile(){
- if(lockState){setBakMsg(lockMsg(lockState),true);return}
+ loadFromStore();
+ if(lockState){
+  renderPass();
+  const m=lockMsg(lockState);
+  setBakMsg(m,true);api&&api.announce&&api.announce(m);return;
+ }
+ hideDlConfirm();
  const payload=makePayload(),json=JSON.stringify(payload,null,2),ymd=localYmd();
  if(isStandalone()){
   const fJson=new File([json],'holo-atlas-passport-'+ymd+'.json',{type:'application/json'});
   if(canShareFile(fJson)){
    const r1=await shareFile(fJson);
-   if(r1==='shared'){markBackedUp();setBakMsg('Backup shared.');api&&api.announce&&api.announce('Passport backup shared');return}
+   if(r1==='shared'){markBackedUp(payload);setBakMsg('Backup shared.');api&&api.announce&&api.announce('Passport backup shared');return}
    if(r1==='abort'){setBakMsg('');return}
   }
   const fTxt=new File([json],'holo-atlas-passport-'+ymd+'.txt',{type:'text/plain'});
   if(canShareFile(fTxt)){
    const r2=await shareFile(fTxt);
-   if(r2==='shared'){markBackedUp();setBakMsg('Backup shared as text.');api&&api.announce&&api.announce('Passport backup shared');return}
+   if(r2==='shared'){markBackedUp(payload);setBakMsg('Backup shared as text.');api&&api.announce&&api.announce('Passport backup shared');return}
    if(r2==='abort'){setBakMsg('');return}
   }
-  const code=encodeCode(payload);
-  showCodePanel(code,'File sharing is not available here. Copy your backup code below.',false);
+  codeMode='backup';
+  showCodePanel(encodeCode(payload),'File sharing is not available here. Copy your backup code below.',false);
   api&&api.announce&&api.announce('File sharing unavailable. Backup code shown.');
   return;
  }
  try{
   const blob=new Blob([json],{type:'application/json'});
-  const url=URL.createObjectURL(blob);
+  if(dlUrl){try{URL.revokeObjectURL(dlUrl)}catch(_){}}
+  dlUrl=URL.createObjectURL(blob);
   const a=document.createElement('a');
-  a.href=url;a.download='holo-atlas-passport-'+ymd+'.json';a.style.display='none';
+  a.href=dlUrl;a.download='holo-atlas-passport-'+ymd+'.json';a.style.display='none';
   document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
-  markBackedUp();
-  setBakMsg('Backup file downloaded.');
-  api&&api.announce&&api.announce('Passport backup file downloaded');
+  pendingDlPayload=payload;
+  const conf=$('#passDlConfirm');if(conf)conf.hidden=false;
+  setBakMsg('Download started. Check that the file is saved.',false);
+  api&&api.announce&&api.announce('Download started. Check that the file is saved.');
  }catch(_){
   setBakMsg('Could not download the backup file here. Try copying the backup code instead.',true);
  }
 }
 async function backupCode(){
- if(lockState){setBakMsg(lockMsg(lockState),true);return}
- const code=encodeCode(makePayload());
+ loadFromStore();
+ if(lockState){
+  hideCodePanel();
+  renderPass();
+  const m=lockMsg(lockState);
+  setBakMsg(m,true);api&&api.announce&&api.announce(m);return;
+ }
+ hideDlConfirm();
+ codeMode='backup';
+ const payload=makePayload(),code=encodeCode(payload);
  showCodePanel(code,'',false);
  const ok=await copyText(code,$('#passCodeTxt'));
  if(ok){
-  markBackedUp();
-  setBakMsg('Backup code copied.');
+  markBackedUp(payload);
+  setBakMsg('Backup code copied.',false);
   api&&api.announce&&api.announce('Passport backup code copied');
  }else{
   const tx=$('#passCodeTxt');
@@ -548,28 +670,78 @@ async function backupCode(){
   setBakMsg('Select and copy the backup code below.',false);
  }
 }
+async function saveRawText(){
+ let raw=null;
+ try{raw=localStorage.getItem(KEY)}catch(_){}
+ if(raw===null)raw=lockRaw;
+ if(raw===null){setRawMsg('No original text is available to save.',true);return}
+ const ymd=localYmd();
+ if(isStandalone()){
+  const fJson=new File([raw],'holo-atlas-passport-raw-'+ymd+'.json',{type:'application/json'});
+  if(canShareFile(fJson)){
+   const r1=await shareFile(fJson);
+   if(r1==='shared'){setRawMsg('Original text shared.',false);api&&api.announce&&api.announce('Original passport text shared');return}
+   if(r1==='abort'){setRawMsg('',false);return}
+  }
+  const fTxt=new File([raw],'holo-atlas-passport-raw-'+ymd+'.txt',{type:'text/plain'});
+  if(canShareFile(fTxt)){
+   const r2=await shareFile(fTxt);
+   if(r2==='shared'){setRawMsg('Original text shared as text.',false);api&&api.announce&&api.announce('Original passport text shared');return}
+   if(r2==='abort'){setRawMsg('',false);return}
+  }
+  codeMode='raw';
+  showCodePanel(raw,'File sharing is not available here. Copy the original text below.',false);
+  const out=$('#passCodeOut');if(out&&out.scrollIntoView)out.scrollIntoView({block:'nearest'});
+  const tx=$('#passCodeTxt');if(tx){tx.focus({preventScroll:true});tx.select()}
+  api&&api.announce&&api.announce('Original text shown for copying.');
+  return;
+ }
+ try{
+  const blob=new Blob([raw],{type:'text/plain'});
+  if(rawDlUrl){try{URL.revokeObjectURL(rawDlUrl)}catch(_){}}
+  rawDlUrl=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=rawDlUrl;a.download='holo-atlas-passport-raw-'+ymd+'.txt';a.style.display='none';
+  document.body.appendChild(a);a.click();a.remove();
+  setRawMsg('Download started. Check that the file is saved.',false);
+  api&&api.announce&&api.announce('Original text download started.');
+ }catch(_){
+  codeMode='raw';
+  showCodePanel(raw,'Could not download the file here. Copy the original text below.',false);
+  const out=$('#passCodeOut');if(out&&out.scrollIntoView)out.scrollIntoView({block:'nearest'});
+  const tx=$('#passCodeTxt');if(tx){tx.focus({preventScroll:true});tx.select()}
+ }
+}
 function hidePreview(){
  pendingRestore=null;
  const pv=$('#passPreview');
  if(pv){pv.hidden=true;pv.textContent=''}
 }
-function previewRestore(text){
+function entryMetaText(e){
+ const parts=[];
+ if(e.visited)parts.push(e.date?'Visited '+fmtDate(e.date):'Visited (no date)');
+ else parts.push('Not visited');
+ parts.push(e.dream?'Dream trip':'Not a dream trip');
+ return parts.join(' · ');
+}
+function previewRestore(text,notice){
  hidePreview();
  const fresh=readStore();
  if(!fresh.ok){
-  lockState=fresh.reason;quarantine(fresh.raw,fresh.reason);
+  applyReadFailure(fresh);
   const m=lockMsg(fresh.reason);
   setRestMsg(m,true);renderPass();api&&api.announce&&api.announce(m);
   return;
  }
  state=fresh.data;
+ renderPass();
  const parsed=parseBackupText(text);
  if(!parsed.ok){
   setRestMsg(parsed.error,true);
   api&&api.announce&&api.announce(parsed.error);
   return;
  }
- setRestMsg('',false);
+ setRestMsg(notice||'',false);
  const added=[],same=[],diff=[];
  for(const k of Object.keys(parsed.good)){
   const inc=parsed.good[k];
@@ -577,7 +749,7 @@ function previewRestore(text){
   else if(sameContent(state.entries[k],inc))same.push(k);
   else diff.push(k);
  }
- pendingRestore={good:parsed.good,bad:parsed.bad,added,same,diff};
+ pendingRestore={text,baseUpdated:fresh.data.updated,good:parsed.good,bad:parsed.bad,added,same,diff};
  const pv=$('#passPreview');
  if(!pv)return;
  pv.hidden=false;
@@ -587,22 +759,26 @@ function previewRestore(text){
   w.setAttribute('role','alert');
   pv.appendChild(w);
  }
- if(diff.length){
+ diff.forEach((k,idx)=>{
   const fs=mkEl('fieldset','pconflict');
-  fs.appendChild(mkEl('legend',null,'For '+diff.length+' differing '+(diff.length===1?'place':'places')+':'));
-  const names=mkEl('p','pdiff-names',diff.join(', '));
-  fs.appendChild(names);
-  const addOpt=(val,lbl,chk)=>{
-   const l=mkEl('label','popt');
+  fs.dataset.title=k;
+  fs.appendChild(mkEl('legend',null,k));
+  const addOpt=(val,hd,entry,chk)=>{
+   const l=mkEl('label','popt-card');
    const inp=document.createElement('input');
-   inp.type='radio';inp.name='passConflict';inp.value=val;inp.checked=chk;
-   l.appendChild(inp);l.appendChild(document.createTextNode(' '+lbl));
+   inp.type='radio';inp.name='passConflict_'+idx;inp.value=val;inp.checked=chk;
+   const body=mkEl('span','popt-body');
+   body.appendChild(mkEl('span','popt-hd',hd));
+   body.appendChild(mkEl('span','pdiff-meta',entryMetaText(entry)));
+   if(entry.note)body.appendChild(mkEl('span','pdiff-note',entry.note));
+   else body.appendChild(mkEl('span','pdiff-meta','No note'));
+   l.appendChild(inp);l.appendChild(body);
    fs.appendChild(l);
   };
-  addOpt('keep','Keep this device’s version',true);
-  addOpt('backup','Use the backup’s version',false);
+  addOpt('keep','Keep this device’s version',state.entries[k],true);
+  addOpt('backup','Use the backup’s version',parsed.good[k],false);
   pv.appendChild(fs);
- }
+ });
  const actions=mkEl('div','pprev-act');
  const applyBtn=mkEl('button','pl acc-btn',added.length||diff.length?'Restore valid entries':'Nothing new to restore');
  applyBtn.type='button';applyBtn.id='passRestApply';
@@ -610,27 +786,36 @@ function previewRestore(text){
  applyBtn.addEventListener('click',applyRestore);
  const cancelBtn=mkEl('button','pl','Cancel');
  cancelBtn.type='button';cancelBtn.id='passRestCancel';
- cancelBtn.addEventListener('click',()=>{hidePreview();setRestMsg('Restore cancelled.',false)});
+ cancelBtn.addEventListener('click',()=>{hidePreview();setRestMsg('Restore cancelled.',false);focusRestoreBtn()});
  actions.appendChild(applyBtn);actions.appendChild(cancelBtn);
  pv.appendChild(actions);
- api&&api.announce&&api.announce('Preview ready: '+added.length+' new, '+same.length+' unchanged, '+diff.length+' different');
+ api&&api.announce&&api.announce(notice||('Preview ready: '+added.length+' new, '+same.length+' unchanged, '+diff.length+' different'));
 }
 function applyRestore(){
  if(!pendingRestore)return;
  const pr=pendingRestore;
- const sel=$('#passPreview input[name="passConflict"]:checked');
- const mode=sel?sel.value:'keep';
  const fresh=readStore();
  if(!fresh.ok){
-  lockState=fresh.reason;quarantine(fresh.raw,fresh.reason);
+  applyReadFailure(fresh);
   setRestMsg(lockMsg(fresh.reason),true);renderPass();
   return;
  }
+ if(fresh.data.updated!==pr.baseUpdated){
+  previewRestore(pr.text,'Your passport changed since this preview was built. Review the updated preview below before restoring.');
+  const ab=$('#passRestApply');
+  if(!focusEl(ab))focusEl($('#passRestCancel'));
+  return;
+ }
+ const choices=newMap();
+ pr.diff.forEach((k,idx)=>{
+  const sel=$('#passPreview input[name="passConflict_'+idx+'"]:checked');
+  setProp(choices,k,sel?sel.value:'keep');
+ });
  let willChange=0;
  for(const k of Object.keys(pr.good)){
   const inc=pr.good[k];
   if(!has(fresh.data.entries,k))willChange++;
-  else if(!sameContent(fresh.data.entries[k],inc)&&mode==='backup')willChange++;
+  else if(!sameContent(fresh.data.entries[k],inc)&&has(choices,k)&&choices[k]==='backup')willChange++;
  }
  if(willChange===0){
   hidePreview();
@@ -642,18 +827,20 @@ function applyRestore(){
   setRestMsg('No changes were made.',false);
   renderPass();
   api&&api.announce&&api.announce('No changes were made');
+  focusRestoreBtn();
   return;
  }
- const snap={updated:fresh.data.updated,entries:cloneEntries(fresh.data.entries)};
+ const snap={entries:cloneEntries(fresh.data.entries),afterUpdated:null};
  let count=0;
  const r=mutate(d=>{
   for(const k of Object.keys(pr.good)){
    const inc=pr.good[k];
    if(!has(d.entries,k)){setProp(d.entries,k,cloneEntry(inc));count++}
-   else if(!sameContent(d.entries[k],inc)&&mode==='backup'){setProp(d.entries,k,cloneEntry(inc));count++}
+   else if(!sameContent(d.entries[k],inc)&&has(choices,k)&&choices[k]==='backup'){setProp(d.entries,k,cloneEntry(inc));count++}
   }
  });
  if(!r.ok)return;
+ snap.afterUpdated=state.updated;
  undoSnap=snap;
  hidePreview();
  const pasteIn=$('#passPasteIn'),pasteWrap=$('#passPasteWrap');
@@ -666,17 +853,35 @@ function applyRestore(){
  renderPass();
  setRestMsg('',false);
  api&&api.announce&&api.announce('Restored '+count+(count===1?' entry':' entries')+'. Undo is available.');
+ focusEl($('#passUndo'));
 }
 function undoRestore(){
  if(!undoSnap)return;
  const snap=undoSnap;
- const r=mutate(d=>{d.entries=cloneEntries(snap.entries);d.updated=snap.updated},{keepUpdated:true});
+ const fresh=readStore();
+ if(!fresh.ok){
+  applyReadFailure(fresh);
+  setRestMsg(lockMsg(fresh.reason),true);renderPass();
+  return;
+ }
+ if(fresh.data.updated!==snap.afterUpdated){
+  undoSnap=null;
+  state=fresh.data;
+  renderPass();
+  const msg='Your passport changed after the restore, so Undo is no longer available.';
+  setRestMsg(msg,false);
+  api&&api.announce&&api.announce(msg);
+  focusRestoreBtn();
+  return;
+ }
+ const r=mutate(d=>{d.entries=cloneEntries(snap.entries)});
  if(!r.ok)return;
  undoSnap=null;
  renderPass();
  renderCard(false);
  setRestMsg('Restore undone.',false);
  api&&api.announce&&api.announce('Restore undone');
+ focusRestoreBtn();
 }
 
 /* ---------- cross-tab sync ---------- */
@@ -689,7 +894,7 @@ function syncFromStorage(){
   const curEntry=entryFor(activeMark.t);
   const curNote=curEntry?curEntry.note:'';
   const noteEl=$('#cpNote');
-  const preserve=noteEl&&document.activeElement===noteEl&&curNote===prevNote;
+  const preserve=noteDirty||(noteEl&&document.activeElement===noteEl&&curNote===prevNote);
   renderCard(preserve);
   if(noteEl&&!preserve)lastKnownNote=curNote;
  }
@@ -710,7 +915,7 @@ function bind(){
    const next=cloneEntry(cur);next.visited=false;next.date='';
    putOrDrop(d,t,next);
   });
-  if(r.ok){renderCard(false);api&&api.announce&&api.announce('Removed visited stamp from '+t)}
+  if(r.ok){renderCard(noteDirty);focusEl(stBtn);api&&api.announce&&api.announce('Removed visited stamp from '+t)}
  };
  if(stBtn)stBtn.addEventListener('click',()=>{
   if(!activeMark)return;
@@ -722,22 +927,35 @@ function bind(){
    next.visited=true;if(!next.date)next.date=localYmd();
    putOrDrop(d,t,next);
   });
-  if(r.ok){renderCard(false);api&&api.ping&&api.ping(780);api&&api.announce&&api.announce('Stamped '+t+' as visited')}
+  if(r.ok){renderCard(noteDirty);api&&api.ping&&api.ping(780);api&&api.announce&&api.announce('Stamped '+t+' as visited')}
  });
  if(rmBtn)rmBtn.addEventListener('click',removeStamp);
- if(dateIn)dateIn.addEventListener('change',()=>{
-  if(!activeMark)return;
-  const t=activeMark.t,val=(dateIn.value||'').trim();
-  if(val!==''&&!validYmd(val)){dateIn.value=entryFor(t)?entryFor(t).date:'';return}
-  const r=mutate(d=>{
-   const cur=has(d.entries,t)?d.entries[t]:null;
-   const next=baseEntry(activeMark,cur);
-   next.visited=true;next.date=val;
-   putOrDrop(d,t,next);
+ if(dateIn){
+  dateIn.addEventListener('change',()=>{
+   if(!activeMark)return;
+   const t=activeMark.t,val=(dateIn.value||'').trim();
+   const bad=(dateIn.validity&&dateIn.validity.badInput)||(val!==''&&!validYmd(val));
+   if(bad){
+    if(document.activeElement!==dateIn)dateIn.value=entryFor(t)?entryFor(t).date:'';
+    return;
+   }
+   const r=mutate(d=>{
+    const cur=has(d.entries,t)?d.entries[t]:null;
+    const next=baseEntry(activeMark,cur);
+    next.visited=true;next.date=val;
+    putOrDrop(d,t,next);
+   });
+   if(r.ok){renderCard(noteDirty);api&&api.announce&&api.announce(val?'Date updated to '+fmtDate(val):'Date cleared')}
+   else if(document.activeElement!==dateIn){dateIn.value=entryFor(t)?entryFor(t).date:''}
   });
-  if(r.ok){renderCard(false);api&&api.announce&&api.announce(val?'Date updated to '+fmtDate(val):'Date cleared')}
-  else{dateIn.value=entryFor(t)?entryFor(t).date:''}
- });
+  dateIn.addEventListener('blur',()=>{
+   if(!activeMark)return;
+   const t=activeMark.t,saved=entryFor(t)?entryFor(t).date:'';
+   const val=(dateIn.value||'').trim();
+   const bad=(dateIn.validity&&dateIn.validity.badInput)||(val!==''&&!validYmd(val));
+   if(bad||val!==saved)dateIn.value=saved;
+  });
+ }
  if(clrBtn)clrBtn.addEventListener('click',()=>{
   if(!activeMark)return;
   const t=activeMark.t;
@@ -747,7 +965,7 @@ function bind(){
    const next=cloneEntry(cur);next.date='';
    putOrDrop(d,t,next);
   });
-  if(r.ok){renderCard(false);api&&api.announce&&api.announce('Date cleared')}
+  if(r.ok){renderCard(noteDirty);focusEl(dateIn);api&&api.announce&&api.announce('Date cleared')}
  });
  if(drBtn)drBtn.addEventListener('click',()=>{
   if(!activeMark)return;
@@ -758,22 +976,23 @@ function bind(){
    next.dream=turnOn;
    putOrDrop(d,t,next);
   });
-  if(r.ok){renderCard(false);api&&api.ping&&api.ping(640);api&&api.announce&&api.announce(turnOn?'Added '+t+' to dream trips':'Removed '+t+' from dream trips')}
+  if(r.ok){renderCard(noteDirty);api&&api.ping&&api.ping(640);api&&api.announce&&api.announce(turnOn?'Added '+t+' to dream trips':'Removed '+t+' from dream trips')}
  });
  if(nbBtn)nbBtn.addEventListener('click',()=>{
   if(!activeMark)return;
   const ex=entryFor(activeMark.t),nw=$('#cpNoteWrap');
   const openNow=nw&&!nw.hidden;
-  if(openNow&&!(ex&&ex.note)){noteOpen=false;renderCard(false);return}
-  noteOpen=true;renderCard(false);
+  if(openNow&&!(ex&&ex.note)&&!noteDirty){noteOpen=false;renderCard(false);return}
+  noteOpen=true;renderCard(noteDirty);
   if(noteEl){noteEl.focus({preventScroll:true});fitCardForKb()}
  });
  if(noteEl)noteEl.addEventListener('input',()=>{
   if(!activeMark)return;
   const t=activeMark.t,val=noteEl.value.length>MAX_NOTE?noteEl.value.slice(0,MAX_NOTE):noteEl.value;
   if(noteEl.value!==val)noteEl.value=val;
-  const cnt=$('#cpCount'),stat=$('#cpStat');
-  if(cnt)cnt.textContent=val.length+' / '+MAX_NOTE;
+  noteDirty=true;
+  const cnt=$('#cpCount');
+  setTextIfChanged(cnt,val.length+' / '+MAX_NOTE);
   const r=mutate(d=>{
    const cur=has(d.entries,t)?d.entries[t]:null;
    const next=baseEntry(activeMark,cur);
@@ -781,14 +1000,15 @@ function bind(){
    putOrDrop(d,t,next);
   });
   if(r.ok){
+   noteDirty=false;
    lastKnownNote=val;
    noteEl.setAttribute('aria-invalid','false');
-   if(nbBtn)nbBtn.textContent=val?'Edit note':'Add note';
-   if(stat){stat.textContent=val?'Saved':'';stat.classList.remove('err')}
-   const warn=$('#cpWarn');if(warn){warn.hidden=true;warn.textContent=''}
+   setTextIfChanged(nbBtn,val?'Edit note':'Add note');
+   setNoteStat(val?'Saved':'',false);
+   const warn=$('#cpWarn');if(warn){warn.hidden=true;setTextIfChanged(warn,'')}
   }else{
    noteEl.setAttribute('aria-invalid','true');
-   if(stat){stat.textContent=r.reason==='full'?'Not saved — storage is full':'Not saved';stat.classList.add('err')}
+   setNoteStat(r.reason==='full'?'Not saved — storage is full':'Not saved',true);
   }
  });
  if(cpass){
@@ -803,9 +1023,11 @@ function bind(){
    editBlurT=setTimeout(()=>{if(!cpass.contains(document.activeElement))clearCardEdit()},150);
   });
  }
- if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>{
-  const card=$('#card');if(card&&card.classList.contains('editing'))fitCardForKb();
- });
+ if(window.visualViewport){
+  const onVv=()=>{const card=$('#card');if(card&&card.classList.contains('editing'))fitCardForKb()};
+  window.visualViewport.addEventListener('resize',onVv);
+  window.visualViewport.addEventListener('scroll',onVv);
+ }
 
  const mode=$('#jourMode');
  if(mode){
@@ -836,20 +1058,70 @@ function bind(){
   const title=b.dataset.title,vid=b.dataset.view;
   if(api&&api.goToLandmark)api.goToLandmark(title,vid);
  });
- const bakFile=$('#passBakFile'),bakCode=$('#passBakCode');
+ const bakFile=$('#passBakFile'),bakCode=$('#passBakCode'),bakDone=$('#passBakDone');
  const codeCopy=$('#passCodeCopy'),codeHide=$('#passCodeHide');
  const restFile=$('#passRestFile'),fileIn=$('#passFileIn');
  const restTog=$('#passRestToggle'),pasteWrap=$('#passPasteWrap'),pasteGo=$('#passPasteGo');
  const undoBtn=$('#passUndo');
+ const saveRawBtn=$('#passSaveRaw'),resetAsk=$('#passResetAsk'),resetGo=$('#passResetGo'),resetNo=$('#passResetNo');
  if(bakFile)bakFile.addEventListener('click',backupFile);
  if(bakCode)bakCode.addEventListener('click',backupCode);
- if(codeCopy)codeCopy.addEventListener('click',async()=>{
-  const tx=$('#passCodeTxt');if(!tx||!tx.value)return;
-  const ok=await copyText(tx.value,tx);
-  if(ok){markBackedUp();setBakMsg('Backup code copied.',false);api&&api.announce&&api.announce('Passport backup code copied')}
-  else{tx.focus({preventScroll:true});tx.select();setBakMsg('Select and copy the backup code below.',false)}
+ if(bakDone)bakDone.addEventListener('click',()=>{
+  const p=pendingDlPayload;
+  hideDlConfirm();
+  if(p&&markBackedUp(p)){setBakMsg('Backup recorded.',false);api&&api.announce&&api.announce('Passport backup recorded')}
+  focusEl(bakFile);
  });
- if(codeHide)codeHide.addEventListener('click',()=>{const o=$('#passCodeOut');if(o)o.hidden=true});
+ if(codeCopy)codeCopy.addEventListener('click',async()=>{
+  if(codeMode==='raw'){
+   const tx=$('#passCodeTxt');if(!tx||!tx.value)return;
+   const ok=await copyText(tx.value,tx);
+   if(ok){setRawMsg('Original text copied.',false);api&&api.announce&&api.announce('Original passport text copied')}
+   else{tx.focus({preventScroll:true});tx.select();setRawMsg('Select and copy the original text below.',false)}
+   return;
+  }
+  await backupCode();
+ });
+ if(codeHide)codeHide.addEventListener('click',()=>{
+  const wasRaw=codeMode==='raw'||!!lockState;
+  hideCodePanel();
+  if(!focusEl(wasRaw?saveRawBtn:bakCode))focusRestoreBtn();
+ });
+ if(saveRawBtn)saveRawBtn.addEventListener('click',saveRawText);
+ if(resetAsk)resetAsk.addEventListener('click',()=>{
+  rawCopyOk=verifyRawCopy(lockRaw);
+  if(!rawCopyOk){
+   renderPass();
+   setRawMsg('Start again is unavailable because copying to '+RAW_KEY+' failed. Save the original text first.',true);
+   return;
+  }
+  const rc=$('#passResetConf');
+  if(rc){rc.hidden=false;focusEl(resetNo)||focusEl(resetGo)}
+ });
+ if(resetNo)resetNo.addEventListener('click',()=>{
+  const rc=$('#passResetConf');if(rc)rc.hidden=true;
+  focusEl(resetAsk);
+ });
+ if(resetGo)resetGo.addEventListener('click',()=>{
+  rawCopyOk=verifyRawCopy(lockRaw);
+  if(!rawCopyOk){
+   renderPass();
+   setRawMsg('Start again is unavailable because copying to '+RAW_KEY+' failed. Save the original text first.',true);
+   return;
+  }
+  try{localStorage.removeItem(KEY)}catch(_){
+   setRawMsg('Could not clear the passport storage.',true);
+   return;
+  }
+  lockState=null;lockRaw=null;lockBadCount=0;rawCopyOk=false;writeErr='';
+  state=emptyData();undoSnap=null;hidePreview();hideCodePanel();hideDlConfirm();
+  const rc=$('#passResetConf');if(rc)rc.hidden=true;
+  renderPass();renderCard(false);
+  const msg='Passport cleared. The original copy stays in '+RAW_KEY+'. You can start fresh or restore a backup.';
+  setRestMsg(msg,false);
+  api&&api.announce&&api.announce(msg);
+  focusRestoreBtn();
+ });
  if(restFile&&fileIn)restFile.addEventListener('click',()=>{fileIn.value='';fileIn.click()});
  if(fileIn)fileIn.addEventListener('change',async()=>{
   const f=fileIn.files&&fileIn.files[0];fileIn.value='';
@@ -866,6 +1138,8 @@ function bind(){
  });
  if(undoBtn)undoBtn.addEventListener('click',undoRestore);
  addEventListener('storage',e=>{if(e.key===KEY||e.key===null)syncFromStorage()});
+ addEventListener('pageshow',()=>syncFromStorage());
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncFromStorage()});
 }
 
 function init(opts){
