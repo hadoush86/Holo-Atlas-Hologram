@@ -87,6 +87,12 @@ with sync_playwright() as p:
             got = pg.evaluate("() => document.querySelector('#card').classList.contains('on') ? document.querySelector('#cn').textContent.trim() : ''")
             check(got == q["t"], f"{id}: a tap on the pin of {q['t']} ({'name' if q['named'] else 'dot'}) opens it ({got!r})" + ("" if got == q["t"] else f", at {r['x']:.0f},{r['y']:.0f} on {pg.evaluate('([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.textContent.slice(0, 40)) }', [r['x'], r['y']])}"))
         pg.evaluate(back, H)
+        if id == "marina":
+            # the map moves under the finger, and the browser's click lands on another pin's name
+            got = pg.evaluate("""() => { const c = document.querySelector('#c'), b = document.querySelector('#labels .lb:not(.area) button'), n = () => document.querySelector('#card').classList.contains('on'), o = { bubbles: true, detail: 1 };
+              c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 77, pointerType: 'touch' })); c.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 77, pointerType: 'touch' }));
+              b.dispatchEvent(new MouseEvent('click', o)); const late = n(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 78, pointerType: 'mouse' })); b.dispatchEvent(new MouseEvent('click', o)); return [late, n()] }""")
+            check(got == [False, True], f"A late click after a tap on the map opens no other pin, a click on a name still does ({got})"); pg.evaluate(back, H)
     pg.context.close()
     if PART == "2": b.close(); end()
 

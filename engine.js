@@ -828,6 +828,9 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 /* a tap on a pin's dot, or on a creature itself, opens it, not only a tap on its name */
 let pinXY=[];const pickAt=(x,y,R)=>{let b=null,bd=R*R;for(const l of pinXY){const d=(l.X-x)**2+(l.Y-y)**2;if(d<bd){bd=d;b=l}}return b};
 const up=e=>{const q=ptr.get(e.pointerId);if(e.type=='pointerup'&&q&&!q.m&&ptr.size===1&&!e.button&&Math.hypot(e.clientX-q.sx,e.clientY-q.sy)<7&&P.mode=='live'){const l=pickAt(e.clientX,e.clientY,e.pointerType=='mouse'?20:26);if(l&&l.i!==focused)focus(l.i)}ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y;p.m=1}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* a tap on a dot moves the map and opens the card at once, and some browsers then look again for what is under the finger: that late click must not open a neighbour's name or press a button on the card */
+let mapDn=0;addEventListener('pointerdown',e=>{mapDn=e.target===cv?performance.now():0},{capture:true,passive:true});
+addEventListener('click',e=>{if(mapDn&&e.detail&&performance.now()-mapDn<1500&&e.target.closest&&e.target.closest('#labels,#card')){mapDn=0;e.preventDefault();e.stopImmediatePropagation()}},true);
 cv.addEventListener('wheel',e=>{e.preventDefault();idle=0;seen('zoom');des.dist=clamp(des.dist*(1+e.deltaY*.0012),.018,18)},{passive:false});
 /* ---------- hologram: head-coupled off-axis view ---------- */
 const H={pop:1.45,z:1,on:0,x:0,y:0,tx:0,ty:0,hov:-99,tilt:-99,tx0:0,ty0:0,box:null};
