@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""
+The sun dial and the postcard at phone size, upright and sideways, with touch.
+Run: python3 -u tests/dial.py [webkit|chromium] [screenshot_dir]
+"""
+import http.server, socketserver, threading, os, sys, base64, json
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ENGINE = sys.argv[1] if len(sys.argv) > 1 else "webkit"
+SHOTS = sys.argv[2] if len(sys.argv) > 2 else None
+if SHOTS: os.makedirs(SHOTS, exist_ok=True)
+class Q(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
+    def log_message(self, *a): pass
+class S(socketserver.ThreadingTCPServer): daemon_threads = True
+srv = S(("127.0.0.1", 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start()
+fails = []
+def check(ok, m):
+    print(("  PASS " if ok else "  FAIL ") + m, flush=True)
+    if not ok: fails.append(m)
+FRAMES = "n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f() })"
+ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else []
+def log(name, f):
+    if os.environ.get("LOG_SHOTS"): print(f"SHOT {ENGINE}_{name} " + base64.b64encode(open(f, "rb").read()).decode(), flush=True)
+def shot(pg, name):
+    if not SHOTS: return
+    f = os.path.join(SHOTS, f"{ENGINE}_{name}.jpg"); pg.screenshot(path=f, type="jpeg", quality=55, scale="css", timeout=90000); log(name, f)
+# what lies under the middle of every button of the panel, whether it is on screen, and what it covers
+PANEL = """() => { const P = document.querySelector('#sunP'), r = P.getBoundingClientRect(), bad = [];
+  for (const e of P.querySelectorAll('button, #sdA')) { const q = e.getBoundingClientRect(), h = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); if (!h || !(h === e || e.contains(h))) bad.push(e.id + ' under ' + (h && (h.id || h.className || h.tagName))); if (q.width < 40 || q.height < 40) bad.push(e.id + ' small') }
+  const hit = []; for (const e of document.querySelectorAll('#hud .tools .ib, #holoBar.on button, #title')) { const q = e.getBoundingClientRect(), s = getComputedStyle(e); if (q.width && s.visibility != 'hidden' && +s.opacity > .1 && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) hit.push(e.id || e.className) }
+  return { bad, hit, in: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, r: [r.x, r.y, r.width, r.height].map(Math.round) } }"""
+
+with sync_playwright() as p:
+    b = getattr(p, ENGINE).launch(args=ARGS)
+    errs = []
+    def page(qs, w=390, h=844, init="", tod="live", touch=True):
+        cx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, is_mobile=touch, has_touch=touch, accept_downloads=True); pg = cx.new_page(); pg.set_default_timeout(120000)
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and "404" not in m.text else None)
+        pg.add_init_script("if(!sessionStorage.s){sessionStorage.s=1;localStorage.setItem('atlas-coach','1');localStorage.setItem('atlas-tod','" + tod + "');localStorage.setItem('atlas-set','{\"rest\":0}');" + init + "}")
+        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html{qs}", wait_until="domcontentloaded")
+        pg.wait_for_function("() => window._atlas && _atlas.ready()"); pg.evaluate(FRAMES, 4); return pg
+    def tap(pg, q):
+        r = pg.evaluate("q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }", q); pg.touchscreen.tap(*r); pg.wait_for_timeout(700)
+    ck = lambda pg: pg.evaluate("() => _atlas.clock()")
+    isopen = lambda pg: pg.evaluate("() => document.querySelector('#sunP').classList.contains('on')")
+    def settle(pg): pg.evaluate(FRAMES, 5); pg.wait_for_timeout(600); pg.evaluate(FRAMES, 2)
+    def drag(pg, a, z, n=8):
+        r = pg.evaluate("() => { const r = document.querySelector('#sdA').getBoundingClientRect(); return [r.x, r.y, r.width, r.height] }"); y = r[1] + r[3] / 2
+        pg.mouse.move(r[0] + r[2] * a, y); pg.mouse.down()
+        for i in range(1, n + 1): pg.mouse.move(r[0] + r[2] * (a + (z - a) * i / n), y); pg.wait_for_timeout(30)
+        pg.mouse.up(); settle(pg)
+
+    print("=== The dial, upright ==="); pg = page("?debug&fast#downtown")
+    tap(pg, "#tod"); settle(pg); o = pg.evaluate(PANEL); check(isopen(pg) and o["in"] and not o["bad"] and not o["hit"], f"Light opens the dial: whole, every button free, nothing covered ({o})")
+    c = ck(pg); check(c["mode"] == "live" and pg.get_attribute("#sdLive", "aria-pressed") == "true", f"It opens on Live ({c})"); shot(pg, "dial_live")
+    drag(pg, .3, .7); c = ck(pg); lt = pg.evaluate("() => document.querySelector('#lt').textContent + ' | ' + document.querySelector('#sdT').textContent")
+    check(c["mode"] == "dial" and abs(c["min"] - 1008) < 12, f"Dragging to 70% of the day gives about 16:48 ({c})")
+    t = pg.evaluate("() => document.querySelector('#sdT').textContent"); check("Sun dial" in lt and t in lt.split("|")[0], f"The clock on the main screen follows the dial ({lt})")
+    # the real sun over Downtown at that minute, worked out again here from the map's own place
+    d = c["dir"]; import math; az = math.degrees(math.atan2(d[0], -d[2])) % 360
+    check(abs(az - c["az"]) < .5 and 180 < az < 270 and c["si"] > 0, f"In the afternoon the light comes from the south-west ({az:.1f}, sun {c['el']:.1f} up)")
+    for m, n in ((450, "0730"), (750, "1230"), (1045, "1725"), (1290, "2130")):
+        pg.evaluate("m => _atlas.dial(m)", m); settle(pg); shot(pg, "downtown_" + n)
+    c = ck(pg); check(c["night"] > .95 and c["el"] < -20, f"At 21:30 it is night ({c['night']:.2f})")
+    print("=== Play ===")
+    pg.evaluate("() => { _atlas.dial(600); const w = _atlas.work; w.shadow = w.sky = w.light = 0; window.__f = []; let l = performance.now(); window.__run = 1; const f = t => { window.__f.push(t - l); l = t; window.__run && requestAnimationFrame(f) }; requestAnimationFrame(f) }"); pg.evaluate(FRAMES, 3)
+    a = ck(pg)["min"]; tap(pg, "#sdPlay"); t0 = pg.evaluate("() => performance.now()"); pg.wait_for_timeout(8000); r = pg.evaluate("() => { __run = 0; const f = __f.slice(5).sort((a, b) => a - b); return { c: _atlas.clock(), w: { ..._atlas.work }, n: f.length, med: f[f.length >> 1], p95: f[f.length * .95 | 0], t: performance.now() } }")
+    s = (r["t"] - t0) / 1000; print(f"  INFO play: {r['n']} frames in {s:.1f} s, median {r['med']:.0f} ms, 95th {r['p95']:.0f} ms, work {r['w']}", flush=True)
+    check(r["c"]["playing"] and r["c"]["min"] > a + 60, f"Play moves the day on ({a:.0f} to {r['c']['min']:.0f} min)"); check(r["w"]["shadow"] <= 10.5 * s + 2 and r["w"]["sky"] <= 4 * s + 2, "Shadows are redrawn 10 times a second at most, reflections 4")
+    pg.evaluate("() => { _atlas.dial(1300) }"); settle(pg); pg.evaluate("() => { _atlas.work.shadow = 0 }"); pg.wait_for_timeout(2500); w = pg.evaluate("() => [_atlas.work.shadow, _atlas.clock().el]"); check(w[1] > -4 or w[0] == 0, f"No shadow is redrawn while the sun is down ({w})")
+    pg.evaluate("() => { _atlas.dial(1435) }"); pg.wait_for_function("() => _atlas.clock().min < 1000"); check(True, "Play runs on past midnight")
+    tap(pg, "#sdPlay"); c1 = ck(pg)["min"]; pg.wait_for_timeout(500); check(not ck(pg)["playing"] and ck(pg)["min"] == c1, "Pause holds the time")
+    cost = pg.evaluate("() => { let t = performance.now(), n = 200; for (let i = 0; i < n; i++) { _atlas.dial(400 + i) ; SUNDIAL.sync() } return (performance.now() - t) / n }"); print(f"  INFO moving the panel costs {cost:.3f} ms", flush=True)
+    print("=== Keys, saving, closing ===")
+    pg.evaluate("() => { _atlas.dial(600); document.querySelector('#sdA').focus() }"); h = pg.evaluate("() => location.hash"); pg.keyboard.press("ArrowRight"); pg.keyboard.press("PageUp"); settle(pg)
+    check(abs(ck(pg)["min"] - 670) < 2 and pg.evaluate("() => location.hash") == h, f"Arrow and page keys move the time, not the place ({ck(pg)['min']})")
+    v = pg.evaluate("() => { const e = document.querySelector('#sdA'); return [e.getAttribute('role'), e.getAttribute('aria-valuetext')] }"); check(v[0] == "slider" and "Sun" in v[1], f"A screen reader hears the time and the sun ({v[1]})")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400); check(not isopen(pg) and ck(pg)["mode"] == "dial", "Escape closes the dial and the light stays"); shot(pg, "closed_dialled")
+    pg.reload(wait_until="domcontentloaded"); pg.wait_for_function("() => window._atlas && _atlas.ready()"); c = ck(pg); check(c["mode"] == "dial" and abs(c["min"] - 670) < 2, f"The chosen time is still there after a reload ({c['min']})")
+    pg.evaluate("() => _atlas.go('city')"); pg.wait_for_function("() => _atlas.ready() && location.hash === '#city'"); settle(pg); c = ck(pg); check(abs(c["min"] - 670) < 2 and c["az"] < 90, f"Another place keeps the time of day, with its own sun: Cape Town's morning sun is in the north-east ({c['az']:.0f}, {c['el']:.0f} up)")
+    tap(pg, "#tod"); check(isopen(pg), "The dial opens again"); tap(pg, "#sdLive"); check(ck(pg)["mode"] == "live" and "Local time" in pg.evaluate("() => document.querySelector('#lt').textContent"), "Live goes back to the real time")
+    tap(pg, "#set"); check(not isopen(pg) and pg.evaluate("() => document.querySelector('#setS').classList.contains('on')"), "Settings closes the dial")
+
+    print("=== Postcard, upright ===")
+    tap(pg, "#setX"); pg.evaluate("() => _atlas.dial(1130)"); settle(pg); tap(pg, "#tod")
+    before = pg.evaluate("() => { const c = document.querySelector('#c'); return [c.width, c.height, c.style.width] }"); pg.evaluate("() => { window.__t = performance.now(); SUNDIAL.postcard() }"); block = pg.evaluate("() => performance.now() - __t")
+    def card(pg, name):
+        pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on') && document.querySelector('#postI').complete && document.querySelector('#postI').naturalWidth"); pg.wait_for_timeout(700)
+        o = pg.evaluate("""async () => { const i = document.querySelector('#postI'), a = document.querySelector('#postSave'), r = document.querySelector('#postS').getBoundingClientRect(), b = await new Promise((ok, no) => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); ok(g.getImageData(40, 40, c.width - 80, c.height - 220).data) });
+          let s = 0, q = 0, n = 0; for (let k = 0; k < b.length; k += 404) { const v = b[k] + b[k + 1] + b[k + 2]; s += v; q += v * v; n++ } return { w: i.naturalWidth, h: i.naturalHeight, spread: Math.sqrt(q / n - (s / n) ** 2), file: a.download, alt: i.alt, in: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, focus: document.activeElement.id } }""")
+        shot(pg, name + "_sheet")
+        if SHOTS:
+            with pg.expect_download() as dl: pg.evaluate("() => document.querySelector('#postSave').click()")
+            f = os.path.join(SHOTS, f"{ENGINE}_{name}.jpg"); dl.value.save_as(f); log(name, f)
+        return o
+    o = card(pg, "postcard_city"); print(f"  INFO postcard holds the page for {block:.0f} ms", flush=True)
+    check(o["w"] == 1272 and o["h"] > 1600 and o["spread"] > 25 and o["in"], f"The postcard shows the map and fits the screen ({o})"); check(o["file"].startswith("holo-atlas-city-1850"), f"Its file carries the place and the time ({o['file']})")
+    check(pg.evaluate("() => { const c = document.querySelector('#c'); return [c.width, c.height, c.style.width] }") == before, "The map is back at its own size")
+    tap(pg, "#postX"); check(not pg.evaluate("() => document.querySelector('#postS').classList.contains('on')"), "The postcard closes"); pg.context.close()
+
+    print("=== Sideways ==="); pg = page("?debug&fast#marina", 844, 390, tod="sunset"); c = ck(pg); check(c["mode"] == "dial" and 0 < c["el"] < 8, f"An older saved choice of sunset becomes the time just before this place's sunset ({c})")
+    tap(pg, "#tod"); settle(pg); o = pg.evaluate(PANEL); check(o["in"] and not o["bad"] and not o["hit"], f"The dial fits in one row ({o})"); shot(pg, "side_dial")
+    tap(pg, "#sdPic"); o = card(pg, "postcard_marina"); check(o["w"] == 1572 and o["in"] and o["spread"] > 25, f"A sideways postcard ({o})"); pg.keyboard.press("Escape"); pg.wait_for_timeout(400); check(not pg.evaluate("() => document.querySelector('#postS').classList.contains('on')"), "Escape closes the postcard"); pg.context.close()
+
+    print("=== The other looks ===")
+    for st, n in ((2, "paper"), (3, "fantasy")):
+        pg = page("?debug&fast#downtown", init=f"localStorage.setItem('atlas-style','{st}');"); a = pg.evaluate("() => [_atlas.clock(), document.querySelector('#sdE').textContent]"); tap(pg, "#tod"); settle(pg); x = pg.evaluate("() => document.querySelector('#sdE').textContent")
+        if st == 3: check("Fantasy" in x, f"Fantasy says that it keeps its own light on Live ({x})")
+        pg.evaluate("() => _atlas.dial(1020)"); settle(pg); e = ck(pg); shot(pg, n + "_1700"); pg.evaluate("() => _atlas.dial(1320)"); settle(pg); z = ck(pg); shot(pg, n + "_2200"); check(e["si"] > .8 and z["night"] > .95, f"{n}: the light follows the dial ({e['si']:.2f}, night {z['night']:.2f})")
+        pg.evaluate("() => _atlas.dial(960)"); settle(pg); tap(pg, "#sdPic"); o = card(pg, "postcard_" + n); check(o["spread"] > 15, f"{n}: the postcard shows the map ({o['spread']:.0f})"); pg.context.close()
+
+    print("=== With the hologram, on a desktop and in the simple graphics mode ===")
+    pg = page("?debug&fast#downtown", tod="day"); tap(pg, "#holo"); pg.wait_for_timeout(1500); 
+    if pg.evaluate("() => document.querySelector('#holoP').classList.contains('on')"): pg.evaluate("() => document.querySelector('#holoP').classList.remove('on')")
+    on = pg.evaluate("() => document.body.classList.contains('holo')"); print(f"  INFO hologram on: {on}", flush=True); tap(pg, "#tod"); settle(pg); o = pg.evaluate(PANEL); shot(pg, "holo_dial"); check(o["in"] and not o["hit"], f"The dial stands clear of the hologram's bar ({o})"); pg.context.close()
+    pg = page("?debug&fast#downtown", 1280, 800, tod="day", touch=False); pg.click("#tod"); settle(pg); o = pg.evaluate(PANEL); shot(pg, "desk_dial"); check(o["in"] and not o["bad"] and not o["hit"], f"Desktop: the dial fits ({o})"); pg.click("#tod"); pg.wait_for_timeout(500); check(not isopen(pg), "Light closes it again"); pg.context.close()
+    pg = page("?debug&fast&safe=1#downtown", tod="day"); tap(pg, "#tod"); pg.evaluate("() => _atlas.dial(1000)"); settle(pg); shot(pg, "safe_dial"); tap(pg, "#sdPic"); o = card(pg, "postcard_safe"); check(o["spread"] > 15, f"Simple graphics: the dial and the postcard work ({o['spread']:.0f})"); pg.context.close()
+    check(not errs, f"No errors on the way ({errs[:4]})"); b.close()
+print(f"=== {ENGINE} DIAL SUMMARY: {len(fails)} failures ===")
+for f in fails: print("  - " + f)
+sys.exit(1 if fails and not os.environ.get("PHONE_DRY") else 0)

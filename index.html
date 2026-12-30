@@ -18,7 +18,7 @@ addEventListener('unhandledrejection',e=>{const r=e.reason;_errs.push('promise: 
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="fonts/fonts.css?v=r3.6">
+<link rel="stylesheet" href="fonts/fonts.css?v=r4">
 <style>
 /* VOICE: calm, premium, quietly futuristic — a first-party maps app with a hologram soul.
    IDEA: a light-field table; unfolding the phone switches on the projector.
@@ -399,7 +399,7 @@ body.compact.short #lt{display:none}body.idle #lt{opacity:.75}
 .sheet p.eb{margin:14px 0 8px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;color:rgba(200,228,238,.6)}.sheet p.eb.top{margin:0 0 2px;color:var(--acc)}
 #setS h3+p.eb{margin-top:12px}
 /* a settings or info sheet covers the middle: the tool rail steps back so it doesn't show through the glass */
-body:has(#setS.on) #hud .tools,body:has(#infoS.on) #hud .tools{opacity:0;pointer-events:none}
+body:has(#setS.on) #hud .tools,body:has(#postS.on) #hud .tools,body:has(#infoS.on) #hud .tools{opacity:0;pointer-events:none}
 #setS{bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.96);width:min(600px,calc(100vw - 28px));max-height:calc(100% - var(--st) - var(--sb) - 24px);overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px}
 /* these panels scroll, and their light and rim would scroll along as a pale patch over the rows: leave them to the plain edge */
 #setS.gl::before,#setS.gl::after,#infoS.gl::before,#infoS.gl::after{display:none}
@@ -504,6 +504,39 @@ body:has(#jourS.on) #hud .tools{opacity:0;pointer-events:none}
 body.folded #jourS{top:auto;left:0;right:0;bottom:0;width:auto;max-height:84dvh;border-radius:30px 30px 0 0;transform:translateY(36px);padding-bottom:calc(var(--sb) + 14px)}
 body.folded #jourS.on{transform:none}
 @media (max-width:460px){#jourS .jgrid{grid-template-columns:repeat(2,1fr)}}
+/* ---- sun dial: opens over the row of places, so the map stays in view while the light moves ---- */
+#sunP{position:fixed;z-index:5;left:50%;bottom:calc(var(--sb) + 14px);width:min(520px,calc(100vw - 20px));padding:10px 12px 12px;border-radius:26px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;transform:translate(-50%,18px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s,transform .45s cubic-bezier(.3,1.3,.45,1),visibility 0s .28s;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 45%,rgba(255,255,255,.05)),rgba(8,13,21,.76)}
+#sunP.on{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0);transition:opacity .28s,transform .45s cubic-bezier(.3,1.3,.45,1)}
+body.clear #sunP{background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02) 45%,rgba(255,255,255,.04)),rgba(8,13,21,.6)}
+.sdt{min-width:0;padding-left:4px}.sdt b{display:block;font:600 21px/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}.sdt small{display:block;margin-top:3px;font:500 11.5px/1.25 Inter,sans-serif;color:#b9ced8}
+.sdb{display:flex;gap:6px}.sdb button{min-width:44px;height:44px;padding:0 12px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:600 13px/1 Inter,sans-serif;color:#eaf4f7;background:rgba(255,255,255,.09);text-shadow:none}
+.sdb svg{width:20px;height:20px;flex:none}#sdPic,#sdX{padding:0}#sdX{font-size:22px;font-weight:400}
+#sdPlay .pa,#sdPlay[data-on="1"] .pl{display:none}#sdPlay[data-on="1"] .pa{display:block}#sdPlay[data-on="1"],#sdLive[aria-pressed=true]{background:var(--acc);color:#04161a}
+#sdA{grid-column:1/-1;height:92px;border-radius:16px;overflow:hidden;touch-action:none;cursor:ew-resize;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#sdA svg{display:block;width:100%;height:100%;pointer-events:none}#sdA:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#sdA .hz{stroke:rgba(255,255,255,.34);stroke-width:1}#sdA .pa{fill:none;stroke:rgba(255,255,255,.72);stroke-width:1.6}#sdA .nw{stroke:rgba(255,255,255,.5);stroke-width:1.5;stroke-dasharray:3 4}
+#sdA .ti{font:600 11px Inter,sans-serif;fill:#eef6f9}#sdA .su{fill:#ffe9a8;stroke:#fff;stroke-width:1.5}#sdA .ha{fill:rgba(255,226,150,.32)}#sdA .dn .su{fill:#9fb0f2}#sdA .dn .ha{fill:rgba(159,176,242,.28)}
+#tod.dial{color:var(--acc)}#tod[aria-expanded=true]{background:rgba(127,233,255,.2)!important}
+body.dialing:not(.stand) #bottom,body.dialing:not(.stand) #bottom *{opacity:0!important;pointer-events:none!important}body.dialing #hint{opacity:0!important}
+body.dialing:not(.stand) #exag{visibility:hidden}
+/* above the hologram's own bar */
+body.holo #sunP{bottom:calc(var(--sb) + 92px)}
+/* sideways phone: one flat row */
+body.compact.short:not(.stand) #sunP{width:min(620px,calc(100vw - var(--sl) - var(--sr) - 132px));grid-template-columns:auto minmax(120px,1fr) auto;padding:7px 9px;bottom:calc(var(--sb) + 8px)}
+body.compact.short:not(.stand) #sdA{grid-column:2;grid-row:1;height:64px}body.compact.short:not(.stand) .sdt{width:104px}body.compact.short:not(.stand) .sdt b{font-size:18px}
+body.compact.short:not(.stand) .sdb{gap:4px}body.compact.short:not(.stand) #sdPlay span{display:none}body.compact.short:not(.stand) .sdb button{padding:0 9px}
+body.compact.short.holo:not(.stand) #sunP{bottom:calc(var(--sb) + 84px)}
+/* half-open phone: the dial takes the place of the places on the lower half; the large clock follows it */
+body.stand #sunP{left:auto;right:var(--sr);transform:none;width:min(58vw,520px);bottom:calc(var(--sb) + 12px)}body.stand.dialing #standR{visibility:hidden}
+@media (horizontal-viewport-segments:2){#sunP{left:calc(env(viewport-segment-left 1 0) + (env(viewport-segment-width 1 0) / 2));width:min(520px,calc(env(viewport-segment-width 1 0) - 20px))}}
+@media (max-width:360px){.sdb{gap:4px}.sdb button{padding:0 9px}#sdPlay span{display:none}}
+@media (prefers-reduced-motion:reduce){#sunP{transition:none}}
+/* postcard */
+#postS{bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.96);width:max-content;max-width:calc(100vw - 28px);max-height:calc(100% - var(--st) - var(--sb) - 24px);overflow:auto;padding:16px;z-index:6}
+#postS.on{transform:translate(-50%,-50%) scale(1)}#postS.gl::before,#postS.gl::after{display:none}
+#postS h3{margin:0 0 10px;padding-right:44px}#postS .pw img{display:block;width:auto;height:auto;max-width:min(560px,calc(100vw - 60px));max-height:calc(100dvh - var(--st) - var(--sb) - 200px);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#postS .srow{margin-top:14px}#postS a.pl{display:inline-flex;align-items:center;text-decoration:none}#postS .pl[hidden]{display:none}#postS .note{margin:8px 0 0;font-size:12.5px;color:var(--dim)}#postS .note:empty{display:none}
+@media (max-height:430px) and (orientation:landscape){#postS{display:grid;grid-template-columns:auto auto;gap:0 16px;align-items:center;padding:12px 14px}#postS.sheet h3{grid-column:2;margin:0;align-self:end;font-size:24px}#postS .pw{grid-column:1;grid-row:1/4}#postS .pw img{max-width:52vw;max-height:calc(100dvh - 52px)}#postS .srow{grid-column:2;flex-direction:column;align-items:stretch}#postS .note{grid-column:2}}
 .sr-only{position:fixed;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>
 </head>
@@ -528,7 +561,7 @@ body.folded #jourS.on{transform:none}
   <button id="hunt" class="gl" hidden aria-label="Field journal: creatures recorded"><span aria-hidden="true">✦</span><b>0</b><em>/ 100 recorded</em></button>
  </div>
  <div class="tools gl" role="toolbar" aria-label="Tools" aria-orientation="vertical">
-  <button class="ib gl" id="tod" data-t="live" aria-label="Lighting">
+  <button class="ib gl" id="tod" data-t="live" aria-label="Light: live. Sun dial" aria-expanded="false" aria-controls="sunP">
    <svg class="s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
    <svg class="h" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 5v2.5M4.6 9.6l1.7 1.3M19.4 9.6l-1.7 1.3M8 21h8"/></svg>
    <svg class="m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>
@@ -552,6 +585,11 @@ body.folded #jourS.on{transform:none}
  <nav id="dest" class="gl" aria-label="Destinations"></nav>
  </div>
 </div>
+<section id="sunP" class="gl" aria-label="Sun dial" aria-hidden="true">
+ <div class="sdt"><b id="sdT"></b><small id="sdE"></small></div>
+ <div class="sdb"><button id="sdPlay" type="button" aria-label="Play 24 hours"><svg class="pl" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/></svg><svg class="pa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg><span>24 h</span></button><button id="sdLive" type="button" aria-pressed="true">Live</button><button id="sdPic" type="button" aria-label="Make a postcard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12.5 8.5v7M6 10h3.5M6 13h3.5"/><rect x="15.5" y="8" width="3" height="3.6" rx=".5"/></svg></button><button id="sdX" type="button" aria-label="Close the sun dial">×</button></div>
+ <div id="sdA" role="slider" tabindex="0" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="0"><svg aria-hidden="true"></svg></div>
+</section>
 <div id="parrow" aria-hidden="true"><svg viewBox="0 0 44 60"><path d="M22 4v44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M8 38l14 16 14-16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 <div id="card" class="gl" role="dialog" aria-live="polite" aria-labelledby="cn"><i class="grab"></i><button class="x" id="x" aria-label="Close">×</button><figure id="cph"><img id="cimg" alt="" decoding="async"><figcaption id="ccr"></figcaption></figure><div id="c3d" hidden><canvas tabindex="0" aria-label="Live 3D figure of the creature. Drag, or use the left and right arrow keys, to turn it"></canvas><span>Live figure · drag to turn</span></div><div class="cbd"><p class="jno" id="cjn" hidden></p><h3 id="cn"></h3><p class="k" id="ck"></p><div id="jent" hidden></div><p id="cw"></p><div id="cfk"><h4>Key facts</h4><p id="cd"></p></div><p class="src" id="csrc"></p><button class="pbtn" id="cgo" hidden></button></div></div>
 <div id="infoS" class="sheet gl" role="dialog" aria-modal="true" aria-label="About the data"><button class="x" id="ix" aria-label="Close">×</button>
@@ -575,7 +613,7 @@ body.folded #jourS.on{transform:none}
   <button class="tile" data-k="iris"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M12 5L5 3.5v17L12 19M12 5l7-1.5v17L12 19" opacity=".75"/><circle cx="12" cy="12" r="2.3"/></svg><b>Unfold reveal</b><small></small></button>
  </div>
  <p class="note" id="setN"></p>
- <div class="srow"><button class="pl" id="setShare">Share place</button><button class="pl" id="setOffline" hidden>Save all maps offline (75 MB)</button><button class="pl" id="setInstall" hidden>Install app</button><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
+ <div class="srow"><button class="pl" id="setShare">Share place</button><button class="pl" id="setPic">Make a postcard</button><button class="pl" id="setOffline" hidden>Save all maps offline (75 MB)</button><button class="pl" id="setInstall" hidden>Install app</button><button class="pl" id="setAbout">About and sources</button><button class="pl" id="setHelp">How to use</button></div>
  <p class="note" id="setOffN" hidden></p>
  <p class="note" id="setVer"></p>
 </div>
@@ -585,6 +623,10 @@ body.folded #jourS.on{transform:none}
  <div class="jtabs" id="jourTabs" role="group" aria-label="Filter creatures by region"></div>
  <div class="jgrid" id="jourGrid"></div>
  <div class="jfoot"><span id="jourHint">Tap an entry to visit its home, then tap the creature on the map to record it.</span><button type="button" id="jourGoFan">Explore Fantasy</button></div>
+</div>
+<div id="postS" class="sheet gl" role="dialog" aria-modal="true" aria-labelledby="postH"><button class="x" id="postX" aria-label="Close">×</button>
+ <h3 id="postH">Postcard</h3><div class="pw"><img id="postI" alt=""></div>
+ <div class="srow"><button class="pl" id="postShare" hidden>Share</button><a class="pl" id="postSave" download>Save picture</a></div><p class="note" id="postN" role="status"></p>
 </div>
 <div id="iris" aria-hidden="true"><figure><img alt=""></figure><div class="it"><p class="eb"></p><h2></h2></div></div>
 <div id="toast" class="gl" role="status"></div>
@@ -602,7 +644,7 @@ body.folded #jourS.on{transform:none}
 </div></div>
 
 <script>
-window.ATLAS={key:'atlas',build:'r3.6',start:'sey',wall:0xece6da,
+window.ATLAS={key:'atlas',build:'r4',start:'sey',wall:0xece6da,
 groups:[{id:'sey',name:'Seychelles',views:['sey','mahe','victoria','praslin','ladigue']},{id:'cape',name:'Cape Town & Winelands',views:['capetown','city','capepoint','boulders','constantia','winelands','stellenbosch','franschhoek']},{id:'dxb',name:'Dubai',views:['dxb','downtown','marina','creek']},{id:'abu',name:'Abu Dhabi',views:['abu','corniche','saadiyat','yas','mosque']}],
 countries:[{id:'sc',name:'Seychelles',cities:[{name:'Seychelles',ov:'sey',views:['mahe','victoria','praslin','ladigue']}]},
  {id:'za',name:'South Africa',cities:[{name:'Cape Town',ov:'capetown',views:['city','capepoint','boulders','constantia']},{name:'Cape Winelands',ov:'winelands',views:['stellenbosch','franschhoek']}]},
@@ -743,23 +785,25 @@ desc:{
 }};
 {const h=location.hash.slice(1);let sv='';try{sv=localStorage.getItem(window.ATLAS.key+'-place')||''}catch(e){}const pick=[h,sv].find(x=>x&&window.ATLAS.views.some(v=>v.id==x));if(pick)window.ATLAS.start=pick}
 </script>
-<script src="lib/three.min.js?v=r3.6"></script>
-<script src="lib/BufferGeometryUtils.js?v=r3.6"></script>
-<script src="lib/CopyShader.js?v=r3.6"></script>
-<script src="lib/LuminosityHighPassShader.js?v=r3.6"></script>
-<script src="lib/EffectComposer.js?v=r3.6"></script>
-<script src="lib/RenderPass.js?v=r3.6"></script>
-<script src="lib/ShaderPass.js?v=r3.6"></script>
-<script src="lib/UnrealBloomPass.js?v=r3.6"></script>
-<script src="face.js?v=r3.6"></script><script src="info.js?v=r3.6"></script>
+<script src="lib/three.min.js?v=r4"></script>
+<script src="lib/BufferGeometryUtils.js?v=r4"></script>
+<script src="lib/CopyShader.js?v=r4"></script>
+<script src="lib/LuminosityHighPassShader.js?v=r4"></script>
+<script src="lib/EffectComposer.js?v=r4"></script>
+<script src="lib/RenderPass.js?v=r4"></script>
+<script src="lib/ShaderPass.js?v=r4"></script>
+<script src="lib/UnrealBloomPass.js?v=r4"></script>
+<script src="face.js?v=r4"></script><script src="info.js?v=r4"></script>
 <script>ATLAS.info=window.ATLAS_INFO||{};</script>
 <script>/* ground-level photos from Wikimedia Commons for sites the Wikipedia extracts had none for; each shows its photographer and licence */
 (()=>{const R={"Anse Lazio": {"p": "photos/anse-lazio.jpg", "c": "Bjørn Christian Tørrissen", "l": "CC BY-SA 4.0"}, "Côte d'Or": {"p": "photos/cote-d-or.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Curieuse Island": {"p": "photos/curieuse-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Grand Anse": {"p": "photos/grand-anse.jpg", "c": "Sunshine lady", "l": "CC BY 3.0"}, "Baie Ste Anne": {"p": "photos/baie-ste-anne.jpg", "c": "Radosław Botev", "l": "CC BY 3.0 pl"}, "Beau Vallon": {"p": "photos/beau-vallon.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Anse Major": {"p": "photos/anse-major.jpg", "c": "Marion Schneider & Christoph Aistleitner", "l": "Public domain"}, "Port Launay": {"p": "photos/port-launay.jpg", "c": "So Seychelles", "l": "CC BY 2.0"}, "Eden Island": {"p": "photos/eden-island.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Royale": {"p": "photos/anse-royale.jpg", "c": "NorbertNagel", "l": "CC BY-SA 4.0"}, "Anse Intendance": {"p": "photos/anse-intendance.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Sauzier Waterfall": {"p": "photos/sauzier-waterfall.jpg", "c": "Andi258014A", "l": "CC BY-SA 4.0"}, "Sainte Anne Marine Park": {"p": "photos/sainte-anne-marine-park.jpg", "c": "Photography by Dino Sassi - Marcel Fayon, Photo Eden LTD", "l": "Public domain"}, "Mission Ruins": {"p": "photos/mission-ruins.jpg", "c": "Radosław Botev", "l": "Attribution"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Dubai Marina": {"p": "photos/dubai-marina.jpg", "c": "Norlando Pobre", "l": "CC BY 2.0"}, "Dubai Creek": {"p": "photos/dubai-creek.jpg", "c": "CT Cooper", "l": "Public domain"}, "The Dubai Mall": {"p": "photos/the-dubai-mall.jpg", "c": "Marek Ślusarczyk (Tupungato) Photo portfolio", "l": "CC BY 3.0"}, "Jumeirah Beach Residence": {"p": "photos/jumeirah-beach-residence.jpg", "c": "Milkwalkie", "l": "CC BY-SA 4.0"}, "Al Fahidi": {"p": "photos/al-fahidi.jpg", "c": "Delta.jpg", "l": "CC BY-SA 4.0"}, "Dubai Museum": {"p": "photos/dubai-museum.jpg", "c": "Jasonbalaba", "l": "CC BY-SA 4.0"}, "Gold Souk": {"p": "photos/gold-souk.jpg", "c": "HighKing", "l": "Public domain"}, "Deira Clocktower": {"p": "photos/deira-clocktower.jpg", "c": "Iwona Rege", "l": "CC BY-SA 4.0"}, "Emirates Palace": {"p": "photos/emirates-palace.jpg", "c": "Guilhem Vellut from Annecy, France", "l": "CC BY 2.0"}, "Corniche": {"p": "photos/corniche.jpg", "c": "Aravind Sivaraj", "l": "CC BY-SA 3.0"}, "Saadiyat Beach": {"p": "photos/saadiyat-beach.jpg", "c": "Adman Payne", "l": "CC BY-SA 4.0"}, "Yas Waterworld": {"p": "photos/yas-waterworld.jpg", "c": "LittleOneM", "l": "CC BY-SA 4.0"}, "Wahat Al Karama": {"p": "photos/wahat-al-karama.jpg", "c": "Rifat Yakan", "l": "CC BY-SA 4.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();
 (()=>{const R={"Sheikh Zayed Grand Mosque": {"p": "photos/sheikh-zayed-grand-mosque.jpg", "c": "Nord794ub", "l": "CC BY-SA 4.0"}, "Louvre Abu Dhabi": {"p": "photos/louvre-abu-dhabi.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Ferrari World": {"p": "photos/ferrari-world.jpg", "c": "Jazon88", "l": "CC BY-SA 3.0"}, "Etihad Towers": {"p": "photos/etihad-towers.jpg", "c": "Shaibalahmar", "l": "CC BY-SA 2.0"}, "Al Maryah Island": {"p": "photos/al-maryah-island.jpg", "c": "MAVARIZ", "l": "CC BY-SA 4.0"}, "Qasr Al Watan": {"p": "photos/qasr-al-watan.jpg", "c": "Renek78", "l": "CC BY-SA 4.0"}, "Qasr Al Hosn": {"p": "photos/qasr-al-hosn.jpg", "c": "Peturrunar", "l": "CC BY-SA 4.0"}, "ADNOC Headquarters": {"p": "photos/adnoc-headquarters.jpg", "c": "ZoschH", "l": "CC BY-SA 4.0"}, "Dubai Opera": {"p": "photos/dubai-opera.jpg", "c": "Greger Ravik", "l": "CC BY-SA 3.0"}, "Cayan Tower": {"p": "photos/cayan-tower.jpg", "c": "Guilhem Vellut, cropped by Kestreltail", "l": "CC BY 2.0"}, "Princess Tower": {"p": "photos/princess-tower.jpg", "c": "Saaremees", "l": "CC BY-SA 4.0"}, "Anse Georgette": {"p": "photos/anse-georgette.jpg", "c": "dronepicr", "l": "CC BY 2.0"}, "Fond Ferdinand": {"p": "photos/fond-ferdinand.jpg", "c": "Seychelles Nation", "l": "CC BY 4.0"}, "Zayed National Museum": {"p": "photos/zayed-national-museum.jpg", "c": "Blahajsdm2025", "l": "CC0"}, "Guggenheim Abu Dhabi": {"p": "photos/guggenheim-abu-dhabi.jpg", "c": "Alberto-g-rovi", "l": "CC BY-SA 3.0", "cap": "Architect’s model: no free photo of the finished museum is published yet · Photo: Alberto-g-rovi · CC BY-SA 3.0 · Wikimedia Commons"}, "Abrahamic Family House": {"p": "photos/abrahamic-family-house.jpg", "c": "Boubloub", "l": "CC BY-SA 4.0"}, "Yas Marina Circuit": {"p": "photos/yas-marina-circuit.jpg", "c": "Rob Alter", "l": "CC BY 2.0"}, "W Abu Dhabi – Yas Island": {"p": "photos/w-abu-dhabi-yas-island.jpg", "c": "Nick Webb", "l": "CC BY 2.0"}, "Warner Bros. World": {"p": "photos/warner-bros-world.jpg", "c": "Dasomm", "l": "CC0"}, "SeaWorld Abu Dhabi": {"p": "photos/seaworld-abu-dhabi.jpg", "c": "Lintophilip", "l": "CC BY-SA 4.0"}, "Robben Island": {"p": "photos/robben-island.jpg", "c": "Moheen Reeyad", "l": "CC BY-SA 4.0"}, "False Bay": {"p": "photos/false-bay.jpg", "c": "Noserider", "l": "CC BY 3.0"}};for(const k in R)ATLAS.info[k]=Object.assign({},ATLAS.info[k],R[k])})();</script>
-<script src="fantasy.js?v=r3.6"></script>
-<script src="holo.js?v=r3.6"></script>
-<script src="engine.js?v=r3.6"></script>
+<script src="fantasy.js?v=r4"></script>
+<script src="sun.js?v=r4"></script>
+<script src="dial.js?v=r4"></script>
+<script src="holo.js?v=r4"></script>
+<script src="engine.js?v=r4"></script>
 <script>
 /* Liquid Glass: a light that follows tilt (or the finger), and glass pills that spring to the selected option */
 (()=>{const r=document.documentElement.style;let tx=25,ty=0,cx=25,cy=0,raf=0;
@@ -807,15 +851,15 @@ desc:{
  const K='atlas-set',D={rest:1,wake:0,clear:0,clock:1,stand:'auto',iris:1};let S={...D};
  try{Object.assign(S,JSON.parse(localStorage.getItem(K)||'{}'))}catch(e){}
  const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
- const setS=$('#setS'),inf=$('#infoS'),jour=$('#jourS'),dim=$('#dim'),hp=()=>$('#holoP'),note=$('#setN');
+ const setS=$('#setS'),inf=$('#infoS'),jour=$('#jourS'),pst=$('#postS'),dim=$('#dim'),hp=()=>$('#holoP'),note=$('#setN');
  const say=t=>{note.textContent=t||''};
  /* which place is showing */
  const curId=()=>{const b=$('#places [aria-current=true]');return b&&b.dataset.k};
  const view=id=>A.views.find(v=>v.id==id)||{};
  const grpOf=id=>{for(const c of A.countries||[])for(const t of c.cities)if(t.ov==id||t.views.includes(id))return{name:t.name==c.name?c.name:t.name+' · '+c.name};return A.groups.find(g=>g.views.includes(id))||{}};
  /* ---- dim behind panels ---- */
- const sync=()=>{const h=hp();B.classList.toggle('dimmed',!!(h&&h.classList.contains('on'))||inf.classList.contains('on')||setS.classList.contains('on')||!!(jour&&jour.classList.contains('on')))};
- const mo=new MutationObserver(sync);[inf,setS,jour].filter(Boolean).forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['class']}));
+ const sync=()=>{const h=hp();B.classList.toggle('dimmed',!!(h&&h.classList.contains('on'))||inf.classList.contains('on')||setS.classList.contains('on')||!!(jour&&jour.classList.contains('on'))||pst.classList.contains('on'))};
+ const mo=new MutationObserver(sync);[inf,setS,jour,pst].filter(Boolean).forEach(e=>mo.observe(e,{attributes:true,attributeFilter:['class']}));
  const hook=()=>{const h=hp();if(h)mo.observe(h,{attributes:true,attributeFilter:['class']});else setTimeout(hook,300)};hook();
  let lastFocus=null;
  const focusables=el=>[...el.querySelectorAll('button:not([disabled]):not([hidden]),a[href],input:not([disabled]),select:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(n=>n.offsetParent!==null);
@@ -824,7 +868,7 @@ desc:{
  const closeSet=()=>{if(setS.classList.contains('on')){setS.classList.remove('on');restoreFocus()}};
  const closeJour=()=>{if(jour&&jour.classList.contains('on')){jour.classList.remove('on');restoreFocus()}};
  window._openDlg=openDlg;window._restoreFocus=restoreFocus;window._closeSet=closeSet;window._closeJour=closeJour;
- dim.addEventListener('click',()=>{const h=hp();if(h&&h.classList.contains('on')){const x=h.querySelector('.x');if(x)x.click()}if(inf.classList.contains('on'))$('#ix').click();closeSet();closeJour()});
+ dim.addEventListener('click',()=>{const h=hp();if(h&&h.classList.contains('on')){const x=h.querySelector('.x');if(x)x.click()}if(inf.classList.contains('on'))$('#ix').click();closeSet();closeJour();window.SUNDIAL&&SUNDIAL.closePost()});
  /* swipe-down to dismiss mobile bottom sheets (#card and #jourS) */
  const bindSwipe=(el,onClose)=>{if(!el)return;let sy=0,dy=0,on=0;
   el.addEventListener('pointerdown',e=>{if(!B.classList.contains('folded')||B.classList.contains('short')||!el.classList.contains('on'))return;
@@ -838,7 +882,7 @@ desc:{
  bindSwipe(jour,closeJour);
  /* ---- settings sheet, Share & Install, modal focus trap ---- */
  addEventListener('keydown',e=>{if(e.key!='Tab')return;
-  const dlg=[hp(),setS,inf,jour,$('#coach')].find(d=>d&&d.classList.contains('on'));
+  const dlg=[hp(),setS,inf,jour,pst,$('#coach')].find(d=>d&&d.classList.contains('on'));
   if(!dlg)return;
   const fs=focusables(dlg);if(!fs.length)return;
   const first=fs[0],last=fs[fs.length-1];
@@ -898,7 +942,7 @@ desc:{
  /* never hide while the mouse rests on a control, or on one that the keyboard was last used to reach */
  let kb=false;addEventListener('keydown',()=>{kb=true},true);addEventListener('pointerdown',()=>{kb=false},true);addEventListener('pointermove',e=>{if(e.movementX||e.movementY)kb=false},{capture:true,passive:true});
  const CTL='#hud .tools,#style,#hunt,#bottom';const over=()=>{try{return !!document.querySelector(CTL.split(',').map(q=>q+':hover').join())&&matchMedia('(hover:hover)').matches||kb&&!!document.querySelector(CTL.split(',').map(q=>q+' :focus-visible').join()+',#hunt:focus-visible')}catch(e){return false}};
- let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on')||B.classList.contains('switching')||!$('#boot').classList.contains('gone')||over();
+ let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on,#sunP.on')||B.classList.contains('switching')||!$('#boot').classList.contains('gone')||over();
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
  let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});
  /* touch or mouse: go by the last one used, and by the device until then */
@@ -907,7 +951,7 @@ desc:{
  let ghost=0;addEventListener('click',e=>{if(ghost&&performance.now()-ghost<1200&&e.target.closest&&e.target.closest(CTL)){ghost=0;e.preventDefault();e.stopImmediatePropagation()}},true);
  function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle');t=setTimeout(()=>{if(tch&&B.classList.contains('idle'))B.classList.add('asleep')},1500)}
  /* a tap on a button must always do something: some phones drop the click after a touch when the page changes under the finger, so finish it here */
- const TAPS='#hud .tools .ib,#dest button,#places button,#style button,#hunt,#exag,#x,#cskip,#cnext,#setX,#ix,#jourX';let tg=null,pend=null;
+ const TAPS='#hud .tools .ib,#dest button,#places button,#style button,#hunt,#exag,#x,#cskip,#cnext,#setX,#ix,#jourX,#sunP button,#postX';let tg=null,pend=null;
  addEventListener('pointerdown',e=>{tg=null;if(e.pointerType=='mouse')return;const b=e.target.closest&&e.target.closest(TAPS);if(b)tg={b,x:e.clientX,y:e.clientY}},{capture:true,passive:true});
  addEventListener('pointercancel',()=>{tg=null},{capture:true,passive:true});
  addEventListener('pointerup',e=>{if(!tg||e.pointerType=='mouse')return;const g=tg;tg=null;if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>14)return;if(pend)clearTimeout(pend.t);pend={b:g.b,t:setTimeout(()=>{const b=pend&&pend.b;pend=null;if(b&&b.isConnected&&!b.disabled){b._fb=performance.now();b.click()}},420)}},{capture:true,passive:true});
@@ -919,10 +963,10 @@ desc:{
  addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='mouse'&&(e.movementX||e.movementY||B.classList.contains('idle')))wake()},{capture:true,passive:true});
  /* ---- the place's local time ---- */
  const lt=$('#lt'),sc=$('#standC');let ltB=null;
- function tick(){const id=curId();if(!id)return;const v=view(id);let tm='',dt='';
-  try{tm=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZone:v.tz});dt=new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long',timeZone:v.tz})}catch(e){}
-  lt.hidden=!S.clock||!tm;if(tm){if(!ltB){lt.textContent='Local time ';ltB=document.createElement('b');lt.appendChild(ltB)}ltB.textContent=tm}
-  sc.querySelector('.eb').textContent='Local time · '+(grpOf(id).name||'');sc.querySelector('.tm').textContent=tm;sc.querySelector('.pl2').textContent=(v.name||'')+(dt?' · '+dt:'')}
+ function tick(){const id=curId();if(!id)return;const v=view(id);let tm='',dt='';const ti=A.dialled&&A.dialled()?'Sun dial':'Local time';
+  try{const n=new Date(A.now?A.now():Date.now());tm=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',timeZone:v.tz});dt=n.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long',timeZone:v.tz})}catch(e){}
+  lt.hidden=!S.clock||!tm;if(tm){if(!ltB){lt.textContent=' ';ltB=document.createElement('b');lt.appendChild(ltB)}lt.firstChild.data=ti+' ';ltB.textContent=tm}
+  sc.querySelector('.eb').textContent=ti+' · '+(grpOf(id).name||'');sc.querySelector('.tm').textContent=tm;sc.querySelector('.pl2').textContent=(v.name||'')+(dt?' · '+dt:'')}
  setInterval(tick,15000);new MutationObserver(()=>tick()).observe($('#places'),{subtree:true,childList:true,attributes:true,attributeFilter:['aria-current']});
  /* ---- keep the screen on (asked for while the app is open; always while the hologram runs) ---- */
  let wl=null;async function lock(){const want=(S.wake||B.classList.contains('holo'))&&document.visibilityState=='visible';
