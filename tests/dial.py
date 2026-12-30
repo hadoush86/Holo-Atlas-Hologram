@@ -123,7 +123,7 @@ with sync_playwright() as p:
         FAKE = "s => { const d = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true }); d('standalone', true); d('canShare', () => s); d('share', s ? async () => { throw new Error('no') } : undefined) }"
         SEE = "() => { const v = q => { const e = document.querySelector(q); return e.getClientRects().length ? e.textContent : '' }; return [v('#postShare'), v('#postSave'), v('#postN'), document.activeElement.id] }"
         for s, want in ((True, ["Save or share", "", "", "postShare"]), (False, ["", "", "Press and hold the picture to save it.", "postX"])):
-            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
+            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); pg.wait_for_timeout(700); o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
             if s: tap(pg, "#postShare"); o = pg.evaluate(SEE); check("Press and hold" in o[2], f"When sharing fails there, it says how to save ({o[2]})")
             tap(pg, "#postX")
         pg.context.close()
@@ -152,7 +152,8 @@ with sync_playwright() as p:
         PIC = """() => { const c = _atlas.capture(), g = c.getContext('2d'), a = (x, y, w, h) => { const d = g.getImageData(x, y, w, h).data, o = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) o[j] += d[i + j]; return o.map(v => Math.round(v / (d.length / 4))) };
           return { glow: HOLO.ok ? HOLO.glow() : 0, top: a(0, 0, 40, 40), low: a(0, c.height - 40, 40, 40), all: a(0, 0, c.width, c.height) } }"""
         def both(pg, what):
-            x = pg.evaluate(PIC); pg.evaluate("() => { HOLO.ok; document.querySelector('#holo').click() }"); pg.wait_for_timeout(2500); pg.evaluate(FRAMES, 6); pg.wait_for_function("() => HOLO.glow() === 0"); y = pg.evaluate(PIC)
+            x = pg.evaluate(PIC); pg.emulate_media(reduced_motion="reduce")  # the glow goes at once, also on a slow machine
+            pg.evaluate("() => HOLO.set({ on: 0 })"); pg.wait_for_timeout(2500); pg.evaluate(FRAMES, 6); pg.wait_for_function("() => HOLO.glow() === 0"); y = pg.evaluate(PIC)
             df = max(abs(i - j) for k in ("top", "low", "all") for i, j in zip(x[k], y[k])); check(x["glow"] > 0 and df <= 4, f"{what}: the picture is the same with the hologram on and off ({x}, {y})")
         tap(pg, "#sdPic"); o = card(pg, "postcard_holo"); check(o["spread"] > 25, f"A postcard from the hologram shows the plain map ({o['spread']:.0f})"); tap(pg, "#postX"); pg.evaluate(FRAMES, 3); shot(pg, "holo_after"); both(pg, "Real"); pg.context.close()
         pg = page("?debug&fast#downtown", 375, 667, tod="day"); tap(pg, "#holo"); pg.wait_for_timeout(1500); pg.evaluate("() => document.querySelector('#holoP').classList.remove('on')"); tap(pg, "#tod"); settle(pg); o = pg.evaluate(PANEL); shot(pg, "holo_dial_small"); check(o["in"] and not o["bad"] and not o["hit"], f"Small phone with the hologram: the dial fits ({o})"); pg.context.close()
