@@ -32,8 +32,10 @@ function sync(){if(!c)return;const p=c.place(),ms=c.now(),s=SUN.pos(ms,p.lat,p.l
  $('#sdT').textContent=t;$('#sdE').textContent=c.fanLive()?'Fantasy light. Drag to move the sun':w;arc.setAttribute('aria-valuenow',Math.floor(m));arc.setAttribute('aria-valuetext',t+', '+(c.fanLive()?'Fantasy light':w));
  live.setAttribute('aria-pressed',lv);const pl=c.playing();if(play.dataset.on!==String(+pl)){play.dataset.on=+pl;play.setAttribute('aria-label',pl?'Pause':'Play 24 hours')}}
 let bk='';function todBtn(p,ms,s,lv){const b=$('#tod'),t=lv?'live':s.el>8?'day':s.el>-5?'sunset':'night',l=lv?'Live':fmt(ms,p.tz),k=t+l+on;if(k===bk)return;bk=k;b.dataset.t=t;b.classList.toggle('dial',!lv);b.setAttribute('aria-expanded',on);b.setAttribute('aria-label',`Light: ${lv?'live':l}. Sun dial`);$('#todL').textContent=lv?'Live light':l}
-function open(){if(on||!c)return;on=true;back=document.activeElement;if(!back||back===B)back=$('#tod');P.classList.add('on');B.classList.add('dialing');P.removeAttribute('aria-hidden');key='';sync();arc.focus({preventScroll:true})}
-function close(){if(!on)return;on=false;c.play(false);c.save();const f=P.contains(document.activeElement);P.classList.remove('on');P.setAttribute('aria-hidden','true');B.classList.remove('dialing');if(f&&back&&back.isConnected)back.focus({preventScroll:true});sync()}
+function open(){if(on||!c)return;on=true;back=document.activeElement;if(!back||back===B)back=$('#tod');P.classList.add('on');B.classList.add('dialing');P.removeAttribute('aria-hidden');key='';sync();room();arc.focus({preventScroll:true})}
+function close(){if(!on)return;on=false;c.play(false);c.save();const f=P.contains(document.activeElement);P.classList.remove('on');P.setAttribute('aria-hidden','true');B.classList.remove('dialing');if(f&&back&&back.isConnected)back.focus({preventScroll:true});sync();room()}
+/* names keep clear of the open dial: now, and once it has finished sliding */
+function room(){if(!window._hud)return;_hud();setTimeout(_hud,450)}
 
 function init(x){c=x;
  $('#tod').addEventListener('click',e=>{on?close():open();c.ping(520)});
@@ -80,8 +82,8 @@ function stamp(g,x,y,w,h,p,ms){const s=SUN.pos(ms,p.lat,p.lon),l=c.fanLive()?SUN
  g.fillStyle=hex(l.g);g.globalAlpha=.82;g.fillRect(X,hz,ww,hh);g.globalAlpha=1;
  g.beginPath();g.arc(xx(ms),yy(s.el),9,0,7);g.fillStyle=s.el<-.833?'#aebcff':'#fff1c4';g.fill();g.restore();
  g.save();g.translate(x+w/2,y+h/2);g.rotate(.035);g.fillStyle='#22303a';g.textAlign='center';g.font='600 17px Inter,sans-serif';g.fillText(fmt(ms,p.tz),0,h/2-17);g.restore()}
-async function postcard(){if(!c||busy||post.classList.contains('on'))return;busy=true;try{await make()}catch(e){console.warn(e);c.toast('The postcard could not be made here')}finally{busy=false}}
-async function make(){let o;try{o=c.capture()}catch(e){console.warn(e)}if(!o){c.toast('The postcard could not be made here');return}
+async function postcard(){if(!c||busy||post.classList.contains('on'))return;busy=true;try{await make(document.activeElement)}catch(e){console.warn(e);c.toast('The postcard could not be made here')}finally{busy=false}}
+async function make(from){let o;try{o=c.capture()}catch(e){console.warn(e)}if(!o){c.toast('The postcard could not be made here');return}
  const p=c.place(),ms=c.now(),M=36,S=o.width,H=o.height,cap=172,k=document.createElement('canvas');k.width=S+2*M;k.height=H+M+cap;const g=k.getContext('2d');
  try{await Promise.all([document.fonts.load('500 60px "Cormorant Garamond"','Aé'),document.fonts.load('600 20px Inter','A1')])}catch(_){}
  g.fillStyle='#fbf8f1';g.fillRect(0,0,k.width,k.height);g.drawImage(o,M,M);o.width=o.height=0;/* give the memory back at once */
@@ -97,5 +99,5 @@ async function make(){let o;try{o=c.capture()}catch(e){console.warn(e)}if(!o){c.
  const hm=new Date(ms+SUN.offset(p.tz,ms)).toISOString().slice(11,16).replace(':','');file=new File([b],`holo-atlas-${p.id}-${hm}.jpg`,{type:'image/jpeg'});
  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);pic.src=url;pic.width=kw;pic.height=kh;pic.alt=`Postcard of ${p.name}, ${fmt(ms,p.tz)}, ${date}`;const a=$('#postSave');a.href=url;a.download=file.name;
  let sh=false;try{sh=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}const ap=app();$('#postShare').hidden=!sh;$('#postShare').textContent=ap?'Save or share':'Share';a.hidden=ap;say(ap&&!sh?HOLD:'');
- postBack=document.activeElement;if(P.contains(postBack))postBack=$('#tod');post.classList.add('on');setTimeout(()=>(sh?$('#postShare'):ap?$('#postX'):a).focus({preventScroll:true}),40);c.ping(760)}
+ postBack=from;if(P.contains(postBack))postBack=$('#tod');post.classList.add('on');const to=sh?$('#postShare'):ap?$('#postX'):a,go=n=>{if(!post.classList.contains('on'))return;to.focus({preventScroll:true});if(document.activeElement!==to&&n)setTimeout(go,80,n-1)};setTimeout(go,40,12);/* the sheet can take a moment to become visible on a busy phone */c.ping(760)}
 })();

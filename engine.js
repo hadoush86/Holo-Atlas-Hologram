@@ -473,11 +473,12 @@ function clock(){return todMode=='live'||!cur?Date.now():midnight()+todMin*6e4}
 A.now=clock;A.dialled=()=>todMode!='live';
 const sunDir=new V3(0,1,0),shDir=new V3();
 /* everything that is cheap enough for every frame: sun, sky light, water, lit windows and the sky behind the map */
+let moon=false;/* the light comes from the moon, not the sun */
 function setLight(){const [la,lo]=lonlat();
  if(todPre){const t=TODP[todPre];if(t<0){const d=SUN.day(midnight(),la,lo).set;todMin=d?(d-midnight())/6e4+t:1080}else todMin=t;todPre=''}
  const st=typeof style=='undefined'?0:style,fl=st==3&&todMode=='live',pos=fl?{el:30,az:la<0?-78:258}:SUN.pos(clock(),la,lo),p=fl?{...FANL}:SUN.light(pos.el,st==3);
  let e=pos.el,az=pos.az,si=p.si;
- if(p.si<=0&&e<-4){e=42;az=la<0?210:330;si=p.m}/* after dusk a soft moonlight from a fixed side; it starts at nothing, so the change of side can't be seen */
+ moon=p.si<=0&&e<-4;if(moon){e=42;az=la<0?210:330;si=p.m}/* after dusk a soft moonlight from a fixed side; it starts at nothing, so the change of side can't be seen */
  else e=Math.max(e,2.5);
  if(st==2){const k=1-p.n;si*=1+.22*k;p.hi*=1-.3*k;if(p.si>0)e=Math.min(e,32)}
  az*=PI/180;e*=PI/180;sunDir.set(Math.sin(az)*Math.cos(e),Math.sin(e),-Math.cos(az)*Math.cos(e));
@@ -500,7 +501,7 @@ function todStep(now,dt){if(todPlay&&P.mode=='live'){todMin=(todMin+dt*PLAY)%DAY
  if(todNew){todNew=false;if(cur){setLight();pendSh=pendSky=pendTx=true;window.SUNDIAL&&SUNDIAL.sync()}}
  const sh=now-shAt>=Math.max(95,dt*2500);
  if(pendSh&&sh){pendSh=false;if(sun.intensity>0&&shDir.distanceToSquared(sunDir)>2e-6)redrawSh(now)}
- else if(sh&&dt<.25&&deco.visible&&P.mode=='live'&&sun.intensity>0)redrawSh(now);/* Paper's drifting clouds and birds share the same limit */
+ else if(sh&&dt<.25&&deco.visible&&P.mode=='live'&&sun.intensity>0&&(!moon||now-shAt>=1000))redrawSh(now);/* Paper's drifting clouds and birds share the same limit; their faint moonlit shadows move once a second */
  if(pendSky&&now-skyAt>=Math.max(isMob?450:300,dt*8000)&&(!todPlay||skyCol!==skyKey()||skyDir.distanceToSquared(sunDir)>.011)){pendSky=false;skyAt=now;setSky()}
  if(pendTx&&now-txAt>=100){pendTx=false;txAt=now;window._display&&_display.tick()}}
 function setMin(m){todMode='dial';todPre='';todMin=m;todNew=true}
@@ -927,10 +928,10 @@ function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>inn
  const sz=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),up=PU.uPR.value,old=scene.background,bx=H.box&&H.box.visible;
  applyTod();/* the light, reflections and shadows of exactly this moment, not the last ones the dial had time for */
  const bg=H.on?old:scene.background,holoBack=window.HOLO&&HOLO.clean?HOLO.clean():null;
- let ok=false;try{if(H.box)H.box.visible=false;scene.background=bgFor(style);PU.uPR.value=w/innerWidth;renderer.setDrawingBufferSize(w,h,1);renderer.render(scene,k);o.getContext('2d').drawImage(renderer.domElement,0,0,w,h);ok=true}
+ let ok=false;try{if(H.box)H.box.visible=false;scene.background=bgFor(style);PU.uPR.value=w/innerWidth;renderer.setDrawingBufferSize(w,h,1);renderer.render(scene,k);o.getContext('2d').drawImage(renderer.domElement,0,0,w,h);ok=true}catch(e){console.warn(e);o.width=o.height=0}
  finally{if(holoBack)holoBack();if(H.box)H.box.visible=bx;scene.background=bg;PU.uPR.value=up;renderer.setDrawingBufferSize(sz.x,sz.y,pr);
   /* draw the screen again before it is shown, so nothing flickers */
-  if(comp){try{comp.render()}catch(_){}}else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam)}
+  try{if(comp)comp.render();else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam)}catch(_){}}
  return ok?o:null}
 if(window.SUNDIAL)SUNDIAL.init({now:clock,midnight,place:()=>{const v=V(cur||A.start||A.views[0].id),l=cur?lonlat():[v.lat,0];return{id:v.id,name:v.name,tz:v.tz,lat:l[0],lon:l[1]}},live:()=>todMode=='live',fanLive:()=>style==3&&todMode=='live',playing:()=>todPlay,
  set:setMin,fan:()=>style==3,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);if(!!on!==todPlay){todPlay=!!on;todNew=true}},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
@@ -1089,7 +1090,7 @@ function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.to
  if(B.classList.contains('stand')){Z.stand=true;const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
  hudT=-9;lblSig='';
  if(typeof fitNow=='function')fitNow()}
-window._zones=zones;
+window._zones=zones;window._hud=()=>{hudT=-9;lblSig=''};/* a panel came or went: the names find their room again */
 addEventListener('resize',()=>requestAnimationFrame(zones));
 function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o);requestAnimationFrame(zones);if(!cur){wasOpen=o;return}
  if(opened===null){opened=true;wasOpen=o;return}if(o===wasOpen)return;const grew=o&&wasOpen===false;wasOpen=o;
