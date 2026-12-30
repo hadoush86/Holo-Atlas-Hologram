@@ -828,6 +828,9 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 /* a tap on a pin's dot, or on a creature itself, opens it, not only a tap on its name */
 let pinXY=[];const pickAt=(x,y,R)=>{let b=null,bd=R*R;for(const l of pinXY){const d=(l.X-x)**2+(l.Y-y)**2;if(d<bd){bd=d;b=l}}return b};
 const up=e=>{const q=ptr.get(e.pointerId);if(e.type=='pointerup'&&q&&!q.m&&ptr.size===1&&!e.button&&Math.hypot(e.clientX-q.sx,e.clientY-q.sy)<7&&P.mode=='live'){const l=pickAt(e.clientX,e.clientY,e.pointerType=='mouse'?20:26);if(l&&l.i!==focused)focus(l.i)}ptr.delete(e.pointerId);if(ptr.size===1){const [p]=ptr.values();p.sx=p.x;p.sy=p.y;p.m=1}if(H.drag){H.drag=0;H.tx=H.ty=0}};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* a tap on a dot moves the map and opens the card at once, and some browsers then look again for what is under the finger: that late click must not open a neighbour's name or press a button on the card */
+let mapDn=0;addEventListener('pointerdown',e=>{mapDn=e.target===cv?performance.now():0},{capture:true,passive:true});
+addEventListener('click',e=>{if(mapDn&&e.detail&&performance.now()-mapDn<1500&&e.target.closest&&e.target.closest('#labels,#card')){mapDn=0;e.preventDefault();e.stopImmediatePropagation()}},true);
 cv.addEventListener('wheel',e=>{e.preventDefault();idle=0;seen('zoom');des.dist=clamp(des.dist*(1+e.deltaY*.0012),.018,18)},{passive:false});
 /* ---------- hologram: head-coupled off-axis view ---------- */
 const H={pop:1.45,z:1,on:0,x:0,y:0,tx:0,ty:0,hov:-99,tilt:-99,tx0:0,ty0:0,box:null};
@@ -1086,13 +1089,15 @@ function placeHint(taken,own,w){const b=hintB,el=$('#hint');if(!b)return;
  let x=clear(hintX)?hintX:null;for(let d=0;x===null&&d<w/2;d+=16)x=clear(d)?d:clear(-d)?-d:null;
  el.classList.toggle('wait',x===null);if(x!==null){hintX=x;if(hintS!==x){hintS=x;el.style.setProperty('--hx',x+'px')}}}
 let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
-function runWatchdog(now){if(safeMode||!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
- const wk=cur+'|'+style;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
+/* still black after the simpler mode: this browser can't draw the map, so say so instead of leaving names on black */
+function noDraw(on){const e=$('#nodraw');if(!e||e.hidden===!on)return;if(on)e.textContent='This browser isn’t drawing the 3D map. Open Holo Atlas in Safari'+(/iPad|iPhone|iPod/.test(navigator.userAgent)?'':' or Chrome')+'.';e.hidden=!on}
+function runWatchdog(now){if(!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
+ const wk=cur+'|'+style+'|'+safeMode;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
  try{const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;if(w<16||h<16)return;
-  const err0=gl.getError();if(err0===gl.INVALID_FRAMEBUFFER_OPERATION){enterSafeMode('fbo-error');return}
+  const err0=gl.getError();if(err0===gl.INVALID_FRAMEBUFFER_OPERATION&&!safeMode){enterSafeMode('fbo-error');return}
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
-  if(!lit)enterSafeMode('black-frame')}catch(_){}}
+  if(!lit&&!safeMode)enterSafeMode('black-frame');else noDraw(!lit)}catch(_){}}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(P.t>0?1.5:.05,rdt0),slowNow=rdt0>.3;/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it; the first frame, held up by loading, doesn't count */last=now;time+=dt;U.uTime.value=time;idle+=dt;
  sizeCheck();accT+=Math.min(slowPrev?2:.25,rdt0);slowPrev=slowNow;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
  if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0&&!slowNow)dirtyShadow();
@@ -1169,6 +1174,9 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
      if(l.e._x===undefined||Math.abs(l.X-l.e._x)>.35||Math.abs(l.Y-l.e._y)>.35){l.e._x=l.X;l.e._y=l.Y;l.e.style.transform=`translate3d(${l.X.toFixed(1)}px,${l.Y.toFixed(1)}px,0)`}
      const zi=Math.round((1-l.z)*1e5);if(l.e._z!==zi){l.e._z=zi;l.e.style.zIndex=zi}
      if(cl.contains('dn')!==dn)cl.toggle('dn',dn)}
+    const dot=!vis&&l.ok&&!area&&!l.e.classList.contains('cre');
+    if(dot&&(l.e._x===undefined||Math.abs(l.X-l.e._x)>.35||Math.abs(l.Y-l.e._y)>.35)){l.e._x=l.X;l.e._y=l.Y;l.e.style.transform=`translate3d(${l.X.toFixed(1)}px,${l.Y.toFixed(1)}px,0)`}
+    if(cl.contains('dot')!==dot)cl.toggle('dot',dot);
     if(cl.contains('hid')===vis)cl.toggle('hid',!vis)}
    placeHint(taken,hudR.length,w)}}
 }

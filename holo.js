@@ -311,10 +311,14 @@ function hingeLine(L){const show=!!(L&&!L.real);hl.hidden=!show;if(!show)return;
 const css=document.createElement('style');css.textContent=`
 #holoP{position:fixed;z-index:7;top:calc(var(--st) + 16px);right:calc(var(--sr) + 60px);width:min(360px,calc(100vw - var(--sr) - 72px));max-height:calc(100vh - var(--st) - 32px);overflow:auto;padding:16px 16px 14px;border-radius:28px;font-size:14px;opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1);-webkit-user-select:none;user-select:none}
 #holoP.on{opacity:1;transform:none;pointer-events:auto}
+/* while closed it must not catch taps: its rows switch taps back on for themselves, over the foot of Settings and the place photos */
+#holoP:not(.on){visibility:hidden;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1),visibility 0s .25s}
 /* the main buttons (Recenter, Turn off) come straight after the title, so they are never below the fold; the panel paints as one layer so scrolling leaves no ghost outline */
 #holoP{display:flex;flex-direction:column;contain:paint;isolation:isolate;will-change:transform,opacity;overscroll-behavior:contain}#holoP>*{order:2;flex:none}#holoP>.eb.top,#holoP>h3{order:0}#holoP>.btns{order:1;margin:8px 0 2px}
 @media (orientation:portrait) and (max-width:600px){html body #holoP{max-height:min(64vh,560px)}}
 #holoP.gl{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07)),rgba(8,14,22,.62);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8)}
+/* the panel scrolls, and its light and rim would scroll along as a pale patch over the settings */
+#holoP.gl::before,#holoP.gl::after{display:none}
 #holoP h3{font:500 27px/1.05 var(--serif,Georgia,serif);margin:0 40px 2px 0;color:#f1fbff;letter-spacing:.004em}
 #holoP .eb{margin:10px 0 7px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(200,232,242,.62)}
 #holoP .eb.top{margin:0 0 2px;color:#7fe9ff}
@@ -374,7 +378,11 @@ body.holoP-on #holoBar{opacity:0;pointer-events:none}
 #holoBar .hb-off{color:#ffb4b4}
 @media (max-width:400px){#holoBar button{padding:0 10px;font-size:12px}#holoBar .hb-ic{width:36px}}
 #holoDg{position:fixed;left:calc(env(safe-area-inset-left,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:60;display:none;max-width:min(94vw,520px);opacity:.92;background:rgba(0,0,0,.78);color:#bff;border:1px solid rgba(127,233,255,.4);border-radius:10px;padding:6px 8px;font:11px/1.35 ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
-#holoDg.on{display:block}@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
+#holoDg.on{display:block}
+/* the check panel never covers an open panel, and on a phone it stands above the row of places */
+body:has(.sheet.on) #holoDg,body:has(#holoP.on) #holoDg{display:none}
+body.compact #holoDg{bottom:calc(var(--bh,110px) + var(--sb) + 14px);max-width:min(calc(100vw - 80px),520px)}
+@media (min-width:700px){#holoDg{max-width:min(44vw,440px)}}#holoDg .hd{display:flex;gap:8px;align-items:center;margin-bottom:3px}#holoDg .hd b{flex:1}#holoDg button{background:rgba(127,233,255,.18);color:#fff;border:0;border-radius:6px;padding:4px 10px;font:inherit;min-height:28px}#holoDg pre{margin:0;white-space:pre-wrap;word-break:break-word}
 `;document.head.appendChild(css);
 const fxEl=document.createElement('div');fxEl.id='holoFx';fxEl.setAttribute('aria-hidden','true');document.body.appendChild(fxEl);
 const HB=document.createElement('div');HB.id='holoBar';HB.setAttribute('role','toolbar');HB.setAttribute('aria-label','Hologram controls');
@@ -509,7 +517,7 @@ let dfps=0,dfn=0,dft=performance.now(),dfRaf=0;
 function fl(){if(!dgOn){dfRaf=0;return}dfRaf=requestAnimationFrame(fl);if(document.hidden)return;dfn++;const n=performance.now();if(n-dft>1000){dfps=dfn*1000/(n-dft);dfn=0;dft=n}}
 function dgShow(on){dgOn=on;put('dg',on?1:0);DG.classList.toggle('on',on);if(dgc)dgc.checked=on;if(on){dpre.textContent=dgText();if(!dfRaf){dfn=0;dft=performance.now();dfRaf=requestAnimationFrame(fl)}}else if(dfRaf){cancelAnimationFrame(dfRaf);dfRaf=0}}
 setInterval(()=>{if(dgOn&&!document.hidden)dpre.textContent=dgText()},300);
-dgc.onchange=()=>dgShow(dgc.checked);
+dgc.onchange=()=>{dgShow(dgc.checked);if(dgc.checked)c.toast('The check panel shows once this is closed',2600)};
 DG.querySelector('.cx').onclick=()=>dgShow(false);
 DG.querySelector('.cp').onclick=()=>{const t=dgText(),done=()=>c.toast('Check panel copied');
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{sel()});else sel();

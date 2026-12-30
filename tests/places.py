@@ -135,6 +135,9 @@ def main():
         # Anse Source d'Argent is on the south-west coast: nearer the viewer than La Passe now that the view opens from there
         # creatures: names showing, and tapping one records it
         pg.evaluate("() => document.querySelector('#style [data-s=\"3\"]').click()"); pg.wait_for_timeout(1500); wait_live(pg, "ladigue"); pg.wait_for_timeout(1500)
+        # on a slow machine the names can still be fading in: wait for the first one, and fail below if none comes
+        try: pg.wait_for_function("() => [...document.querySelectorAll('#labels .cre:not(.hid)')].some(e => +getComputedStyle(e).opacity > .5)", timeout=30000)
+        except Exception: pass
         c = pg.evaluate("""() => { const v = [...document.querySelectorAll('#labels .cre:not(.hid) button')].filter(b => +getComputedStyle(b.parentNode).opacity > .5); const all = document.querySelectorAll('#labels .cre').length;
           if (v[0]) v[0].click(); return { all, shown: v.length, found: document.querySelector('#hunt b').textContent } }""")
         check(c["shown"] >= 1 and c["found"] == "1", f"Creature names show and tapping one records it ({c})")
