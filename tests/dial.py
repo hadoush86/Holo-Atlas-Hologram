@@ -30,7 +30,7 @@ def shot(pg, name):
 # what lies under the middle of every button of the panel, whether it is on screen, and what it covers
 PANEL = """() => { const P = document.querySelector('#sunP'), r = P.getBoundingClientRect(), bad = [];
   for (const e of P.querySelectorAll('button, #sdA')) { const q = e.getBoundingClientRect(), h = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); if (!h || !(h === e || e.contains(h))) bad.push(e.id + ' under ' + (h && (h.id || h.className || h.tagName))); if (q.width < 40 || q.height < 40) bad.push(e.id + ' small') }
-  const hit = []; for (const e of document.querySelectorAll('#hud .tools .ib, #holoBar.on button, #title')) { const q = e.getBoundingClientRect(), s = getComputedStyle(e); if (q.width && s.visibility != 'hidden' && +s.opacity > .1 && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) hit.push(e.id || e.className) }
+  const hit = []; for (const e of document.querySelectorAll('#hud .tools .ib, #holoBar.on button, #standC .tm, #standC .pl2')) { const q = e.getBoundingClientRect(), s = getComputedStyle(e); if (q.width && s.visibility != 'hidden' && +s.opacity > .1 && q.x < r.right && q.right > r.x && q.y < r.bottom && q.bottom > r.y) hit.push(e.id || e.className) }
   return { bad, hit, in: r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, r: [r.x, r.y, r.width, r.height].map(Math.round) } }"""
 
 with sync_playwright() as p:
@@ -94,7 +94,12 @@ with sync_playwright() as p:
         pg.reload(wait_until="domcontentloaded"); pg.wait_for_function("() => window._atlas && _atlas.ready()"); c = ck(pg); check(c["mode"] == "dial" and abs(c["min"] - 670) < 2, f"The chosen time is still there after a reload ({c['min']})")
         pg.evaluate("() => _atlas.go('city')"); pg.wait_for_function("() => _atlas.ready() && location.hash === '#city'"); settle(pg); c = ck(pg); check(abs(c["min"] - 670) < 2 and c["az"] < 90, f"Another place keeps the time of day, with its own sun: Cape Town's morning sun is in the north-east ({c['az']:.0f}, {c['el']:.0f} up)")
         tap(pg, "#tod"); check(isopen(pg), "The dial opens again"); tap(pg, "#sdLive"); check(ck(pg)["mode"] == "live" and "Local time" in pg.evaluate("() => document.querySelector('#lt').textContent"), "Live goes back to the real time")
-        tap(pg, "#set"); check(not isopen(pg) and pg.evaluate("() => document.querySelector('#setS').classList.contains('on')"), "Settings closes the dial"); pg.context.close()
+        tap(pg, "#set"); check(not isopen(pg) and pg.evaluate("() => document.querySelector('#setS').classList.contains('on')"), "Settings closes the dial")
+        # slow test machines draw a frame every few seconds, so a phone's 60 frames a second are played through by hand
+        r = pg.evaluate("""() => { _atlas.dial(480); if (!_atlas.clock().playing) document.querySelector('#sdPlay').click(); const w = _atlas.work; w.shadow = w.sky = w.light = 0; const a = _atlas.clock().min, t = performance.now() + 5000;
+          for (let i = 1; i <= 480; i++) _atlas.step(t + i * 1000 / 60, 1 / 60); const ms = performance.now() - t + 5000; return { ...w, min: _atlas.clock().min - a, ms: Math.round(ms) } }""")
+        check(abs(r["min"] - 240) < 2 and r["light"] == 480 and 50 <= r["shadow"] <= 85 and 8 <= r["sky"] <= 28, f"At 60 frames a second, 8 s of play is 4 hours of day, with at most 10 shadow and 4 reflection redraws a second ({r})"); pg.context.close()
+
 
     if PART in ("", "2"):
         print("=== Postcard, upright ===")
@@ -124,10 +129,10 @@ with sync_playwright() as p:
         on = pg.evaluate("() => document.body.classList.contains('holo')"); print(f"  INFO hologram on: {on}", flush=True); tap(pg, "#tod"); settle(pg); o = pg.evaluate(PANEL); shot(pg, "holo_dial"); check(o["in"] and not o["hit"], f"The dial stands clear of the hologram's bar ({o})")
         tap(pg, "#sdPic"); o = card(pg, "postcard_holo"); check(o["spread"] > 25, f"A postcard from the hologram shows the plain map ({o['spread']:.0f})"); tap(pg, "#postX"); pg.evaluate(FRAMES, 3); shot(pg, "holo_after"); pg.context.close()
         pg = page("?debug&fast#downtown", 1280, 800, tod="day", touch=False); pg.click("#tod"); settle(pg); o = pg.evaluate(PANEL); shot(pg, "desk_dial"); check(o["in"] and not o["bad"] and not o["hit"], f"Desktop: the dial fits ({o})"); pg.click("#tod"); pg.wait_for_timeout(500); check(not isopen(pg), "Light closes it again"); pg.context.close()
-        for w, h, n in ((844, 390, "side"), (390, 844, "up")):
+        for w, h, n in ((884, 768, "wide"), (932, 600, "low")):
             pg = page("?debug&fast#downtown", w, h, tod="day"); pg.evaluate("() => _display.set('stand', 'on')"); pg.wait_for_timeout(900); st = pg.evaluate("() => document.body.classList.contains('stand')"); tap(pg, "#tod"); settle(pg)
             if not isopen(pg): pg.evaluate("() => SUNDIAL.open()"); settle(pg)
-            o = pg.evaluate(PANEL); shot(pg, "stand_" + n); check(o["in"] and not o["bad"], f"Half-open screen ({n}, on: {st}): the dial fits ({o})"); pg.context.close()
+            o = pg.evaluate(PANEL); shot(pg, "stand_" + n); check(st and o["in"] and not o["bad"] and not o["hit"], f"Half-open screen ({n}, on: {st}): the dial fits ({o})"); pg.context.close()
         pg = page("?debug&fast&safe=1#downtown", tod="day"); tap(pg, "#tod"); pg.evaluate("() => _atlas.dial(1000)"); settle(pg); shot(pg, "safe_dial"); tap(pg, "#sdPic"); o = card(pg, "postcard_safe"); check(o["spread"] > 15, f"Simple graphics: the dial and the postcard work ({o['spread']:.0f})"); pg.context.close()
     check(not errs, f"No errors on the way ({errs[:4]})"); b.close()
 print(f"=== {ENGINE} DIAL SUMMARY: {len(fails)} failures ===")
