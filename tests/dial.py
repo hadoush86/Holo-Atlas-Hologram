@@ -118,14 +118,17 @@ with sync_playwright() as p:
         check(pg.evaluate("() => { const c = document.querySelector('#c'); return [c.width, c.height, c.style.width] }") == before, "The map is back at its own size")
         tap(pg, "#postX"); check(not pg.evaluate("() => document.querySelector('#postS').classList.contains('on')"), "The postcard closes")
         r = pg.evaluate("() => { const c = document.querySelector('#c'), P = CanvasRenderingContext2D.prototype, d = P.drawImage, a = [c.width, c.height] + ''; P.drawImage = () => { throw new Error('pretended') }; let o = 'threw'; try { o = _atlas.capture() } catch (e) { } P.drawImage = d; return [o, a === [c.width, c.height] + ''] }"); check(r == [None, True], f"A picture that fails leaves the map as it was ({r})")
-        pg.evaluate("() => { document.querySelector('#set').focus(); SUNDIAL.postcard(); document.querySelector('#holo').focus() }"); pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on')"); pg.wait_for_timeout(1500); tap(pg, "#postX"); f = pg.evaluate("() => document.activeElement.id"); check(f == "set", f"Closing the postcard goes back to where it was asked for ({f})")
+        pg.evaluate("() => { document.querySelector('#set').focus(); SUNDIAL.postcard(); document.querySelector('#holo').focus() }"); pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on')"); pg.wait_for_function("() => document.querySelector('#postS').contains(document.activeElement)"); tap(pg, "#postX"); pg.wait_for_timeout(800); f = pg.evaluate("() => document.activeElement.id"); check(f == "set", f"Closing the postcard goes back to where it was asked for ({f})")
         # the light of the picture is that of the time on the dial, also when it is taken before the next frame
         c = pg.evaluate("() => { _atlas.dial(480); _atlas.capture(); return _atlas.clock() }"); az = math.degrees(math.atan2(c["dir"][0], -c["dir"][2])) % 360; check(abs(az - c["az"]) < .5, f"A picture taken in the middle of a drag has the light of its own time ({az:.1f}, {c['az']:.1f})")
         print("=== Postcard, opened from the home screen (pretended) ===")
         FAKE = "s => { const d = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true }); d('standalone', true); d('canShare', () => s); d('share', s ? async () => { throw new Error('no') } : undefined) }"
         SEE = "() => { const v = q => { const e = document.querySelector(q); return e.getClientRects().length ? e.textContent : '' }; return [v('#postShare'), v('#postSave'), v('#postN'), document.activeElement.id] }"
         for s, want in ((True, ["Save or share", "", "", "postShare"]), (False, ["", "", "Press and hold the picture to save it.", "postX"])):
-            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); pg.wait_for_timeout(1500); o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
+            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); pg.wait_for_function("() => document.querySelector('#postS').classList.contains('on')")
+            try: pg.wait_for_function("() => document.querySelector('#postS').contains(document.activeElement)", timeout=30000)  # slow test machines draw a frame every few seconds
+            except Exception: pass
+            o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
             if s: tap(pg, "#postShare"); o = pg.evaluate(SEE); check("Press and hold" in o[2], f"When sharing fails there, it says how to save ({o[2]})")
             tap(pg, "#postX")
         pg.context.close()
