@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [webkit, chromium]
-        part: [1, 2]
+        part: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

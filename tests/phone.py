@@ -96,10 +96,13 @@ with sync_playwright() as p:
     apart = """() => { const a = document.querySelector('#holoDg').getBoundingClientRect(), c = document.querySelector('#places').getBoundingClientRect(); return a.bottom <= c.top || a.top >= c.bottom }"""
     check(pg.evaluate(vis) and pg.evaluate(apart), "The check panel shows, clear of the row of places")
     shot(pg, "check")
+    # a closed panel is invisible, and must not catch taps
+    GHOST = """() => { const bad = new Set(); for (let x = 5; x < innerWidth; x += 12) for (let y = 5; y < innerHeight; y += 12) { const e = document.elementFromPoint(x, y), p = e && e.closest('#holoP:not(.on),.sheet:not(.on),#card:not(.on)'); if (p) bad.add((p.id || p.className) + ' ' + (e.id || e.className || e.tagName)) } return [...bad] }"""
+    g = pg.evaluate(GHOST); check(not g, f"No closed panel catches taps ({g})")
     # every point of the panel must belong to the panel itself
     COVER = """q => { const p = document.querySelector(q), r = p.getBoundingClientRect(), bad = new Set(); for (let i = 1; i < 12; i++) for (let j = 1; j < 24; j++) {
       const x = r.x + r.width * i / 12, y = r.y + r.height * j / 24; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue; const e = document.elementFromPoint(x, y); if (e && !p.contains(e)) bad.add(e.id || e.className || e.tagName) } return [...bad] }"""
-    tap(pg, "#set"); pg.wait_for_timeout(600)
+    tap(pg, "#set"); pg.wait_for_function("() => +getComputedStyle(document.querySelector('#setS')).opacity > .99"); pg.wait_for_timeout(600)
     check(on(pg, "#setS") and not pg.evaluate(vis) and not pg.evaluate(COVER, "#setS"), f"Settings opens with nothing over it ({pg.evaluate(COVER, '#setS')})")
     v = pg.evaluate("""() => { const e = document.querySelector('#setVer'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + 20, r.y + r.height / 2); return h === e ? e.textContent : 'covered by ' + (h && (h.id || h.className)) }""")
     check(v.startswith("Holo Atlas R"), f"The version line can be read ({v})")

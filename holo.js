@@ -311,6 +311,8 @@ function hingeLine(L){const show=!!(L&&!L.real);hl.hidden=!show;if(!show)return;
 const css=document.createElement('style');css.textContent=`
 #holoP{position:fixed;z-index:7;top:calc(var(--st) + 16px);right:calc(var(--sr) + 60px);width:min(360px,calc(100vw - var(--sr) - 72px));max-height:calc(100vh - var(--st) - 32px);overflow:auto;padding:16px 16px 14px;border-radius:28px;font-size:14px;opacity:0;transform:translateY(-8px) scale(.97);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1);-webkit-user-select:none;user-select:none}
 #holoP.on{opacity:1;transform:none;pointer-events:auto}
+/* while closed it must not catch taps: its rows switch taps back on for themselves, over the foot of Settings and the place photos */
+#holoP:not(.on){visibility:hidden;transition:opacity .25s,transform .45s cubic-bezier(.3,1.4,.45,1),visibility 0s .25s}
 /* the main buttons (Recenter, Turn off) come straight after the title, so they are never below the fold; the panel paints as one layer so scrolling leaves no ghost outline */
 #holoP{display:flex;flex-direction:column;contain:paint;isolation:isolate;will-change:transform,opacity;overscroll-behavior:contain}#holoP>*{order:2;flex:none}#holoP>.eb.top,#holoP>h3{order:0}#holoP>.btns{order:1;margin:8px 0 2px}
 @media (orientation:portrait) and (max-width:600px){html body #holoP{max-height:min(64vh,560px)}}
