@@ -12,5 +12,5 @@ for(const [tz,la,lo,r,s] of [['Asia/Dubai',25.2,55.279,'12-30T07:03:35','12-30T1
  const d=day(tz,la,lo);ok(d[0]=='12-30T00:00:00',`${tz} midnight ${d[0]}`);ok(near(d[1],r)&&near(d[2],s),`${tz} sunrise and sunset ${d}`)}
 ok(S.day(S.midnight('Europe/Oslo',now),69.65,18.96).rise===null,'no sunrise in the polar night');
 /* the light never jumps from one height to the next, and no sun is left once it is well down */
-for(const fan of [false,true])for(let e=-20;e<90;e+=.1){const a=S.light(e,fan),b=S.light(e+.1,fan);ok(Math.abs(a.si-b.si)<.08&&Math.abs(a.hi-b.hi)<.02&&Math.abs(a.n-b.n)<.02,`light jumps at ${e.toFixed(1)}`);if(e<-4)ok(a.si===0,`sun still shines at ${e.toFixed(1)}`)}
+for(const fan of [false,true])for(let e=-20;e<90;e+=.1){const a=S.light(e,fan),b=S.light(e+.1,fan);ok(Math.abs(a.si-b.si)<.08&&Math.abs(a.hi-b.hi)<.02&&Math.abs(a.n-b.n)<.02,`light jumps at ${e.toFixed(1)}`);if(e<-4)ok(a.si===0,`sun still shines at ${e.toFixed(1)}`);if(a.m>0)ok((a.s&255)>=(a.s>>16),`moonlight is warm at ${e.toFixed(1)}, fantasy ${fan}`)}
 if(bad.length){console.error('sun: '+bad.length+' failures\n  '+bad.slice(0,20).join('\n  '));process.exit(1)}console.log('sun: all checks passed');

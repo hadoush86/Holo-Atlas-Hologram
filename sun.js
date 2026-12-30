@@ -27,7 +27,7 @@ function day(t0,lat,lon){const f=t=>pos(t,lat,lon).el+.833;let noon=t0+DAY/2;for
 const K=[
  [-14,0x8ea6ff,0,.45,0x02050d,0x1a2848,0x060606,.18,1],
  [-8, 0x8ea6ff,0,.2, 0x0a1634,0x47507f,0x0e0d12,.3,.88],
- [-4, 0xff7a3c,0,0,  0x1b2d5c,0xb8705e,0x241b1c,.42,.62],
+ [-4, 0x8ea6ff,0,0,  0x1b2d5c,0xb8705e,0x241b1c,.42,.62],
  [-1, 0xff7a3c,0,0,  0x274275,0xe8855a,0x332523,.46,.42],
  [3,  0xff8a48,1.9,0,0x2b4677,0xf29a63,0x3b2c26,.46,.3],
  [8,  0xff9a55,2.6,0,0x2f5290,0xf4ab78,0x40322a,.45,.18],
@@ -36,6 +36,7 @@ const K=[
 /* the fantasy world keeps its own violet sky and only borrows the sun's height */
 const KF=[
  [-14,0x9a8cff,0,.6, 0x0c0a26,0x3b2f6e,0x120e22,.34,1],
+ [-4.01,0x9a8cff,0,0,0x2c2766,0xa06aa8,0x221c38,.55,.62],/* the moon's colour goes only when its light is out */
  [-4, 0xff9a7a,0,0,  0x2c2766,0xa06aa8,0x221c38,.55,.62],
  [3,  0xffa070,1.8,0,0x4a4aa6,0xf0a8b8,0x2a2542,.68,.42],
  [14, 0xffd6ae,2.3,0,0x5a60c2,0xe0c0f4,0x2e2948,.74,.32],

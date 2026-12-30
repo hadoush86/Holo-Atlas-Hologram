@@ -489,16 +489,19 @@ function setLight(){const [la,lo]=lonlat();
  if(st==0){if(safeMode)scene.background=C(0x101d2e).lerp(C(0x060b16),p.n);else if(scene.background!==realSky)scene.background=realSky}
  SK.uTop.value.set(p.top);SK.uHor.value.set(p.hor);SK.uGnd.value.set(p.g);SK.uSun.value.set(p.s).multiplyScalar(si/3);SK.uSunDir.value.copy(sunDir)}
 /* the reflections: a small render of the sky, too heavy for every frame */
-function setSky(){const key=[SK.uTop,SK.uHor,SK.uSun].map(u=>u.value.getHex()).join()+sunDir.toArray().map(v=>v.toFixed(2));if(key===todKey)return;todKey=key;
+function setSky(){skyCol=skyKey();skyDir.copy(sunDir);const key=[SK.uTop,SK.uHor,SK.uSun].map(u=>u.value.getHex()).join()+sunDir.toArray().map(v=>v.toFixed(2));if(key===todKey)return;todKey=key;
  if(pmrem){try{const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture;work.sky++}catch(e){pmrem=null;scene.environment=null}}else{if(envRT){envRT.dispose();envRT=null}scene.environment=null}}
-function applyTod(){if(!cur)return;setLight();setSky();shDir.copy(sunDir);dirtyShadow();window.SUNDIAL&&SUNDIAL.sync()}
+let todNew=false,pendSh=false,pendSky=false,pendTx=false,shAt=0,skyAt=0,txAt=0,skyCol='';const skyDir=new V3(),skyKey=()=>[SK.uTop,SK.uHor,SK.uSun].map(u=>u.value.getHex()).join();
+function applyTod(){if(!cur)return;todNew=pendSh=pendSky=false;setLight();setSky();shDir.copy(sunDir);dirtyShadow();window.SUNDIAL&&SUNDIAL.sync()}
 /* while the dial moves: the light every frame, shadows about 10 times a second and only with the sun up, reflections 2 to
-   3 times a second; whatever is left over is done as soon as the dial rests */
-let todNew=false,pendSh=false,pendSky=false,pendTx=false,shAt=0,skyAt=0,txAt=0;
+   3 times a second and fewer around midday, when only the sun's place changes; whatever is left over is done as soon as the dial rests */
+const redrawSh=now=>{shAt=now;pendSh=false;shDir.copy(sunDir);dirtyShadow();work.shadow++};
 function todStep(now,dt){if(todPlay&&P.mode=='live'){todMin=(todMin+dt*PLAY)%DAYMIN;todNew=true}
  if(todNew){todNew=false;if(cur){setLight();pendSh=pendSky=pendTx=true;window.SUNDIAL&&SUNDIAL.sync()}}
- if(pendSh&&now-shAt>=Math.max(95,dt*2500)){pendSh=false;if(sun.intensity>0&&shDir.distanceToSquared(sunDir)>2e-6){shAt=now;shDir.copy(sunDir);dirtyShadow();work.shadow++}}
- if(pendSky&&now-skyAt>=Math.max(isMob?450:300,dt*8000)){pendSky=false;skyAt=now;setSky()}
+ const sh=now-shAt>=Math.max(95,dt*2500);
+ if(pendSh&&sh){pendSh=false;if(sun.intensity>0&&shDir.distanceToSquared(sunDir)>2e-6)redrawSh(now)}
+ else if(sh&&dt<.25&&deco.visible&&P.mode=='live'&&sun.intensity>0)redrawSh(now);/* Paper's drifting clouds and birds share the same limit */
+ if(pendSky&&now-skyAt>=Math.max(isMob?450:300,dt*8000)&&(!todPlay||skyCol!==skyKey()||skyDir.distanceToSquared(sunDir)>.011)){pendSky=false;skyAt=now;setSky()}
  if(pendTx&&now-txAt>=100){pendTx=false;txAt=now;window._display&&_display.tick()}}
 function setMin(m){todMode='dial';todPre='';todMin=m;todNew=true}
 function saveTod(){try{localStorage.setItem(A.key+'-tod',todMode=='live'?'live':'m'+Math.round(todMin))}catch(_){}}
@@ -917,19 +920,20 @@ $('#dest').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('#places').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.classList.contains('ov')&&b.dataset.k==cur){const t=CITY(cur)[1];if(t.views.length){openOv=openOv==t.ov?null:t.ov;places(cur);ping(openOv?600:480);const pl=$('#places'),k=$('#places .kids');if(k&&pl&&pl.scrollWidth>pl.clientWidth+2){pl.scrollTo({left:Math.max(0,k.offsetLeft-16),behavior:reduce?'auto':'smooth'})}}return}if(b){if(CO.classList.contains('on')){document.body.classList.remove('point-places');coach(false)}go(b.dataset.k);seen('places')}});
 try{readTod(localStorage.getItem(A.key+'-tod')||'live')}catch(e){}
 /* a clean picture of the map as it is framed now, for the postcard: no controls, names or hologram */
-const bgFor=st=>{const c=STY[st]||STY[0];return safeMode?scene.background:st==0?(realSky||C(c.bg)):st==3?C(c.bg):SKY[st]};
+const bgFor=st=>{const c=STY[st]||STY[0];return safeMode?(st==0?C(0x101d2e).lerp(C(0x060b16),U.uNight.value):C(c.bg)):st==0?(realSky||C(c.bg)):st==3?C(c.bg):SKY[st]};
 function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>innerHeight,w=land?1500:1200,h=land?1000:1350,a=innerWidth/innerHeight,t=Math.tan(cam.fov*PI/360)*(land?1:a/(w/h));
  const k=new T.PerspectiveCamera(Math.atan(t)*360/PI,w/h,cam.near,cam.far),o=document.createElement('canvas');o.width=w;o.height=h;
  k.position.set(cam_.tgt.x+Math.sin(cam_.az)*Math.cos(cam_.el)*cam_.dist,cam_.tgt.y+Math.sin(cam_.el)*cam_.dist,cam_.tgt.z+Math.cos(cam_.az)*Math.cos(cam_.el)*cam_.dist);k.lookAt(cam_.tgt);
- const sz=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),up=PU.uPR.value,bg=scene.background,bx=H.box&&H.box.visible,hid=[];
- if(H.on)scene.children.forEach(m=>{if(m.visible&&m!==root&&m.frustumCulled===false&&(m.isMesh||m.isLine||m.isLineSegments||m.isPoints)){hid.push(m);m.visible=false}});
- let ok=false;try{if(H.box)H.box.visible=false;scene.background=bgFor(style);PU.uPR.value=w/innerWidth;renderer.setPixelRatio(1);renderer.setSize(w,h,false);setSky();renderer.render(scene,k);o.getContext('2d').drawImage(renderer.domElement,0,0,w,h);ok=true}
- finally{hid.forEach(m=>{m.visible=true});if(H.box)H.box.visible=bx;scene.background=bg;PU.uPR.value=up;renderer.setSize(sz.x,sz.y,false);renderer.setPixelRatio(pr);
+ const sz=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),up=PU.uPR.value,old=scene.background,bx=H.box&&H.box.visible;
+ applyTod();/* the light, reflections and shadows of exactly this moment, not the last ones the dial had time for */
+ const bg=H.on?old:scene.background,holoBack=window.HOLO&&HOLO.clean?HOLO.clean():null;
+ let ok=false;try{if(H.box)H.box.visible=false;scene.background=bgFor(style);PU.uPR.value=w/innerWidth;renderer.setDrawingBufferSize(w,h,1);renderer.render(scene,k);o.getContext('2d').drawImage(renderer.domElement,0,0,w,h);ok=true}
+ finally{if(holoBack)holoBack();if(H.box)H.box.visible=bx;scene.background=bg;PU.uPR.value=up;renderer.setDrawingBufferSize(sz.x,sz.y,pr);
   /* draw the screen again before it is shown, so nothing flickers */
   if(comp){try{comp.render()}catch(_){}}else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam)}
  return ok?o:null}
 if(window.SUNDIAL)SUNDIAL.init({now:clock,midnight,place:()=>{const v=V(cur||A.start||A.views[0].id),l=cur?lonlat():[v.lat,0];return{id:v.id,name:v.name,tz:v.tz,lat:l[0],lon:l[1]}},live:()=>todMode=='live',fanLive:()=>style==3&&todMode=='live',playing:()=>todPlay,
- set:setMin,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);todPlay=!!on;todNew=true},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
+ set:setMin,fan:()=>style==3,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);if(!!on!==todPlay){todPlay=!!on;todNew=true}},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
  credit:()=>(cur=='victoria'?'Aerial: World Bank Drone4Development, CC BY 4.0. ':'')+'Contains modified Copernicus Sentinel data and Copernicus DEM. Buildings © OpenStreetMap contributors, Overture Maps Foundation'});
 let exT=1;const exB=$('#exag');exB.onclick=()=>{if(!act)return;const on=exT<1.01;exT=on?act.meta.exag:1;exB.setAttribute('aria-pressed',on);exB.textContent=on?`Relief ×${act.meta.exag}`:'True relief';toast(on?`Heights stretched ×${act.meta.exag} to show the relief`:'True-scale heights');ping(520)};
 {const hb=$('#holo');if(hb)hb.onclick=()=>{H.on=H.on?0:1;try{localStorage.setItem(A.key+'-holo',H.on?'1':'0')}catch(_){}holoUI();ping(H.on?760:420);
@@ -1137,7 +1141,6 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=(STY[style]||STY[0]).on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
- if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0&&!slowNow)dirtyShadow();
  {const pp=style==2,kk=1-Math.exp(-dt*4),exGoal=exT*(pp?PAPX:1),hbGoal=pp?PAPB:1;
   const dex=exGoal-U.uExag.value,dhb=hbGoal-U.uHB.value;
   U.uExag.value+=dex*kk;U.uHB.value+=dhb*kk;
