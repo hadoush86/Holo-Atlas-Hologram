@@ -32,6 +32,10 @@ STRIP = """() => { const b = [...document.querySelectorAll('#places button')], T
     const r = [...g.getClientRects()]; return { t: s.textContent, l: Math.min(...r.map(q => q.left)), r: Math.max(...r.map(q => q.right)), cut: s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1 } });
   let gap = 99, at = ''; for (let i = 1; i < T.length; i++) { const g = T[i].l - T[i - 1].r; if (g < gap) { gap = g; at = T[i - 1].t + ' | ' + T[i].t } }
   const on = document.querySelector('#places [aria-current=true] span'); return { gap: +gap.toFixed(1), at, cut: T.filter(q => q.cut).map(q => q.t), on: on && getComputedStyle(on).color } }"""
+# a name of the opened group whose lower corner lies outside the rounded shade behind the group
+ROUND = """() => { const k = document.querySelector('#places .kids'); if (!k) return ''; const b = k.getBoundingClientRect(), R = Math.min(parseFloat(getComputedStyle(k).borderBottomRightRadius), b.height / 2), bad = [];
+  k.querySelectorAll('span').forEach(s => { const g = document.createRange(); g.selectNodeContents(s); const r = g.getBoundingClientRect(), y = r.bottom - 2; for (const x of [r.left, r.right]) { const dx = Math.max(b.left + R - x, x - b.right + R, 0), dy = Math.max(y - b.bottom + R, 0);
+    if (x < b.left || x > b.right || y > b.bottom + 1 || dx * dx + dy * dy > R * R) bad.push(s.textContent) } }); return bad.join() }"""
 PINS = """() => [...document.querySelectorAll('#labels .lb')].map((e, i) => { const m = _atlas.pins()[i], q = new DOMMatrix(getComputedStyle(e).transform); return { i, t: m.t, k: m.k, x: q.m41, y: q.m42, named: !e.classList.contains('hid'), dot: e.classList.contains('dot'), op: +getComputedStyle(e).opacity } })"""
 BLACK = """(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, a) { const g = o.call(this, t, a);
   if (g && this.id === 'c' && !g.__b) { g.__b = 1; const rp = g.readPixels.bind(g); g.readPixels = (...p) => { rp(...p); if (p[6] && p[6].fill) p[6].fill(0) } } return g } })();"""
@@ -61,6 +65,7 @@ with sync_playwright() as p:
         for id in ("marina", "abu", "city", "winelands", "sey"):
             pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id); pg.wait_for_timeout(500)
             s = pg.evaluate(STRIP)
+            r = pg.evaluate(ROUND); check(not r, f"{w} wide, {id}: no name runs over the round corner of the shade behind it ({r})")
             check(s["gap"] >= 6 and not s["cut"] and s["on"] == "rgb(255, 255, 255)", f"{w} wide, {id}: names stay apart and whole ({s})")
 
     print("=== Every pin on screen can be tapped ===")
@@ -139,6 +144,25 @@ with sync_playwright() as p:
     pg = page("?debug&fast#sey", init=BLACK)
     try: pg.wait_for_function("() => !document.querySelector('#nodraw').hidden", timeout=60000); nd = pg.evaluate("() => document.querySelector('#nodraw').textContent")
     except Exception: nd = None
-    check(bool(nd), f"A map that stays black is explained ({nd})"); shot(pg, "nodraw")
+    check(bool(nd), f"A map that stays black is explained ({nd})"); shot(pg, "nodraw"); pg.context.close()
+    # the explanation once sat on top of Dubai Marina's pin: every pin of a black map must still open
+    ONPIN = """() => { const r = document.querySelector('#nodraw').getBoundingClientRect(); return [...document.querySelectorAll('#labels .lb')].filter(e => !e.classList.contains('hid') || e.classList.contains('dot')).map(e => { const q = new DOMMatrix(getComputedStyle(e).transform); return [e.textContent.trim(), q.m41, q.m42] })
+      .filter(([, x, y]) => x > r.left - 6 && x < r.right + 6 && y > r.top - 6 && y < r.bottom + 6).map(q => q[0]) }"""
+    for w, h in ((390, 844), (844, 390)):
+        pg = page("?debug&fast#marina", init=BLACK, w=w, h=h); pg.wait_for_function("() => !document.querySelector('#nodraw').hidden", timeout=90000); pg.evaluate(FRAMES, 4); pg.wait_for_timeout(600)
+        shot(pg, f"nodraw_marina_{w}"); c = pg.evaluate(ONPIN)
+        if h > w: check(not c, f"{w} wide: the explanation covers no pin ({c})")
+        q = [k for k in pg.evaluate(PINS) if k["t"] == "Dubai Marina"][0]; check(q["dot"] or q["named"], f"{w} wide, black map: Dubai Marina shows its name or its dot")
+        m = pg.evaluate("i => { const r = document.querySelectorAll('#labels .lb')[i].querySelector('button').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }", q["i"])
+        check(q["named"] or abs(m[0] - q["x"]) + abs(m[1] - q["y"]) < 3, f"{w} wide: the unseen button of a dot sits on the dot ({m}, {q['x']:.0f},{q['y']:.0f})")
+        name = "() => document.querySelector('#card').classList.contains('on') ? document.querySelector('#cn').textContent.trim() : ''"
+        pg.touchscreen.tap(*m); pg.wait_for_timeout(700); got = pg.evaluate(name); check(got == "Dubai Marina", f"{w} wide, black map: a tap on Dubai Marina opens it ({got!r})")
+        if h > w:
+            # a tap made by a script (no real pointer behind it), after a finger whose lift was never reported
+            pg.evaluate("() => _atlas.unfocus()"); pg.wait_for_timeout(2500); pg.evaluate(FRAMES, 4); q = [k for k in pg.evaluate(PINS) if k["t"] == "Dubai Marina"][0]
+            pg.evaluate("""([x, y]) => { const c = document.querySelector('#c'), f = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
+              f('pointerdown', 71, 20, 600); f('pointerdown', 72, x, y); f('pointerup', 72, x, y) }""", [q["x"], q["y"]]); pg.wait_for_timeout(500)
+            got = pg.evaluate(name); check(got == "Dubai Marina", f"A scripted tap opens it too, after a finger that never lifted ({got!r})")
+        pg.context.close()
     b.close()
 end()
