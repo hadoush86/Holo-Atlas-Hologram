@@ -902,7 +902,9 @@ desc:{
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
  let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});
  /* touch or mouse: go by the last one used, and by the device until then */
- let tch=!matchMedia('(hover:hover) and (pointer:fine)').matches;addEventListener('pointerdown',e=>{tch=e.pointerType!='mouse'},{capture:true,passive:true});
+ let tch=!matchMedia('(hover:hover) and (pointer:fine)').matches;addEventListener('pointerdown',e=>{tch=e.pointerType!='mouse';ghost=tch&&B.classList.contains('asleep')?performance.now():0},{capture:true,passive:true});
+ /* some browsers look again for what is under the finger when it lifts, and would press the control that this very touch brought back */
+ let ghost=0;addEventListener('click',e=>{if(ghost&&performance.now()-ghost<1200&&e.target.closest&&e.target.closest(CTL)){ghost=0;e.preventDefault();e.stopImmediatePropagation()}},true);
  function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle');t=setTimeout(()=>{if(tch&&B.classList.contains('idle'))B.classList.add('asleep')},1500)}
  /* a tap on a button must always do something: some phones drop the click after a touch when the page changes under the finger, so finish it here */
  const TAPS='#hud .tools .ib,#dest button,#places button,#style button,#hunt,#exag,#x,#cskip,#cnext,#setX,#ix,#jourX';let tg=null,pend=null;

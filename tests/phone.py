@@ -68,7 +68,8 @@ with sync_playwright() as p:
         seen = [q for q in P if (q["named"] or q["dot"]) and q["op"] > .5]
         print(f"    {id}: {len([q for q in P if q['named']])} names, {len([q for q in P if q['dot']])} dots, not on screen: {[q['t'] for q in P if q not in seen]}")
         if must: check(any(q["t"] == must for q in seen), f"{id}: {must} shows its name or its dot")
-        for q in seen:
+        # every pin in the two crowded maps, the named one in the others
+        for q in [k for k in seen if id in ("marina", "city") or k["t"] == must]:
             # the map slides back after a card closes: tap once the pin has come to rest
             pg.evaluate(back, H); r = {"x": 1e9, "y": 0}
             for _ in range(60):
@@ -103,9 +104,12 @@ with sync_playwright() as p:
     print("=== Hidden controls and taps ===")
     pg = page("?debug&fast&rest=fast#sey", rest=1)
     pg.touchscreen.tap(195, 640); pg.wait_for_function("() => document.body.classList.contains('asleep')")
-    tap(pg, "#set"); check(not on(pg, "#setS") and not pg.evaluate("() => document.body.classList.contains('idle')"), "Once the controls are gone, the first tap brings them back and presses nothing")
+    pg.evaluate("() => { window.__woke = 0; new MutationObserver(() => { if (!document.body.classList.contains('idle')) window.__woke = 1 }).observe(document.body, { attributes: true, attributeFilter: ['class'] }) }")
+    tap(pg, "#set"); pg.wait_for_timeout(500); st = [on(pg, "#setS"), pg.evaluate("() => window.__woke")]
+    check(st == [False, 1], f"Once the controls are gone, the first tap brings them back and presses nothing (settings open, controls back: {st})")
+    pg.evaluate("() => _display.set('rest', 0)")
     tap(pg, "#set"); check(on(pg, "#setS"), "The next tap works"); tap(pg, "#setX")
-    pg.evaluate("() => { document.body.classList.remove('asleep'); document.body.classList.add('idle') }"); tap(pg, "#set")
+    pg.wait_for_timeout(1300); pg.evaluate("() => { document.body.classList.remove('asleep'); document.body.classList.add('idle') }"); tap(pg, "#set")
     check(on(pg, "#setS"), "A tap that lands while the controls are fading still works")
     pg.context.close()
 

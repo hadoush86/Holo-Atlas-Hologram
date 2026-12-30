@@ -60,6 +60,31 @@ jobs:
           name: places-${{ matrix.engine }}-${{ matrix.part }}
           path: shots
           retention-days: 7
+  phone:
+    name: Phone held upright
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright browser
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Check names, pins, panels and taps at phone size
+        run: python3 -u tests/phone.py ${{ matrix.engine }} shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-${{ matrix.engine }}
+          path: shots
+          retention-days: 7
   names:
     name: Every pin name
     runs-on: ubuntu-latest
