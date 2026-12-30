@@ -119,7 +119,7 @@ function eye(now,dt,flat){
 HO.src=()=>src;
 
 /* ---------- scene additions ---------- */
-const add=o=>{o.frustumCulled=false;o.visible=false;scene.add(o);return o};
+const rig=[],add=o=>{o.frustumCulled=false;o.visible=false;scene.add(o);rig.push(o);return o};
 const HC=U.uHoloCol,TU=U.uTime,FA={value:0},VH={value:800};
 const Lf='float L(float x){float f=max(fwidth(x),1e-4);x=abs(fract(x+.5)-.5);return 1.-smoothstep(0.,f*1.4,x);}';
 const addM=(vs,fs,un,o={})=>new T.ShaderMaterial(Object.assign({uniforms:Object.assign({uC:HC,uT:TU,uA:FA},un||{}),vertexShader:vs,fragmentShader:fs,transparent:true,depthWrite:false,blending:T.AdditiveBlending,extensions:{derivatives:true},side:T.DoubleSide},o));
@@ -217,6 +217,8 @@ function drawViews(target){
 if(comp){const rp=comp.passes[0],orig=rp.render.bind(rp);rp.render=function(r,wb,rb,dt,mk){if(views.length)drawViews(this.renderToScreen?null:rb);else orig(r,wb,rb,dt,mk)}}
 HO.render=()=>{if(!views.length)return false;if(comp&&(!c.renderInfo||c.renderInfo().comp))comp.render();else drawViews(null);return true};
 HO.multi=()=>views.length>0;
+/* take the projector's own parts and glow away for one picture; gives back what restores them */
+HO.clean=()=>{const h=HFX.value,v=rig.filter(o=>o.visible);HFX.value=0;v.forEach(o=>{o.visible=false});return ()=>{HFX.value=h;v.forEach(o=>{o.visible=true})}};HO.glow=()=>HFX.value;
 /* HTML labels: project through whichever segment shows the point */
 const _p=new V3();
 HO.project=v=>{

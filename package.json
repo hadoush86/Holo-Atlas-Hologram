@@ -4,7 +4,7 @@
   "private": true,
   "description": "3D Hologram Atlas built from real elevation, satellite imagery, and building footprints.",
   "scripts": {
-    "check": "node --check engine.js && node --check holo.js && node --check fantasy.js && node --check face.js && node --check info.js && node --check worker.js && node --check sw.js",
+    "check": "node --check engine.js && node --check holo.js && node --check fantasy.js && node --check face.js && node --check info.js && node --check worker.js && node --check sun.js && node --check dial.js && node tests/sun.js && node --check sw.js",
     "validate": "python3 scripts/validate_data.py",
     "test:e2e": "python3 -u tests/e2e.py",
     "qa": "npm run check && npm run validate && npm run test:e2e",

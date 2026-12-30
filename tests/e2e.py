@@ -256,6 +256,7 @@ with sync_playwright() as p:
     check(rw["litNonVoid"] >= 4, f"3D Window close-zoom (d=0.35) extreme tilt renders non-VOID ({rw['litNonVoid']}/25)")
     # Change lighting while in hologram, then exit -> background restores cleanly without error
     pg.click("#tod")
+    pg.evaluate("() => _atlas.dial(1080)")
     pg.wait_for_timeout(150)
     pg.click("#holoBar .off")
     pg.wait_for_timeout(300)

@@ -460,33 +460,54 @@ const SK={uTop:{value:C(0)},uHor:{value:C(0)},uGnd:{value:C(0)},uSun:{value:C(0)
 const skyScene=new T.Scene();skyScene.add(new T.Mesh(new T.SphereGeometry(5,32,16),new T.ShaderMaterial({side:T.BackSide,uniforms:SK,vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform vec3 uTop,uHor,uGnd,uSun,uSunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);vec3 c=d.y>0.?mix(uHor,uTop,pow(max(d.y,1e-4),.5)):mix(uHor,uGnd,pow(max(-d.y,1e-4),.35));float s=max(dot(d,uSunDir),1e-4);c+=uSun*(pow(s,900.)*40.+pow(s,10.)*.35);gl_FragColor=vec4(c,1.);}`})));
 let pmrem=canPMREM?new T.PMREMGenerator(renderer):null,envRT=null;
-const TOD={day:{e:40,a:35,s:0xfff3e2,si:2.15,top:0x3a78d0,hor:0xc5dcf0,g:0x5b5244,hi:.42,n:0},
- sunset:{e:8,a:205,s:0xff9a55,si:2.6,top:0x2b4677,hor:0xf4a46c,g:0x3b2c26,hi:.45,n:.3},
- night:{e:42,a:60,s:0x8ea6ff,si:.45,top:0x02050d,hor:0x1a2848,g:0x060606,hi:.18,n:1},
- fan:{e:30,a:250,s:0xffe6c4,si:2.35,top:0x5d63c9,hor:0xd9c4ff,g:0x2f2a4a,hi:.75,n:.3}};
-let todMode='live',todKey='',cur=null,act=null,realSky=null;
-function localHour(){try{const p=new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'numeric',hourCycle:'h23',timeZone:V(cur).tz}).formatToParts(new Date());const g=t=>+p.find(x=>x.type==t).value;return g('hour')+g('minute')/60}catch(e){return 12}}
-function solar(){const v=V(cur),lon=act&&act.meta&&act.meta.lon!=null?act.meta.lon:null,d=new Date();
- const doy=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,B=2*PI*(doy-81)/364,eot=9.87*Math.sin(2*B)-7.53*Math.cos(B)-1.5*Math.sin(B);
- const st=lon==null?localHour():(((d.getUTCHours()+d.getUTCMinutes()/60+lon/15+eot/60)%24)+24)%24;
- const dec=-23.44*Math.cos(2*PI*(doy+10)/365)*PI/180,H=(st-12)*15*PI/180,la=(v.lat||0)*PI/180;
- return {st,el:Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(H))*180/PI}}
-function applyTod(){if(!cur)return;let p,k=todMode,hr;const south=V(cur).lat<0;
- if(k=='live'){/* live light follows the real sun over this place today: its height from the date, latitude and longitude, so a Cape Town summer evening is still daylight at 6 pm */
-  const sn=solar();hr=sn.st;if(sn.el>=10){p={...TOD.day,e:clamp(sn.el,20,62)};k='day'}else if(sn.el>-5){p={...TOD.sunset};k='sunset'}else{p={...TOD.night};k='night';hr=22}}
- else{p={...TOD[k]};hr=k=='day'?10.5:k=='sunset'?18.6:22}
- if(typeof style!='undefined'&&style==3){p={...TOD.fan};k='fan';hr=17.2}
- if(typeof style!='undefined'&&style==2&&k!='night'){p.si*=1.22;p.hi*=.7;p.e=Math.min(p.e,32)}
- /* compass azimuth of the sun: east in the morning, north at noon south of the equator (south in the north), west in the evening */
- const az=(90+(south?-1:1)*(hr-6)/12*180)*PI/180,el=p.e*PI/180;
- const dir=new V3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el));
- sun.position.copy(dir).multiplyScalar(10);sun.color.set(p.s);sun.intensity=p.si;hemi.color.set(p.hor);hemi.groundColor.set(p.g);hemi.intensity=pmrem?p.hi:p.hi*1.35;
- U.uNight.value=p.n;W.uSunDir.value.copy(dir);W.uSunCol.value.set(p.s).multiplyScalar(p.si/3);W.uSkyTop.value.set(p.top);W.uSkyHor.value.set(p.hor);W.uAmb.value.set(p.hor).multiplyScalar(p.hi*.5);
- MAT.glow.emissiveIntensity=p.n*2.2;
- const key=k+p.e.toFixed(0)+p.a.toFixed(0);if(key!==todKey){todKey=key;{const c=document.createElement('canvas');c.width=2;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);const t=C(p.top),h=C(p.hor);g.addColorStop(0,'#'+t.clone().multiplyScalar(.55).getHexString());g.addColorStop(.62,'#'+t.clone().lerp(h,.6).multiplyScalar(.7).getHexString());g.addColorStop(1,'#'+h.clone().multiplyScalar(.75).getHexString());x.fillStyle=g;x.fillRect(0,0,2,256);if(realSky)realSky.dispose();realSky=new T.CanvasTexture(c);realSky.encoding=T.sRGBEncoding;if(style==0)scene.background=safeMode?C(k=='night'?0x060b16:0x101d2e):realSky}SK.uTop.value.set(p.top);SK.uHor.value.set(p.hor);SK.uGnd.value.set(p.g);SK.uSun.value.set(p.s).multiplyScalar(p.si/3);SK.uSunDir.value.copy(dir);
-  if(pmrem){try{const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture}catch(e){pmrem=null;scene.environment=null}}else{if(envRT){envRT.dispose();envRT=null}scene.environment=null}}
- dirtyShadow();
-}
+/* ---------- the clock and the light ----------
+   todMode 'live' follows the real time at the place; 'dial' holds a time of day (minutes) chosen on the sun dial.
+   The sun stands where it really is over the place at that moment (sun.js), and its height sets every colour. */
+const FANL={si:2.35,m:0,s:0xffe6c4,top:0x5d63c9,hor:0xd9c4ff,g:0x2f2a4a,hi:.75,n:.3},DAYMIN=1440,PLAY=30;/* play: 30 minutes a second, a day in 48 s */
+const TODP={day:630,sunset:-25,night:1320};/* named lights: older versions saved one of these; sunset is counted from the place's own sunset */
+let todMode='live',todMin=0,todPre='',todPlay=false,todKey='',bgKey='',cur=null,act=null,realSky=null,realCx=null;
+const work={shadow:0,sky:0,light:0};
+function lonlat(){const v=V(cur),m=act&&act.meta;return m&&m.id==cur&&m.lon!=null?[m.lat,m.lon]:[v.lat||0,SUN.offset(v.tz,Date.now())/24e4]}
+let mnK='',mnV=0;function midnight(){const n=Date.now(),k=V(cur).tz+Math.floor(n/6e4);if(k!==mnK){mnK=k;mnV=SUN.midnight(V(cur).tz,n)}return mnV}
+function clock(){return todMode=='live'||!cur?Date.now():midnight()+todMin*6e4}
+A.now=clock;A.dialled=()=>todMode!='live';
+const sunDir=new V3(0,1,0),shDir=new V3();
+/* everything that is cheap enough for every frame: sun, sky light, water, lit windows and the sky behind the map */
+let moon=false;/* the light comes from the moon, not the sun */
+function setLight(){const [la,lo]=lonlat();
+ if(todPre){const t=TODP[todPre];if(t<0){const d=SUN.day(midnight(),la,lo).set;todMin=d?(d-midnight())/6e4+t:1080}else todMin=t;todPre=''}
+ const st=typeof style=='undefined'?0:style,fl=st==3&&todMode=='live',pos=fl?{el:30,az:la<0?-78:258}:SUN.pos(clock(),la,lo),p=fl?{...FANL}:SUN.light(pos.el,st==3);
+ let e=pos.el,az=pos.az,si=p.si;
+ moon=p.si<=0&&e<-4;if(moon){e=42;az=la<0?210:330;si=p.m}/* after dusk a soft moonlight from a fixed side; it starts at nothing, so the change of side can't be seen */
+ else e=Math.max(e,2.5);
+ if(st==2){const k=1-p.n;si*=1+.22*k;p.hi*=1-.3*k;if(p.si>0)e=Math.min(e,32)}
+ az*=PI/180;e*=PI/180;sunDir.set(Math.sin(az)*Math.cos(e),Math.sin(e),-Math.cos(az)*Math.cos(e));
+ sun.position.copy(sunDir).multiplyScalar(10);sun.color.set(p.s);sun.intensity=si;hemi.color.set(p.hor);hemi.groundColor.set(p.g);hemi.intensity=pmrem?p.hi:p.hi*1.35;
+ U.uNight.value=p.n;W.uSunDir.value.copy(sunDir);W.uSunCol.value.set(p.s).multiplyScalar(si/3);W.uSkyTop.value.set(p.top);W.uSkyHor.value.set(p.hor);W.uAmb.value.set(p.hor).multiplyScalar(p.hi*.5);
+ MAT.glow.emissiveIntensity=p.n*2.2;work.light++;
+ const k=p.top+'|'+p.hor+safeMode;if(k!==bgKey||!realSky){bgKey=k;if(!realSky){const c=document.createElement('canvas');c.width=2;c.height=256;realCx=c.getContext('2d');realSky=new T.CanvasTexture(c);realSky.encoding=T.sRGBEncoding}
+  const x=realCx,g=x.createLinearGradient(0,0,0,256),t=C(p.top),h=C(p.hor);g.addColorStop(0,'#'+t.clone().multiplyScalar(.55).getHexString());g.addColorStop(.62,'#'+t.clone().lerp(h,.6).multiplyScalar(.7).getHexString());g.addColorStop(1,'#'+h.clone().multiplyScalar(.75).getHexString());x.fillStyle=g;x.fillRect(0,0,2,256);realSky.needsUpdate=true}
+ if(st==0){if(safeMode)scene.background=C(0x101d2e).lerp(C(0x060b16),p.n);else if(scene.background!==realSky)scene.background=realSky}
+ SK.uTop.value.set(p.top);SK.uHor.value.set(p.hor);SK.uGnd.value.set(p.g);SK.uSun.value.set(p.s).multiplyScalar(si/3);SK.uSunDir.value.copy(sunDir)}
+/* the reflections: a small render of the sky, too heavy for every frame */
+function setSky(){skyCol=skyKey();skyDir.copy(sunDir);const key=[SK.uTop,SK.uHor,SK.uSun].map(u=>u.value.getHex()).join()+sunDir.toArray().map(v=>v.toFixed(2));if(key===todKey)return;todKey=key;
+ if(pmrem){try{const rt=pmrem.fromScene(skyScene,.02);if(envRT)envRT.dispose();envRT=rt;scene.environment=rt.texture;work.sky++}catch(e){pmrem=null;scene.environment=null}}else{if(envRT){envRT.dispose();envRT=null}scene.environment=null}}
+let todNew=false,pendSh=false,pendSky=false,pendTx=false,shAt=0,skyAt=0,txAt=0,skyCol='';const skyDir=new V3(),skyKey=()=>[SK.uTop,SK.uHor,SK.uSun].map(u=>u.value.getHex()).join();
+function applyTod(){if(!cur)return;todNew=pendSh=pendSky=false;setLight();setSky();shDir.copy(sunDir);dirtyShadow();window.SUNDIAL&&SUNDIAL.sync()}
+/* while the dial moves: the light every frame, shadows about 10 times a second and only with the sun up, reflections 2 to
+   3 times a second and fewer around midday, when only the sun's place changes; whatever is left over is done as soon as the dial rests */
+const redrawSh=now=>{shAt=now;pendSh=false;shDir.copy(sunDir);dirtyShadow();work.shadow++};
+function todStep(now,dt){if(todPlay&&P.mode=='live'){todMin=(todMin+dt*PLAY)%DAYMIN;todNew=true}
+ if(todNew){todNew=false;if(cur){setLight();pendSh=pendSky=pendTx=true;window.SUNDIAL&&SUNDIAL.sync()}}
+ const sh=now-shAt>=Math.max(95,dt*2500);
+ if(pendSh&&sh){pendSh=false;if(sun.intensity>0&&shDir.distanceToSquared(sunDir)>2e-6)redrawSh(now)}
+ else if(sh&&dt<.25&&deco.visible&&P.mode=='live'&&sun.intensity>0&&(!moon||now-shAt>=1000))redrawSh(now);/* Paper's drifting clouds and birds share the same limit; their faint moonlit shadows move once a second */
+ if(pendSky&&now-skyAt>=Math.max(isMob?450:300,dt*8000)&&(!todPlay||skyCol!==skyKey()||skyDir.distanceToSquared(sunDir)>.011)){pendSky=false;skyAt=now;setSky()}
+ if(pendTx&&now-txAt>=100){pendTx=false;txAt=now;window._display&&_display.tick()}}
+function setMin(m){todMode='dial';todPre='';todMin=m;todNew=true}
+function saveTod(){try{localStorage.setItem(A.key+'-tod',todMode=='live'?'live':'m'+Math.round(todMin))}catch(_){}}
+function readTod(t){todPlay=false;todPre='';if(t in TODP){todMode='dial';todPre=t}else if(/^m\d+$/.test(t)){todMode='dial';todMin=Math.min(DAYMIN-1,+t.slice(1))}else todMode='live'}
+function goLive(){readTod('live');saveTod();applyTod();window._display&&_display.tick()}
 
 /* ---------- final grade ---------- */
 let comp=null;
@@ -898,10 +919,23 @@ $('#x').onclick=unfocus;
 $('#dest').innerHTML=CT.map(c=>`<button data-c="${c.id}">${esc(c.name)}</button>`).join('');
 $('#dest').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(CO.classList.contains('on')){document.body.classList.remove('point-places');coach(false)}const c=CT.find(x=>x.id==b.dataset.c);if(c&&(!cur||CITY(cur)[0]!==c))go(c.cities[0].ov)});
 $('#places').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.classList.contains('ov')&&b.dataset.k==cur){const t=CITY(cur)[1];if(t.views.length){openOv=openOv==t.ov?null:t.ov;places(cur);ping(openOv?600:480);const pl=$('#places'),k=$('#places .kids');if(k&&pl&&pl.scrollWidth>pl.clientWidth+2){pl.scrollTo({left:Math.max(0,k.offsetLeft-16),behavior:reduce?'auto':'smooth'})}}return}if(b){if(CO.classList.contains('on')){document.body.classList.remove('point-places');coach(false)}go(b.dataset.k);seen('places')}});
-const TODS=['live','day','sunset','night'],TODN={live:'Live light',day:'Day',sunset:'Sunset',night:'Night'};
-function todUI(){const b=$('#tod');b.dataset.t=todMode;b.setAttribute('aria-label','Lighting: '+TODN[todMode]);$('#todL').textContent=TODN[todMode]}
-$('#tod').onclick=()=>{todMode=TODS[(TODS.indexOf(todMode)+1)%4];try{localStorage.setItem(A.key+'-tod',todMode)}catch(_){}applyTod();todUI();toast(TODN[todMode]);ping(520)};
-try{const t=localStorage.getItem(A.key+'-tod');if(t&&(t=='live'||TOD[t]))todMode=t}catch(e){}todUI();
+try{readTod(localStorage.getItem(A.key+'-tod')||'live')}catch(e){}
+/* a clean picture of the map as it is framed now, for the postcard: no controls, names or hologram */
+const bgFor=st=>{const c=STY[st]||STY[0];return safeMode?(st==0?C(0x101d2e).lerp(C(0x060b16),U.uNight.value):C(c.bg)):st==0?(realSky||C(c.bg)):st==3?C(c.bg):SKY[st]};
+function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>innerHeight,w=land?1500:1200,h=land?1000:1350,a=innerWidth/innerHeight,t=Math.tan(cam.fov*PI/360)*(land?1:a/(w/h));
+ const k=new T.PerspectiveCamera(Math.atan(t)*360/PI,w/h,cam.near,cam.far),o=document.createElement('canvas');o.width=w;o.height=h;
+ k.position.set(cam_.tgt.x+Math.sin(cam_.az)*Math.cos(cam_.el)*cam_.dist,cam_.tgt.y+Math.sin(cam_.el)*cam_.dist,cam_.tgt.z+Math.cos(cam_.az)*Math.cos(cam_.el)*cam_.dist);k.lookAt(cam_.tgt);
+ const sz=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),up=PU.uPR.value,old=scene.background,bx=H.box&&H.box.visible;
+ applyTod();/* the light, reflections and shadows of exactly this moment, not the last ones the dial had time for */
+ const bg=H.on?old:scene.background,holoBack=window.HOLO&&HOLO.clean?HOLO.clean():null;
+ let ok=false;try{if(H.box)H.box.visible=false;scene.background=bgFor(style);PU.uPR.value=w/innerWidth;renderer.setDrawingBufferSize(w,h,1);renderer.render(scene,k);o.getContext('2d').drawImage(renderer.domElement,0,0,w,h);ok=true}catch(e){console.warn(e);o.width=o.height=0}
+ finally{if(holoBack)holoBack();if(H.box)H.box.visible=bx;scene.background=bg;PU.uPR.value=up;renderer.setDrawingBufferSize(sz.x,sz.y,pr);
+  /* draw the screen again before it is shown, so nothing flickers */
+  try{if(comp)comp.render();else if(!(window.HOLO&&HOLO.ok&&HOLO.render()))renderer.render(scene,cam)}catch(_){}}
+ return ok?o:null}
+if(window.SUNDIAL)SUNDIAL.init({now:clock,midnight,place:()=>{const v=V(cur||A.start||A.views[0].id),l=cur?lonlat():[v.lat,0];return{id:v.id,name:v.name,tz:v.tz,lat:l[0],lon:l[1]}},live:()=>todMode=='live',fanLive:()=>style==3&&todMode=='live',playing:()=>todPlay,
+ set:setMin,fan:()=>style==3,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);if(!!on!==todPlay){todPlay=!!on;todNew=true}},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
+ credit:()=>(cur=='victoria'?'Aerial: World Bank Drone4Development, CC BY 4.0. ':'')+'Contains modified Copernicus Sentinel data and Copernicus DEM. Buildings © OpenStreetMap contributors, Overture Maps Foundation'});
 let exT=1;const exB=$('#exag');exB.onclick=()=>{if(!act)return;const on=exT<1.01;exT=on?act.meta.exag:1;exB.setAttribute('aria-pressed',on);exB.textContent=on?`Relief ×${act.meta.exag}`:'True relief';toast(on?`Heights stretched ×${act.meta.exag} to show the relief`:'True-scale heights');ping(520)};
 {const hb=$('#holo');if(hb)hb.onclick=()=>{H.on=H.on?0:1;try{localStorage.setItem(A.key+'-holo',H.on?'1':'0')}catch(_){}holoUI();ping(H.on?760:420);
  if(H.on)faceOn();else{faceOff();toast('Hologram off')}fitNow()};holoUI();if(window.HOLO)HOLO.init({T,scene,cam,renderer,comp,U,E,H,cam_,des,A,vo,table,rimM,root,fitNow,fitV:()=>fit,faceOn,faceOff,holoUI,renderInfo,syncBg:()=>{todKey='';applyTod()},toast:(t,ms)=>toast(t,ms),ping:f=>ping(f)});else if(H.on)faceOn(true)}
@@ -971,14 +1005,16 @@ $('#info').onclick=()=>{if(!act)return;const m=act.meta,sc=(m.scenes||[]).map(d=
 $('#ix').onclick=()=>{$('#infoS').classList.remove('on');window._restoreFocus&&window._restoreFocus()};
 addEventListener('keydown',e=>{
  if(e.key=='Escape'){
+  if($('#postS').classList.contains('on')){SUNDIAL.closePost();return}
   const hp=$('#holoP');if(hp&&hp.classList.contains('on')){const x=hp.querySelector('.x');if(x)x.click();return}
   if($('#setS').classList.contains('on')){window._closeSet?window._closeSet():$('#setS').classList.remove('on');return}
   if($('#jourS')&&$('#jourS').classList.contains('on')){window._closeJour?window._closeJour():$('#jourS').classList.remove('on');return}
   if($('#infoS').classList.contains('on')){$('#ix').click();return}
   if(CO.classList.contains('on')){document.body.classList.remove('point-places');coach(false);return}
+  if(window.SUNDIAL&&SUNDIAL.isOpen()){SUNDIAL.close();return}
   if(focused>=0||card.classList.contains('on'))unfocus();
   return}
- const modal=document.querySelector('#setS.on,#infoS.on,#jourS.on,#holoP.on,#coach.on');
+ const modal=document.querySelector('#setS.on,#infoS.on,#jourS.on,#holoP.on,#coach.on,#postS.on');
  if(modal||e.target.closest&&e.target.closest('input,select,textarea'))return;
  const onCanvas=document.activeElement===cv;
  const k=e.key.toLowerCase();
@@ -1054,7 +1090,7 @@ function zones(){const B=document.body,w=innerWidth,h=innerHeight;B.classList.to
  if(B.classList.contains('stand')){Z.stand=true;const hy=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hinge'))||h/2,t2=ti.bottom+6;Z.top=t2;Z.bot=hy-6;Z.tl=tl.left-6;Z.tb=tl.bottom+6;Z.free=Math.max(.3,Math.min(1,(hy-t2)/h));Z.cy=(t2+hy)/2-h/2}
  hudT=-9;lblSig='';
  if(typeof fitNow=='function')fitNow()}
-window._zones=zones;
+window._zones=zones;window._hud=()=>{hudT=-9;lblSig=''};/* a panel came or went: the names find their room again */
 addEventListener('resize',()=>requestAnimationFrame(zones));
 function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o);requestAnimationFrame(zones);if(!cur){wasOpen=o;return}
  if(opened===null){opened=true;wasOpen=o;return}if(o===wasOpen)return;const grew=o&&wasOpen===false;wasOpen=o;
@@ -1070,7 +1106,7 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  setPaper(G(id).id);
  if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;if(style!==targetStyle)applyStyle(targetStyle);syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
- const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';hintX=0;/* back to the middle if there is room */
+ const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();window._display&&_display.tick();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';hintX=0;/* back to the middle if there is room */
  if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
  document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop()}
 addEventListener('resize',resize);
@@ -1099,14 +1135,13 @@ function runWatchdog(now){if(!act||P.mode!='live'||U.uNight.value>.8||(window.HO
   let lit=0;for(let gy=1;gy<=3&&!lit;gy++)for(let gx=1;gx<=3;gx++){gl.readPixels((w*gx/4)|0,(h*gy/4)|0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,wdPx);if(wdPx[0]>3||wdPx[1]>3||wdPx[2]>3){lit=1;break}}
   if(!lit&&!safeMode)enterSafeMode('black-frame');else noDraw(!lit)}catch(_){}}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const rdt0=Math.max(0,(now-last)/1000),dt=Math.min(.05,rdt0),adt=Math.min(P.t>0?1.5:.05,rdt0),slowNow=rdt0>.3;/* adt: real time for the rise-up, so a slow screen skips frames instead of stretching it; the first frame, held up by loading, doesn't count */last=now;time+=dt;U.uTime.value=time;idle+=dt;
- sizeCheck();accT+=Math.min(slowPrev?2:.25,rdt0);slowPrev=slowNow;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
+ sizeCheck();todStep(now,Math.min(.25,rdt0));accT+=Math.min(slowPrev?2:.25,rdt0);slowPrev=slowNow;frames++;if(accT>2.0){window._fps=frames/accT;const np=safeMode?PR:nextSharp(sharp,PR,topPR,window._fps);if(np!==PR){PR=np;renderer.setPixelRatio(PR);PU.uPR.value=PR;resize()}accT=0;frames=0}
  if(P.mode=='pop'){const t=P.t+=adt;E.uOn.value=easeO(t/.7);E.uPulse.value=t*2.6;U.uReveal.value=-.05+easeO((t-.45)/2.1)*3.95;U.uPop.value=(t-.4)*1.15;if((++shFrame&1)===0&&!slowNow)dirtyShadow();
   if(t>2.1)lbEls.forEach((e,i)=>{if(t>2.1+i*.1)e.style.opacity='1'});if(t>3.6){P.mode='live';lbEls.forEach(e=>e.style.opacity='1');U.uReveal.value=10;U.uPop.value=9;dirtyShadow();if(!P.guided){P.guided=1;let c=0;try{c=localStorage.getItem(A.key+'-coach')}catch(e){}if(!c)coach(true);else hintsOn()}}}
  else if(P.mode=='collapse'){const k=clamp((P.t+=adt)/.38);U.uReveal.value=-.05+(P.from+.05)*(1-k*k*k);E.uOn.value=Math.max(.3,1-k);if((++shFrame&1)===0&&!slowNow)dirtyShadow();if(k>=1){P.mode='off';U.uReveal.value=-1;U.uPop.value=0;const cb=P.cb;P.cb=null;cb&&cb()}}
  else if(P.mode=='cover'){E.uOn.value=.22+.08*Math.sin(time*2.2);U.uReveal.value=-1;U.uPop.value=0;E.uPulse.value=9}
  else if(P.mode=='live')E.uOn.value=1;
  E.uOn.value*=(STY[style]||STY[0]).on;SL.value+=((P.mode=='live'?1:0)-SL.value)*Math.min(1,dt*1.5);decoTick(time,P.mode=='live'||P.mode=='pop'&&P.t>2.5);
- if(deco.visible&&P.mode=='live'&&(++shFrame&3)===0&&!slowNow)dirtyShadow();
  {const pp=style==2,kk=1-Math.exp(-dt*4),exGoal=exT*(pp?PAPX:1),hbGoal=pp?PAPB:1;
   const dex=exGoal-U.uExag.value,dhb=hbGoal-U.uHB.value;
   U.uExag.value+=dex*kk;U.uHB.value+=dhb*kk;
@@ -1144,7 +1179,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  runWatchdog(now);
  if(act&&P.mode!='cover'&&P.mode!='off'&&performance.now()>=lblFreezeUntil){
   const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
-  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),$('#nodraw'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}const hb=$('#hint.on');hintB=hb&&hb.offsetWidth?{x:hb.offsetLeft,y:hb.offsetTop,w:hb.offsetWidth/2,h:hb.offsetHeight}:null}
+  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#sunP.on'),document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),$('#nodraw'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}const hb=$('#hint.on');hintB=hb&&hb.offsetWidth?{x:hb.offsetLeft,y:hb.offsetTop,w:hb.offsetWidth/2,h:hb.offsetHeight}:null}
   const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;
   if(!sig||sig!==lblSig){lblSig=sig;
    const ey=U.uExag.value/(act.ex||1),L=[];
@@ -1181,7 +1216,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
    placeHint(taken,hudR.length,w)}}
 }
 if(A.debug){/* test hooks: ?debug in the address; ?fast skips the rise-up animation */
- window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{todMode=t;applyTod();todUI()},focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),pins:()=>marks,cam:des,jump:()=>{cam_.az=des.az;cam_.el=des.el;cam_.dist=des.dist;cam_.tgt.copy(des.tgt)},H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
+ window._atlas={go,style:st=>{if(!VALID_STYLES.includes(st))st=0;targetStyle=st;try{localStorage.setItem(A.key+'-style',st)}catch(_){}applyStyle(st);if(/[?&]fast/.test(location.search)){P.mode='live';U.uReveal.value=10;U.uPop.value=9}},tod:t=>{readTod(t);applyTod()},dial:m=>{setMin(m)},clock:()=>({mode:todMode,min:todMin,playing:todPlay,el:SUN.pos(clock(),...lonlat()).el,az:SUN.pos(clock(),...lonlat()).az,si:sun.intensity,night:U.uNight.value,dir:sunDir.toArray()}),work,step:todStep,capture,focus:i=>focus(i),unfocus,marks:()=>marks.map(m=>m.t),pins:()=>marks,cam:des,jump:()=>{cam_.az=des.az;cam_.el=des.el;cam_.dist=des.dist;cam_.tgt.copy(des.tgt)},H,P,U,renderInfo,enterSafeMode,fps:()=>window._fps,nextSharp,ready:()=>!busy&&P.mode=='live'};
  if(/[?&]fast/.test(location.search))reduceFast=1}
 resize();go(A.start||A.views[0].id).catch(e=>{/* never leave the opening screen up */console.error(e);busy=false;const ld=$('#load');ld.classList.add('on','err');ld.setAttribute('role','alert');ld.innerHTML='<span>The map could not start.</span><button class="retry" type="button">Reload</button>';ld.querySelector('.retry').onclick=()=>location.reload()}).then(()=>{resize();setTimeout(()=>bootDone(),150)});
 requestAnimationFrame(t=>{last=t;frame(t)});

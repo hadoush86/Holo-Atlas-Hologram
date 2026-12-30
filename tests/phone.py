@@ -163,6 +163,13 @@ with sync_playwright() as p:
             pg.evaluate("""([x, y]) => { const c = document.querySelector('#c'), f = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, { bubbles: true, isPrimary: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
               f('pointerdown', 71, 20, 600); f('pointerdown', 72, x, y); f('pointerup', 72, x, y) }""", [q["x"], q["y"]]); pg.wait_for_timeout(500)
             got = pg.evaluate(name); check(got == "Dubai Marina", f"A scripted tap opens it too, after a finger that never lifted ({got!r})")
+        # the same with the sun dial open
+        pg.evaluate("() => _atlas.unfocus()"); pg.wait_for_timeout(2500); tap(pg, "#tod"); pg.evaluate(FRAMES, 5); pg.wait_for_timeout(600); shot(pg, f"nodraw_dial_{w}")
+        o = pg.evaluate("() => { const a = document.querySelector('#nodraw').getBoundingClientRect(), b = document.querySelector('#sunP').getBoundingClientRect(); return [a.top, a.bottom, b.top].map(Math.round) }"); check(on(pg, "#sunP") and o[0] > 0 and o[1] <= o[2], f"{w} wide: with the sun dial open the explanation stands clear above it ({o})")
+        pg.evaluate("() => document.body.classList.add('holo')"); pg.wait_for_timeout(700); o = pg.evaluate("() => { const a = document.querySelector('#nodraw').getBoundingClientRect(), b = document.querySelector('#sunP').getBoundingClientRect(); return [a.top, a.bottom, b.top].map(Math.round) }"); check(o[0] > 0 and o[1] <= o[2], f"{w} wide: also where the hologram lifts the dial ({o})"); pg.evaluate("() => document.body.classList.remove('holo')"); pg.wait_for_timeout(700)
+        q = [k for k in pg.evaluate(PINS) if k["t"] == "Dubai Marina"][0]; c = pg.evaluate(ONPIN); check(q["named"] or q["dot"], f"{w} wide, dial open: Dubai Marina shows its name or its dot ({q['x']:.0f},{q['y']:.0f}; explanation over {c})")
+        m = pg.evaluate("i => { const r = document.querySelectorAll('#labels .lb')[i].querySelector('button').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }", q["i"])
+        pg.touchscreen.tap(*m); pg.wait_for_timeout(700); got = pg.evaluate(name); check(got == "Dubai Marina", f"{w} wide, dial open: a tap on Dubai Marina opens it ({got!r})")
         pg.context.close()
     b.close()
 end()

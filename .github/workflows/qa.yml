@@ -86,6 +86,32 @@ jobs:
           name: phone-${{ matrix.engine }}-${{ matrix.part }}
           path: shots
           retention-days: 7
+  dial:
+    name: Sun dial and postcard
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright browser
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Check the dial, the light and the postcard at phone size
+        run: python3 -u tests/dial.py ${{ matrix.engine }} shots ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dial-${{ matrix.engine }}-${{ matrix.part }}
+          path: shots
+          retention-days: 7
   names:
     name: Every pin name
     runs-on: ubuntu-latest
