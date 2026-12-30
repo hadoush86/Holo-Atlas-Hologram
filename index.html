@@ -529,13 +529,15 @@ body.compact.short.holo:not(.stand) #sunP{bottom:calc(var(--sb) + 84px)}
 /* half-open phone: the dial takes the place of the places on the lower half; the large clock follows it */
 body.stand #sunP{left:auto;right:var(--sr);transform:none;width:min(58vw,520px);bottom:calc(var(--sb) + 12px)}body.stand.dialing #standR{visibility:hidden}
 @media (horizontal-viewport-segments:2){#sunP{left:calc(env(viewport-segment-left 1 0) + (env(viewport-segment-width 1 0) / 2));width:min(520px,calc(env(viewport-segment-width 1 0) - 20px))}}
+/* two lines kept for the sun's place, so the panel doesn't change height while the day plays */
+@media (max-width:520px){.sdt small{min-height:2.5em}}
 @media (max-width:360px){.sdb{gap:4px}.sdb button{padding:0 9px}#sdPlay span{display:none}}
 @media (prefers-reduced-motion:reduce){#sunP{transition:none}}
 /* postcard */
 #postS{bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.96);width:max-content;max-width:calc(100vw - 28px);max-height:calc(100% - var(--st) - var(--sb) - 24px);overflow:auto;padding:16px;z-index:6}
 #postS.on{transform:translate(-50%,-50%) scale(1)}#postS.gl::before,#postS.gl::after{display:none}
 #postS h3{margin:0 0 10px;padding-right:44px}#postS .pw img{display:block;width:auto;height:auto;max-width:min(560px,calc(100vw - 60px));max-height:calc(100dvh - var(--st) - var(--sb) - 200px);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-#postS .srow{margin-top:14px}#postS a.pl{display:inline-flex;align-items:center;text-decoration:none}#postS .pl[hidden]{display:none}#postS .note{margin:8px 0 0;font-size:12.5px;color:var(--dim)}#postS .note:empty{display:none}
+#postS .srow{margin-top:14px}#postS a.pl{color:#eaf4f7;display:inline-flex;align-items:center;text-decoration:none}#postS .pl[hidden]{display:none}#postS .note{margin:8px 0 0;font-size:12.5px;color:var(--dim)}#postS .note:empty{display:none}
 @media (max-height:430px) and (orientation:landscape){#postS{display:grid;grid-template-columns:auto auto;gap:0 16px;align-items:center;padding:12px 14px}#postS.sheet h3{grid-column:2;margin:0;align-self:end;font-size:24px}#postS .pw{grid-column:1;grid-row:1/4}#postS .pw img{max-width:52vw;max-height:calc(100dvh - 52px)}#postS .srow{grid-column:2;flex-direction:column;align-items:stretch}#postS .note{grid-column:2}}
 .sr-only{position:fixed;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 </style>

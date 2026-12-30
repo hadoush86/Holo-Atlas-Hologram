@@ -10,9 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         engine: [webkit, chromium]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps ${{ matrix.engine }}
-      - run: LOG_SHOTS=1 PHONE_DRY=1 timeout 1800 python3 -u tests/dial.py ${{ matrix.engine }} shots || true
+      - run: LOG_SHOTS=1 PHONE_DRY=1 timeout 1800 python3 -u tests/dial.py ${{ matrix.engine }} shots ${{ matrix.part }} || true

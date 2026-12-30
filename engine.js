@@ -918,7 +918,7 @@ $('#places').addEventListener('click',e=>{const b=e.target.closest('button');if(
 try{readTod(localStorage.getItem(A.key+'-tod')||'live')}catch(e){}
 /* a clean picture of the map as it is framed now, for the postcard: no controls, names or hologram */
 const bgFor=st=>{const c=STY[st]||STY[0];return safeMode?scene.background:st==0?(realSky||C(c.bg)):st==3?C(c.bg):SKY[st]};
-function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>innerHeight,w=land?1500:1200,h=land?1000:1500,a=innerWidth/innerHeight,t=Math.tan(cam.fov*PI/360)*(land?1:a/(w/h));
+function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>innerHeight,w=land?1500:1200,h=land?1000:1350,a=innerWidth/innerHeight,t=Math.tan(cam.fov*PI/360)*(land?1:a/(w/h));
  const k=new T.PerspectiveCamera(Math.atan(t)*360/PI,w/h,cam.near,cam.far),o=document.createElement('canvas');o.width=w;o.height=h;
  k.position.set(cam_.tgt.x+Math.sin(cam_.az)*Math.cos(cam_.el)*cam_.dist,cam_.tgt.y+Math.sin(cam_.el)*cam_.dist,cam_.tgt.z+Math.cos(cam_.az)*Math.cos(cam_.el)*cam_.dist);k.lookAt(cam_.tgt);
  const sz=renderer.getSize(new THREE.Vector2()),pr=renderer.getPixelRatio(),up=PU.uPR.value,bg=scene.background,bx=H.box&&H.box.visible,hid=[];
