@@ -2,13 +2,15 @@
 """
 Holo Atlas on a phone held upright, with touch: the names under the place photos stay apart, every pin can be tapped,
 nothing covers Settings or the hologram panel, hidden controls keep taps, and a browser that can't draw or save says so.
-Run: python3 -u tests/phone.py [webkit|chromium] [screenshot_dir]
+Run: python3 -u tests/phone.py [webkit|chromium] [screenshot_dir] [1|2]
+Part 2 is the pins of the other maps, part 1 is the rest; both without a part.
 """
 import http.server, socketserver, threading, os, sys, base64
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else "webkit"
 SHOTS = sys.argv[2] if len(sys.argv) > 2 else None
+PART = sys.argv[3] if len(sys.argv) > 3 else ""
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
 class Q(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
@@ -19,6 +21,10 @@ fails = []
 def check(ok, m):
     print(("  PASS " if ok else "  FAIL ") + m)
     if not ok: fails.append(m)
+def end():
+    print(f"=== {ENGINE} PHONE SUMMARY: {len(fails)} failures ===")
+    for f in fails: print("  - " + f)
+    sys.exit(1 if fails and not os.environ.get("PHONE_DRY") else 0)
 FRAMES = "n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f() })"
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] if ENGINE == "chromium" else []
 # names in the strip: the drawn text of neighbours, and whether any name is cut off
@@ -50,7 +56,7 @@ with sync_playwright() as p:
     print("=== Names under the place photos ===")
     pg = page("?debug&fast#marina")
     shot(pg, "marina")
-    for w, h in ((390, 844), (430, 932), (360, 780)):
+    for w, h in ((390, 844), (430, 932), (360, 780)) if PART != "2" else ():
         pg.set_viewport_size({"width": w, "height": h}); pg.wait_for_timeout(300)
         for id in ("marina", "abu", "city", "winelands", "sey"):
             pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id); pg.wait_for_timeout(500)
@@ -60,6 +66,7 @@ with sync_playwright() as p:
     print("=== Every pin on screen can be tapped ===")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     for id, must in (("marina", "Dubai Marina"), ("city", None), ("creek", "Dubai Creek"), ("corniche", "Corniche"), ("saadiyat", "Saadiyat Beach")):
+        if PART and (id == "marina") != (PART == "1"): continue
         pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id)
         home = "() => { const d = _atlas.cam; return { az: d.az, el: d.el, dist: d.dist, t: d.tgt.toArray() } }"; H = pg.evaluate(home)
         back = "h => { _atlas.unfocus(); const d = _atlas.cam; d.az = h.az; d.el = h.el; d.dist = h.dist; d.tgt.fromArray(h.t); _atlas.jump() }"
@@ -81,6 +88,7 @@ with sync_playwright() as p:
             check(got == q["t"], f"{id}: a tap on the pin of {q['t']} ({'name' if q['named'] else 'dot'}) opens it ({got!r})" + ("" if got == q["t"] else f", at {r['x']:.0f},{r['y']:.0f} on {pg.evaluate('([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.textContent.slice(0, 40)) }', [r['x'], r['y']])}"))
         pg.evaluate(back, H)
     pg.context.close()
+    if PART == "2": b.close(); end()
 
     print("=== Nothing covers Settings or the hologram panel ===")
     pg = page("?debug&fast&check#sey")
@@ -124,6 +132,4 @@ with sync_playwright() as p:
     except Exception: nd = None
     check(bool(nd), f"A map that stays black is explained ({nd})"); shot(pg, "nodraw")
     b.close()
-print(f"=== {ENGINE} PHONE SUMMARY: {len(fails)} failures ===")
-for f in fails: print("  - " + f)
-sys.exit(1 if fails and not os.environ.get("PHONE_DRY") else 0)
+end()
