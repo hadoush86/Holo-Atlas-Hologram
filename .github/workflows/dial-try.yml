@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: ["webkit dial.py webkit shots 1", "webkit dial.py webkit shots 2", "webkit dial.py webkit shots 3", "webkit dial.py webkit shots 4", "chromium dial.py chromium shots 1", "chromium dial.py chromium shots 2", "chromium dial.py chromium shots 3", "chromium dial.py chromium shots 4", "webkit phone.py webkit shots 2", "chromium phone.py chromium shots 2"]
+        run: ["webkit dial.py webkit shots 2", "webkit dial.py webkit shots 4", "chromium dial.py chromium shots 4", "webkit phone.py webkit shots 1", "chromium phone.py chromium shots 1"]
     steps:
       - uses: actions/checkout@v4
       - env:
