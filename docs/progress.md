@@ -381,6 +381,11 @@ The test ran in an in-app browser. In Safari on the real iPhone the maps draw. T
 5. Dubai Marina couldn't be tapped in Marina & Palm: it was only a name printed on the map, though it has its own card. It is now a pin, and so are Dubai Creek, Corniche and Saadiyat Beach in their own maps. A pin whose name waits for room now keeps its dot, so it can be seen and tapped. After a tap on a dot the map moves, and on a slow screen the browser's click could land on a neighbour's name and open that instead; such a late click is now ignored.
 6. Hidden controls: a tap that lands while they fade (1.5 s) still works. After that the first touch only brings them back, so nothing is pressed unseen. Touch or mouse goes by the last one used.
 
+# R3.7 (30 Dec 2026): two points from a phone-size test of R3.6
+
+1. Dubai Marina still couldn't be tapped in a browser that doesn't draw the map: R3.6's own message, "This browser isn't drawing the 3D map", stood in the middle of the screen, right on top of that pin, and caught the taps. It now stands between the map and the controls and lets taps through. The unseen button of a waiting pin also sits on its dot now, so VoiceOver and anything else that taps the middle of a button hits the pin, and a finger whose lift was never reported no longer blocks later taps on dots.
+2. The shade behind an opened group's places had such round corners that they cut through the last name ("Old Dubai"). It is squarer, with more room at the end.
+
 # R4: a sun dial and a postcard
 
 1. The Light button opens the sun dial: today's real path of the sun over the place, from midnight to midnight, with sunrise and sunset. Drag along it, use the arrow keys, play 24 hours in 48 seconds, or go back to Live. The chosen time is kept, also from place to place, and the clock on the main screen shows it with the words "Sun dial".
