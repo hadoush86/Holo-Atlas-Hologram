@@ -123,7 +123,7 @@ with sync_playwright() as p:
         FAKE = "s => { const d = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true }); d('standalone', true); d('canShare', () => s); d('share', s ? async () => { throw new Error('no') } : undefined) }"
         SEE = "() => { const v = q => { const e = document.querySelector(q); return e.getClientRects().length ? e.textContent : '' }; return [v('#postShare'), v('#postSave'), v('#postN'), document.activeElement.id] }"
         for s, want in ((True, ["Save or share", "", "", "postShare"]), (False, ["", "", "Press and hold the picture to save it.", "postX"])):
-            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); pg.wait_for_timeout(700); o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
+            pg.evaluate(FAKE, s); pg.evaluate("() => SUNDIAL.postcard()"); pg.wait_for_timeout(1500); o = pg.evaluate(SEE); check(o == want, f"Home screen app, sharing {s}: no download that could trap the person ({o})"); shot(pg, f"app_share_{s}")
             if s: tap(pg, "#postShare"); o = pg.evaluate(SEE); check("Press and hold" in o[2], f"When sharing fails there, it says how to save ({o[2]})")
             tap(pg, "#postX")
         pg.context.close()

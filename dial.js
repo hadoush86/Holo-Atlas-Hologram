@@ -97,5 +97,5 @@ async function make(){let o;try{o=c.capture()}catch(e){console.warn(e)}if(!o){c.
  const hm=new Date(ms+SUN.offset(p.tz,ms)).toISOString().slice(11,16).replace(':','');file=new File([b],`holo-atlas-${p.id}-${hm}.jpg`,{type:'image/jpeg'});
  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);pic.src=url;pic.width=kw;pic.height=kh;pic.alt=`Postcard of ${p.name}, ${fmt(ms,p.tz)}, ${date}`;const a=$('#postSave');a.href=url;a.download=file.name;
  let sh=false;try{sh=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}const ap=app();$('#postShare').hidden=!sh;$('#postShare').textContent=ap?'Save or share':'Share';a.hidden=ap;say(ap&&!sh?HOLD:'');
- postBack=document.activeElement;if(P.contains(postBack))postBack=$('#tod');post.classList.add('on');setTimeout(()=>(sh?$('#postShare'):ap?$('#postX'):a).focus({preventScroll:true}),40);c.ping(760)}
+ postBack=document.activeElement;if(P.contains(postBack))postBack=$('#tod');post.classList.add('on');const to=sh?$('#postShare'):ap?$('#postX'):a,go=n=>{if(!post.classList.contains('on'))return;to.focus({preventScroll:true});if(document.activeElement!==to&&n)setTimeout(go,80,n-1)};setTimeout(go,40,12);/* the sheet can take a moment to become visible on a busy phone */c.ping(760)}
 })();
