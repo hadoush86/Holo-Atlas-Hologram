@@ -315,6 +315,8 @@ const css=document.createElement('style');css.textContent=`
 #holoP{display:flex;flex-direction:column;contain:paint;isolation:isolate;will-change:transform,opacity;overscroll-behavior:contain}#holoP>*{order:2;flex:none}#holoP>.eb.top,#holoP>h3{order:0}#holoP>.btns{order:1;margin:8px 0 2px}
 @media (orientation:portrait) and (max-width:600px){html body #holoP{max-height:min(64vh,560px)}}
 #holoP.gl{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,rgba(255,255,255,.07)),rgba(8,14,22,.62);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8)}
+/* the panel scrolls, and its light and rim would scroll along as a pale patch over the settings */
+#holoP.gl::before,#holoP.gl::after{display:none}
 #holoP h3{font:500 27px/1.05 var(--serif,Georgia,serif);margin:0 40px 2px 0;color:#f1fbff;letter-spacing:.004em}
 #holoP .eb{margin:10px 0 7px;font:600 10px/1.2 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(200,232,242,.62)}
 #holoP .eb.top{margin:0 0 2px;color:#7fe9ff}

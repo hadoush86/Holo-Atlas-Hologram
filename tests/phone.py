@@ -59,20 +59,25 @@ with sync_playwright() as p:
 
     print("=== Every pin on screen can be tapped ===")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
-    for id, must in (("marina", "Dubai Marina"), ("city", None)):
+    for id, must in (("marina", "Dubai Marina"), ("city", None), ("creek", "Dubai Creek"), ("corniche", "Corniche"), ("saadiyat", "Saadiyat Beach")):
         pg.evaluate("id => _atlas.go(id)", id); pg.wait_for_function("id => _atlas.ready() && location.hash === '#' + id", arg=id)
         home = "() => { const d = _atlas.cam; return { az: d.az, el: d.el, dist: d.dist, t: d.tgt.toArray() } }"; H = pg.evaluate(home)
         back = "h => { _atlas.unfocus(); const d = _atlas.cam; d.az = h.az; d.el = h.el; d.dist = h.dist; d.tgt.fromArray(h.t); _atlas.jump() }"
         pg.evaluate(back, H); pg.evaluate(FRAMES, 4); pg.wait_for_timeout(600); P = [q for q in pg.evaluate(PINS) if q["k"] != "area"]
+        shot(pg, "pins_" + id)
         seen = [q for q in P if (q["named"] or q["dot"]) and q["op"] > .5]
         print(f"    {id}: {len([q for q in P if q['named']])} names, {len([q for q in P if q['dot']])} dots, not on screen: {[q['t'] for q in P if q not in seen]}")
         if must: check(any(q["t"] == must for q in seen), f"{id}: {must} shows its name or its dot")
         for q in seen:
-            pg.evaluate(back, H); pg.evaluate(FRAMES, 3)
-            r = [k for k in pg.evaluate(PINS) if k["i"] == q["i"]][0]
-            pg.touchscreen.tap(r["x"], r["y"]); pg.wait_for_timeout(300)
+            # the map slides back after a card closes: tap once the pin has come to rest
+            pg.evaluate(back, H); r = {"x": 1e9, "y": 0}
+            for _ in range(60):
+                pg.wait_for_timeout(120); pg.evaluate(FRAMES, 2); n = [k for k in pg.evaluate(PINS) if k["i"] == q["i"]][0]
+                still = abs(n["x"] - r["x"]) + abs(n["y"] - r["y"]) < .5; r = n
+                if still: break
+            pg.touchscreen.tap(r["x"], r["y"]); pg.wait_for_timeout(500)
             got = pg.evaluate("() => document.querySelector('#card').classList.contains('on') ? document.querySelector('#cn').textContent.trim() : ''")
-            check(got == q["t"], f"{id}: a tap on the pin of {q['t']} ({'name' if q['named'] else 'dot'}) opens it ({got!r})")
+            check(got == q["t"], f"{id}: a tap on the pin of {q['t']} ({'name' if q['named'] else 'dot'}) opens it ({got!r})" + ("" if got == q["t"] else f", at {r['x']:.0f},{r['y']:.0f} on {pg.evaluate('([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.id || e.textContent.slice(0, 40)) }', [r['x'], r['y']])}"))
         pg.evaluate(back, H)
     pg.context.close()
 
@@ -97,7 +102,7 @@ with sync_playwright() as p:
 
     print("=== Hidden controls and taps ===")
     pg = page("?debug&fast&rest=fast#sey", rest=1)
-    pg.wait_for_function("() => document.body.classList.contains('asleep')")
+    pg.touchscreen.tap(195, 640); pg.wait_for_function("() => document.body.classList.contains('asleep')")
     tap(pg, "#set"); check(not on(pg, "#setS") and not pg.evaluate("() => document.body.classList.contains('idle')"), "Once the controls are gone, the first tap brings them back and presses nothing")
     tap(pg, "#set"); check(on(pg, "#setS"), "The next tap works"); tap(pg, "#setX")
     pg.evaluate("() => { document.body.classList.remove('asleep'); document.body.classList.add('idle') }"); tap(pg, "#set")

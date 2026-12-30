@@ -383,7 +383,7 @@ body.holo #dim{opacity:0;pointer-events:none}
 body.idle #hud .tools,body.idle #style,body.idle #hunt,body.idle #bottom,body.idle .brand,body.idle #sub,body.idle #hint{opacity:0}
 body.idle .brand,body.idle #sub,body.idle #hint{pointer-events:none}
 /* on touch the first tap only brings hidden controls back, once they have been gone for a moment (a tap already on its way still works); with a mouse they stay clickable, so the first click works */
-@media not all and (hover:hover) and (pointer:fine){body.asleep #hud .tools,body.asleep #style,body.asleep #bottom,body.asleep #hud .tools *,body.asleep #style *,body.asleep #hunt,body.asleep #bottom *{pointer-events:none}}
+body.asleep #hud .tools,body.asleep #style,body.asleep #bottom,body.asleep #hud .tools *,body.asleep #style *,body.asleep #hunt,body.asleep #bottom *{pointer-events:none}
 body.idle #hud::before{opacity:.45}
 #infoS label.ck{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#d2dde2;cursor:pointer;margin-top:4px}
 #infoS input[type=checkbox]{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
@@ -401,6 +401,8 @@ body.compact.short #lt{display:none}body.idle #lt{opacity:.75}
 /* a settings or info sheet covers the middle: the tool rail steps back so it doesn't show through the glass */
 body:has(#setS.on) #hud .tools,body:has(#infoS.on) #hud .tools{opacity:0;pointer-events:none}
 #setS{bottom:auto;top:50%;transform:translate(-50%,-46%) scale(.96);width:min(600px,calc(100vw - 28px));max-height:calc(100% - var(--st) - var(--sb) - 24px);overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px}
+/* these panels scroll, and their light and rim would scroll along as a pale patch over the rows: leave them to the plain edge */
+#setS.gl::before,#setS.gl::after,#infoS.gl::before,#infoS.gl::after{display:none}
 #setS.on{transform:translate(-50%,-50%) scale(1)}
 #setS h3{margin-bottom:2px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -899,7 +901,9 @@ desc:{
  let t=0;const busy=()=>B.classList.contains('coaching')||B.classList.contains('carded')||B.classList.contains('dimmed')||B.classList.contains('tips')||!!$('#card.on,#coach.on,#load.on,#holoDg.on,#iris.on,#jourS.on')||B.classList.contains('switching')||!$('#boot').classList.contains('gone')||over();
  /* hide only after 7 s with nothing open: a guide, card or sheet that just closed counts as activity */
  let lb=0,lw=0;const RW=/[?&]rest=fast/.test(location.search)?1500:7000;let bz=0;new MutationObserver(()=>{const z=busy();if(z||bz)lb=performance.now();bz=z}).observe(B,{attributes:true,attributeFilter:['class']});
- function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle');t=setTimeout(()=>{if(B.classList.contains('idle'))B.classList.add('asleep')},1500)}
+ /* touch or mouse: go by the last one used, and by the device until then */
+ let tch=!matchMedia('(hover:hover) and (pointer:fine)').matches;addEventListener('pointerdown',e=>{tch=e.pointerType!='mouse'},{capture:true,passive:true});
+ function rest(){if(!S.rest)return;const n=performance.now();if(busy()){lb=n;t=setTimeout(rest,1000);return}const w=Math.max(lb,lw)+RW-n;if(w>50){t=setTimeout(rest,w);return}B.classList.add('idle');t=setTimeout(()=>{if(tch&&B.classList.contains('idle'))B.classList.add('asleep')},1500)}
  /* a tap on a button must always do something: some phones drop the click after a touch when the page changes under the finger, so finish it here */
  const TAPS='#hud .tools .ib,#dest button,#places button,#style button,#hunt,#exag,#x,#cskip,#cnext,#setX,#ix,#jourX';let tg=null,pend=null;
  addEventListener('pointerdown',e=>{tg=null;if(e.pointerType=='mouse')return;const b=e.target.closest&&e.target.closest(TAPS);if(b)tg={b,x:e.clientX,y:e.clientY}},{capture:true,passive:true});
