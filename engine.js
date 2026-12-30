@@ -906,8 +906,9 @@ function fillCard(m){const inf=(A.info&&A.info[m.t])||{},d=(A.desc&&A.desc[m.t])
  if(inf.own)$('#ccr').textContent='Portrait rendered from this map’s own 3D model';if(inf.cap)$('#ccr').textContent=inf.cap;
  const J=!!(m.cre&&window.FANTASY&&FANTASY.journal),jn=$('#cjn'),je=$('#jent');card.classList.toggle('jm',J);jn.hidden=je.hidden=!J;$('#cw').hidden=J;if(J){ph.hidden=true;jn.innerHTML=FANTASY.stamp(m.cre);je.innerHTML=FANTASY.journal(m.cre,{found:found.size,total:HUNT_ALL.length});$('#cfk').hidden=true;$('#csrc').textContent=''}else{jn.innerHTML=je.innerHTML=''}
  card.classList.toggle('noph',!J&&ph.hidden);
- const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}}
-function unfocus(){focused=-1;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
+ const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}
+ if(window.PASSPORT&&PASSPORT.onCard)PASSPORT.onCard(m)}
+function unfocus(){focused=-1;if(window.PASSPORT&&PASSPORT.onCloseCard)PASSPORT.onCloseCard();if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
 function mark(){lbEls.forEach((e,i)=>e.classList.toggle('act',i===focused))}
 /* bulletproof single-tap landmark picking: freeze label movement while finger is down and resolve on pointerup with 16px hysteresis */
 let lblTap=null,lblLastTap=0,lblFreezeUntil=0;
@@ -936,6 +937,17 @@ function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>inn
 if(window.SUNDIAL)SUNDIAL.init({now:clock,midnight,place:()=>{const v=V(cur||A.start||A.views[0].id),l=cur?lonlat():[v.lat,0];return{id:v.id,name:v.name,tz:v.tz,lat:l[0],lon:l[1]}},live:()=>todMode=='live',fanLive:()=>style==3&&todMode=='live',playing:()=>todPlay,
  set:setMin,fan:()=>style==3,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);if(!!on!==todPlay){todPlay=!!on;todNew=true}},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
  credit:()=>(cur=='victoria'?'Aerial: World Bank Drone4Development, CC BY 4.0. ':'')+'Contains modified Copernicus Sentinel data and Copernicus DEM. Buildings © OpenStreetMap contributors, Overture Maps Foundation'});
+if(window.PASSPORT)PASSPORT.init({
+ atlas:A,cur:()=>cur,marks:()=>marks,style:()=>style,
+ goToLandmark:(title,vid)=>{
+  if(window._closeJour)window._closeJour();else{const js=$('#jourS');if(js)js.classList.remove('on')}
+  if(style==3){targetStyle=0;try{localStorage.setItem(A.key+'-style','0')}catch(_){}applyStyle(0)}
+  const openPin=()=>{const idx=marks.findIndex(m=>!m.cre&&m.t===title);if(idx>=0){if(idx===focused&&card.classList.contains('on')){if(window.PASSPORT&&PASSPORT.onCard)PASSPORT.onCard(marks[idx])}else focus(idx)}else toast(title+' is not on this map')};
+  if(vid&&vid!==cur)go(vid).then(()=>setTimeout(openPin,80)).catch(()=>{});
+  else setTimeout(openPin,60)},
+ toast:(t,ms)=>toast(t,ms),announce:t=>announce(t),ping:f=>ping(f),
+ closeJour:()=>{if(window._closeJour)window._closeJour();else{const js=$('#jourS');if(js)js.classList.remove('on')}}
+});
 let exT=1;const exB=$('#exag');exB.onclick=()=>{if(!act)return;const on=exT<1.01;exT=on?act.meta.exag:1;exB.setAttribute('aria-pressed',on);exB.textContent=on?`Relief ×${act.meta.exag}`:'True relief';toast(on?`Heights stretched ×${act.meta.exag} to show the relief`:'True-scale heights');ping(520)};
 {const hb=$('#holo');if(hb)hb.onclick=()=>{H.on=H.on?0:1;try{localStorage.setItem(A.key+'-holo',H.on?'1':'0')}catch(_){}holoUI();ping(H.on?760:420);
  if(H.on)faceOn();else{faceOff();toast('Hologram off')}fitNow()};holoUI();if(window.HOLO)HOLO.init({T,scene,cam,renderer,comp,U,E,H,cam_,des,A,vo,table,rimM,root,fitNow,fitV:()=>fit,faceOn,faceOff,holoUI,renderInfo,syncBg:()=>{todKey='';applyTod()},toast:(t,ms)=>toast(t,ms),ping:f=>ping(f)});else if(H.on)faceOn(true)}
@@ -982,7 +994,7 @@ function renderJournal(){const js=$('#jourS');if(!js||!window.FANTASY||!FANTASY.
  $('#jourGrid').innerHTML=list.map(k=>{const e=J[k];if(!e)return '';const ok=found.has(k),no=String(e.no||0).padStart(2,'0'),hv=HM[k]||HUNT_OV[e.grp]||'sey',vn=(V(hv)&&V(hv).nav)||HUNTN[e.grp]||'';
   return `<button type="button" class="jitem${ok?'':' unk'}" data-k="${k}" data-v="${hv}" style="--e1:${e.a};--e2:${e.b}"><i class="sig" aria-hidden="true">${mkSvg(ok?e.sig:'M12 3v3M12 18v3M3 12h3M18 12h3M12 9a3 3 0 1 0 .01 0')}</i><span class="jt"><b>${ok?esc(e.t):'#'+no+' · Uncharted'}</b><small>${esc(ok?e.s:vn+' · '+(e.hab||'Explore in Fantasy'))}</small></span></button>`}).join('');
  const gb=$('#jourGoFan');if(gb){gb.textContent=style==3?'Back to map':'Switch to Fantasy';gb.hidden=false}}
-function openJournal(){const js=$('#jourS');if(!js)return;renderJournal();if(window._openDlg)window._openDlg(js);else{js.classList.add('on');setTimeout(()=>{const x=$('#jourX');x&&x.focus({preventScroll:true})},40)}}
+function openJournal(){const js=$('#jourS');if(!js)return;if(window.PASSPORT&&PASSPORT.resetTab)PASSPORT.resetTab();renderJournal();if(window._openDlg)window._openDlg(js);else{js.classList.add('on');setTimeout(()=>{const x=$('#jourX');x&&x.focus({preventScroll:true})},40)}}
 function jumpToCreature(k,hv){const js=$('#jourS');if(js)js.classList.remove('on');
  const switchFan=()=>{targetStyle=3;if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}applyStyle(3);if(P.mode=='live')startPop()}};
  const tryFocus=()=>{const vn=(V(hv)&&V(hv).name)||'this place';
