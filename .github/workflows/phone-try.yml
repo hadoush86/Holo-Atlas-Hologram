@@ -1,0 +1,25 @@
+name: Phone try-out
+on:
+  push:
+    branches: [r3.7-phone]
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+        part: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps ${{ matrix.engine }}
+      - env:
+          LOG_SHOTS: "1"
+          PHONE_DRY: "1"
+        run: python3 -u tests/phone.py ${{ matrix.engine }} shots ${{ matrix.part }} || true
