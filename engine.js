@@ -819,7 +819,7 @@ function resize(){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProj
  checkFold()}
 function fitNow(){const vf=cam.fov*PI/360,hf=Math.atan(Math.tan(vf)*cam.aspect);const ve=act&&act.el0!==undefined?act.el0:des.el,vk=.42+.58*Math.sin(clamp(ve,.2,1.4));fit=Math.max(3.45/(Math.tan(hf)*(Z.fw||1)),2.7*vk/(Math.tan(vf)*(Z.free||1)));if(focused<0)des.dist=fit}
 const ptr=new Map();let pin0=0,dist0=0;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});idle=0;if(ptr.size==2){const[a,b]=[...ptr.values()];pin0=Math.hypot(a.x-b.x,a.y-b.y);dist0=des.dist}});
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){/* a tap made by a script or a test tool has no real pointer */}if(e.isPrimary)ptr.clear();/* a finger whose lift never came must not block every later tap */ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});idle=0;if(ptr.size==2){const[a,b]=[...ptr.values()];pin0=Math.hypot(a.x-b.x,a.y-b.y);dist0=des.dist}});
 cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idle=0;
  if(ptr.size==1){if(Math.abs(p.x-p.sx)+Math.abs(p.y-p.sy)>30)seen('orbit');if(e.shiftKey||e.buttons==2){pan(dx,dy)}else if(H.on&&!H.orbit){H.drag=1;H.tx=clamp((p.x-p.sx)/innerWidth*3.2,-1,1);H.ty=clamp(-(p.y-p.sy)/innerHeight*3.2,-1,1)}else{des.az-=dx*.006;des.el=clamp(des.el+dy*.004,.08,1.4)}}
  else if(ptr.size==2){seen('zoom');const[a,b]=[...ptr.values()];des.dist=clamp(dist0*pin0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.018,18);pan(dx/2,dy/2)}});
@@ -1090,7 +1090,7 @@ function placeHint(taken,own,w){const b=hintB,el=$('#hint');if(!b)return;
  el.classList.toggle('wait',x===null);if(x!==null){hintX=x;if(hintS!==x){hintS=x;el.style.setProperty('--hx',x+'px')}}}
 let slowPrev=false,last=performance.now(),accT=0,frames=0,time=0,wdKey='',wdAt=0,lblSig='',compDeg=9999;const compSvg=document.querySelector('#compass svg'),pv=new V3(),wdPx=new Uint8Array(4);
 /* still black after the simpler mode: this browser can't draw the map, so say so instead of leaving names on black */
-function noDraw(on){const e=$('#nodraw');if(!e||e.hidden===!on)return;if(on)e.textContent='This browser isn’t drawing the 3D map. Open Holo Atlas in Safari'+(/iPad|iPhone|iPod/.test(navigator.userAgent)?'':' or Chrome')+'.';e.hidden=!on}
+function noDraw(on){const e=$('#nodraw');if(!e||e.hidden===!on)return;if(on)e.textContent='This browser isn’t drawing the 3D map. Open Holo Atlas in Safari'+(/iPad|iPhone|iPod/.test(navigator.userAgent)?'':' or Chrome')+'.';e.hidden=!on;document.body.classList.toggle('nodraw',on);hudT=-9;lblSig=''}
 function runWatchdog(now){if(!act||P.mode!='live'||U.uNight.value>.8||(window.HOLO&&HOLO.ok&&HOLO.multi()))return;
  const wk=cur+'|'+style+'|'+safeMode;if(wk===wdKey)return;if(!wdAt){wdAt=now+600;return}if(now<wdAt)return;
  wdKey=wk;wdAt=0;
@@ -1144,7 +1144,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  runWatchdog(now);
  if(act&&P.mode!='cover'&&P.mode!='off'&&performance.now()>=lblFreezeUntil){
   const w=innerWidth,h=innerHeight,HP=window.HOLO&&HOLO.ok&&HOLO.multi()?HOLO.project:null;
-  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}const hb=$('#hint.on');hintB=hb&&hb.offsetWidth?{x:hb.offsetLeft,y:hb.offsetTop,w:hb.offsetWidth/2,h:hb.offsetHeight}:null}
+  if(hudT<0){hudT=time;hudR=[];for(const hb of [...HUDR,document.querySelector('#holoP.on'),document.querySelector('#holoBar.on'),document.querySelector('#hud .tools'),$('#exag'),$('#ttl'),$('#places'),$('#dest'),$('#nodraw'),document.querySelector('#hud .brand')]){if(!hb||hb.hidden)continue;const q=hb.getBoundingClientRect();if(q.width)hudR.push({x0:q.left-6,x1:q.right+6,y0:q.top-6,y1:q.bottom+6})}const hb=$('#hint.on');hintB=hb&&hb.offsetWidth?{x:hb.offsetLeft,y:hb.offsetTop,w:hb.offsetWidth/2,h:hb.offsetHeight}:null}
   const sig=style==3?'':`${cur}|${style}|${focused}|${w}x${h}|${cam.position.x.toFixed(3)},${cam.position.y.toFixed(3)},${cam.position.z.toFixed(3)}|${cam.projectionMatrix.elements[8].toFixed(3)},${cam.projectionMatrix.elements[9].toFixed(3)}|${U.uExag.value.toFixed(2)}|${U.uReveal.value<9?U.uReveal.value.toFixed(2):9}`;
   if(!sig||sig!==lblSig){lblSig=sig;
    const ey=U.uExag.value/(act.ex||1),L=[];
