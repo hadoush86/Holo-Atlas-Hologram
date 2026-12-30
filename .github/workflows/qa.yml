@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
 
+# a newer push to a pull request replaces the run of the older one
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   qa:
     runs-on: ubuntu-latest
@@ -35,6 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,11 +50,34 @@ jobs:
         run: |
           python3 -m pip install playwright
           python3 -m playwright install --with-deps ${{ matrix.engine }}
-      - name: Open all 22 places
+      - name: Open every place (the three parts together cover all 22)
+        env:
+          PLACES_PART: ${{ matrix.part }}/3
         run: python3 -u tests/places.py ${{ matrix.engine }} shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: places-${{ matrix.engine }}
+          name: places-${{ matrix.engine }}-${{ matrix.part }}
           path: shots
           retention-days: 7
+  names:
+    name: Every pin name
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright browser
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps webkit
+      - name: Check every pin name can be seen
+        env:
+          NAMES_PART: ${{ matrix.part }}
+        run: python3 -u tests/names.py webkit

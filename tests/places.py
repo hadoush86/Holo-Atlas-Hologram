@@ -46,12 +46,12 @@ def session(p, place, qs="?debug", init="", size=(1920, 959)):
     pg.on("console", lambda m: log.append(m.type + " " + m.text) if m.type in ("error", "warning") or "[load]" in m.text else None)
     pg.on("requestfailed", lambda r: print("    request failed " + r.url + " " + str(r.failure)))
     pg.on("crash", lambda *a: print("    PAGE CRASHED"))
-    pg.set_default_timeout(100000)
+    pg.set_default_timeout(240000)
     pg.goto(f"http://127.0.0.1:{port}/index.html{qs}#{place}", wait_until="domcontentloaded")
     return b, pg, log
 
-def wait_live(pg, place, limit=100):
-    """seconds until the place is up, or None"""
+def wait_live(pg, place, limit=240):
+    """seconds until the place is up, or None; GitHub's machines draw 3D in software, where one place can take over 100 s"""
     t0 = time.time()
     try:
         pg.wait_for_function("id => window._atlas && _atlas.ready() && location.hash === '#' + id", arg=place, timeout=limit * 1000)
@@ -60,18 +60,22 @@ def wait_live(pg, place, limit=100):
         print("    " + str(e).split("\n")[0][:200])
         return None
 
-# Victoria's two pins are 70 m apart on a 5 km map: from the opening view only one name fits, and the other shows when its pin is chosen
-ONE_FITS = {"victoria"}
+# In these places the two pins are so close on screen that one name waits for the other: Victoria's are 70 m apart on a 5 km map, and
+# at 1920 px the Grand Mosque's names clear each other by 2 px. One name must show, and each must show when its pin is chosen.
+ONE_FITS = {"victoria", "mosque"}
 def need(id, st): return max(1, min(1 if id in ONE_FITS else 2, st["marks"]))
 
-def settle(pg, id, limit=25):
-    """the camera is still gliding in when a place comes up, and labels are spaced again as it moves: at under one drawn frame
-    a second (software drawing) that takes a few seconds, so read the labels until enough show; the time taken is reported"""
+# the map turns slowly by itself and glides in from the last place, so names come and go: read them at rest, in the opening view
+REST = "() => { const v = ATLAS.views.find(v => '#' + v.id === location.hash); _atlas.cam.az = v.az === undefined ? Math.PI : v.az; _atlas.jump() }"
+FRAMES = "n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f() })"
+def settle(pg, id, rounds=8):
+    """names are placed as frames are drawn, and software drawing can take seconds a frame: count frames, not seconds"""
     t0 = time.time()
-    while True:
-        pg.wait_for_timeout(1000)
+    for _ in range(rounds):
+        pg.evaluate(REST); pg.evaluate(FRAMES, 3); pg.wait_for_timeout(700)  # the names fade in over 0.45 s
         st = pg.evaluate(STATE); st["after"] = round(time.time() - t0, 1)
-        if st["shown"] >= need(id, st) or time.time() - t0 > limit: return st
+        if st["shown"] >= need(id, st): break
+    return st
 
 def main():
     with sync_playwright() as p:
@@ -100,6 +104,7 @@ def main():
         b, pg, log = session(p, "sey")
         print("    first place", wait_live(pg, "sey"))
         ids = ONLY or pg.evaluate("() => ATLAS.views.map(v => v.id)")
+        n, of = map(int, os.environ.get("PLACES_PART", "1/1").split("/")); ids = ids[n - 1::of]  # parts run side by side
         for id in ids:
             pg.evaluate("id => { _atlas.go(id) }", id)
             s = wait_live(pg, id)
@@ -110,7 +115,7 @@ def main():
             check(not st["on"] and st["load"] == "" and "Loading" not in st["sr"], f"{id}: loading message cleared (text {st['load']!r}, spoken {st['sr']!r})")
             if id in ONE_FITS:
                 for i in range(st["marks"]):
-                    pg.evaluate("i => _atlas.focus(i)", i)
+                    pg.evaluate("i => { _atlas.focus(i); _atlas.jump() }", i); pg.evaluate(FRAMES, 3)
                     try: pg.wait_for_function("i => { const e = document.querySelectorAll('#labels .lb:not(.area)')[i]; return !e.classList.contains('hid') && +getComputedStyle(e).opacity > .5 }", arg=i, timeout=40000); ok = True
                     except Exception: ok = False
                     check(ok, f"{id}: pin {i + 1} shows its name when chosen")
@@ -119,6 +124,8 @@ def main():
                 try: pg.screenshot(path=os.path.join(SHOT_DIR, f"{ENGINE}_{id}.png"), timeout=6000)
                 except Exception as e: print("    no picture", str(e)[:100])
         print(f"=== {ENGINE}: looks, creatures and controls ===")
+        boot = pg.evaluate("() => { const b = document.querySelector('#boot'); return [b.textContent, getComputedStyle(b).display, /Loading satellite/.test(document.body.innerText)] }")
+        check(boot == ["", "none", False], f"The opening message is gone from the page ({boot})")
         # a look picked just before changing place is kept (it used to be lost, leaving Fantasy behind)
         pg.evaluate("() => _atlas.go('sey')"); wait_live(pg, "sey")
         pg.evaluate("() => document.querySelector('#style [data-s=\"3\"]').click()"); pg.wait_for_timeout(1500); wait_live(pg, "sey")
@@ -140,7 +147,12 @@ def main():
         check(not pg.evaluate(idle) and pg.evaluate(cur) == h0 and not pg.evaluate("() => document.body.classList.contains('switching')"), "First arrow key wakes hidden controls without changing place")
         pg.evaluate("() => document.body.classList.add('idle')"); pg.mouse.move(700, 400); pg.wait_for_timeout(200)
         check(not pg.evaluate(idle), "Moving the mouse wakes hidden controls")
-        pg.evaluate("() => document.body.classList.add('idle')"); pg.locator("#set").click(force=True); pg.wait_for_timeout(300)
+        pg.evaluate("() => document.body.classList.add('idle')"); pg.wait_for_timeout(300)
+        hit = pg.evaluate("() => { const r = document.querySelector('#set').getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!e && !!e.closest('#set') }")
+        check(hit, "Nothing covers a hidden control when a mouse is used")
+        pg.evaluate("() => { document.body.classList.add('idle'); document.querySelector('#hunt').dispatchEvent(new MouseEvent('click', { bubbles: false })) }"); pg.wait_for_timeout(200)
+        check(not pg.evaluate(idle), "A click sent straight to a hidden control brings the controls back"); pg.keyboard.press("Escape")
+        pg.evaluate("() => document.body.classList.add('idle')"); pg.locator("#set").click(); pg.wait_for_timeout(300)
         ver = pg.evaluate("() => document.querySelector('#setVer') && document.querySelector('#setVer').textContent + '|' + ATLAS.build")
         check(pg.evaluate("() => document.querySelector('#setS').classList.contains('on')"), "A mouse click on a hidden control works the first time")
         check(ver and ver.split("|")[0].endswith(ver.split("|")[1].upper()), f"Settings shows the version ({ver})")

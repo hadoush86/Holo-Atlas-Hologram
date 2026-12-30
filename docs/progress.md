@@ -362,3 +362,10 @@ Ten findings from a tester using a browser that draws 3D in software, at 1920x95
 10. Dark ellipse while loading: the empty table before the land rises. Shorter now that the rise-up keeps time.
 
 Settings now shows the version.
+
+# R3.5 (30 Dec 2026): four leftovers from the R3.4 retest
+
+1. Names missing in City Bowl and Marina: names wait when they would overlap another. `tests/names.py` checks that every waiting name shows once its pin is chosen or the map is zoomed in. The hint pill used to cover names: it now slides to a clear spot, or waits when there is none.
+2. City Bowl's heading was "Table Mountain". It is now "City Bowl & Table Mountain".
+3. The opening "Loading satellite…" message was only faded out. It is now removed from the page.
+4. Hidden controls let clicks through to the map until the mouse had moved. With a mouse they now stay clickable while hidden; on touch the first tap still only brings them back.
