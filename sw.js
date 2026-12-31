@@ -1,32 +1,33 @@
-/* Holo Atlas Offline Service Worker (r4)
+/* Holo Atlas Offline Service Worker (r4.1)
    - App shell precached on install; if a file fails, the previous version stays in charge and the browser tries again
    - Maps and photos live in their own cache, which new versions keep (saved places survive updates)
    - Cache-first for versioned assets (fonts, lib, face models)
    - Stale-while-revalidate for data/, photos/ and JS so corrections still arrive */
-const CACHE = 'holo-atlas-r4';
+const CACHE = 'holo-atlas-r4.1';
 const PLACES = 'holo-atlas-places';
 const isPlace = (u) => /\/(data|photos)\//.test(new URL(u).pathname);
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './fonts/fonts.css?v=r4',
-  './lib/three.min.js?v=r4',
-  './lib/BufferGeometryUtils.js?v=r4',
-  './lib/CopyShader.js?v=r4',
-  './lib/LuminosityHighPassShader.js?v=r4',
-  './lib/EffectComposer.js?v=r4',
-  './lib/RenderPass.js?v=r4',
-  './lib/ShaderPass.js?v=r4',
-  './lib/UnrealBloomPass.js?v=r4',
-  './face.js?v=r4',
-  './info.js?v=r4',
-  './fantasy.js?v=r4',
-  './sun.js?v=r4',
-  './dial.js?v=r4',
-  './holo.js?v=r4',
-  './engine.js?v=r4',
-  './worker.js?v=r4',
+  './fonts/fonts.css?v=r4.1',
+  './lib/three.min.js?v=r4.1',
+  './lib/BufferGeometryUtils.js?v=r4.1',
+  './lib/CopyShader.js?v=r4.1',
+  './lib/LuminosityHighPassShader.js?v=r4.1',
+  './lib/EffectComposer.js?v=r4.1',
+  './lib/RenderPass.js?v=r4.1',
+  './lib/ShaderPass.js?v=r4.1',
+  './lib/UnrealBloomPass.js?v=r4.1',
+  './face.js?v=r4.1',
+  './info.js?v=r4.1',
+  './fantasy.js?v=r4.1',
+  './sun.js?v=r4.1',
+  './dial.js?v=r4.1',
+  './passport.js?v=r4.1',
+  './holo.js?v=r4.1',
+  './engine.js?v=r4.1',
+  './worker.js?v=r4.1',
   './fonts/cormorant-italic-latin-ext.woff2',
   './fonts/cormorant-italic-latin.woff2',
   './fonts/cormorant-normal-latin-ext.woff2',

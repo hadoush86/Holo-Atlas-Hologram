@@ -906,8 +906,9 @@ function fillCard(m){const inf=(A.info&&A.info[m.t])||{},d=(A.desc&&A.desc[m.t])
  if(inf.own)$('#ccr').textContent='Portrait rendered from this map’s own 3D model';if(inf.cap)$('#ccr').textContent=inf.cap;
  const J=!!(m.cre&&window.FANTASY&&FANTASY.journal),jn=$('#cjn'),je=$('#jent');card.classList.toggle('jm',J);jn.hidden=je.hidden=!J;$('#cw').hidden=J;if(J){ph.hidden=true;jn.innerHTML=FANTASY.stamp(m.cre);je.innerHTML=FANTASY.journal(m.cre,{found:found.size,total:HUNT_ALL.length});$('#cfk').hidden=true;$('#csrc').textContent=''}else{jn.innerHTML=je.innerHTML=''}
  card.classList.toggle('noph',!J&&ph.hidden);
- const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}}
-function unfocus(){focused=-1;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
+ const f3=$('#c3d');if(f3){f3.hidden=!m.cre;if(window.FANTASY&&FANTASY.figure)FANTASY.figure(m.cre||null,f3.querySelector('canvas'))}
+ if(window.PASSPORT&&PASSPORT.onCard)PASSPORT.onCard(m)}
+function unfocus(){focused=-1;if(window.PASSPORT&&PASSPORT.onCloseCard)PASSPORT.onCloseCard();if(window.FANTASY&&FANTASY.figure)FANTASY.figure(null);if(act&&act.az0!==undefined&&!act.azSet){des.az=act.az0;des.el=act.el0;act.azSet=1}des.tgt.set(0,act?Math.min(.5,act.maxY*.35):.4,0);des.dist=fit;card.classList.remove('on');document.body.classList.remove('carded');mark()}
 function mark(){lbEls.forEach((e,i)=>e.classList.toggle('act',i===focused))}
 /* bulletproof single-tap landmark picking: freeze label movement while finger is down and resolve on pointerup with 16px hysteresis */
 let lblTap=null,lblLastTap=0,lblFreezeUntil=0;
@@ -936,6 +937,39 @@ function capture(){if(!act||P.mode!='live')return null;const land=innerWidth>inn
 if(window.SUNDIAL)SUNDIAL.init({now:clock,midnight,place:()=>{const v=V(cur||A.start||A.views[0].id),l=cur?lonlat():[v.lat,0];return{id:v.id,name:v.name,tz:v.tz,lat:l[0],lon:l[1]}},live:()=>todMode=='live',fanLive:()=>style==3&&todMode=='live',playing:()=>todPlay,
  set:setMin,fan:()=>style==3,play:on=>{if(on&&todMode=='live')setMin((Date.now()-midnight())/6e4);if(!!on!==todPlay){todPlay=!!on;todNew=true}},goLive,save:saveTod,capture,toast:(t,ms)=>toast(t,ms),ping:f=>ping(f),
  credit:()=>(cur=='victoria'?'Aerial: World Bank Drone4Development, CC BY 4.0. ':'')+'Contains modified Copernicus Sentinel data and Copernicus DEM. Buildings © OpenStreetMap contributors, Overture Maps Foundation'});
+let passNavSeq=0;
+if(window.PASSPORT)PASSPORT.init({
+ atlas:A,cur:()=>cur,marks:()=>marks,style:()=>style,
+ goToLandmark:async(title,vid)=>{
+  const seq=++passNavSeq;
+  if(window._closeJour)window._closeJour();else{const js=$('#jourS');if(js)js.classList.remove('on')}
+  if(style==3){targetStyle=0;try{localStorage.setItem(A.key+'-style','0')}catch(_){}applyStyle(0)}
+  if(vid){
+   if(busy){
+    go(vid);
+    await waitGo();
+    if(seq!==passNavSeq)return;
+   }else if(vid!==cur){
+    await go(vid);
+    await waitGo();
+    if(seq!==passNavSeq)return;
+   }
+   if(!act||cur!==vid)return;
+  }else if(busy){
+   await waitGo();
+   if(seq!==passNavSeq)return;
+  }
+  setTimeout(()=>{
+   if(seq!==passNavSeq)return;
+   if(vid&&(!act||cur!==vid))return;
+   const idx=marks.findIndex(m=>!m.cre&&m.t===title);
+   if(idx>=0){if(idx===focused&&card.classList.contains('on')){if(window.PASSPORT&&PASSPORT.onCard)PASSPORT.onCard(marks[idx])}else focus(idx)}
+   else toast(title+' is not on this map');
+  },60);
+ },
+ toast:(t,ms)=>toast(t,ms),announce:t=>announce(t),ping:f=>ping(f),
+ closeJour:()=>{if(window._closeJour)window._closeJour();else{const js=$('#jourS');if(js)js.classList.remove('on')}}
+});
 let exT=1;const exB=$('#exag');exB.onclick=()=>{if(!act)return;const on=exT<1.01;exT=on?act.meta.exag:1;exB.setAttribute('aria-pressed',on);exB.textContent=on?`Relief ×${act.meta.exag}`:'True relief';toast(on?`Heights stretched ×${act.meta.exag} to show the relief`:'True-scale heights');ping(520)};
 {const hb=$('#holo');if(hb)hb.onclick=()=>{H.on=H.on?0:1;try{localStorage.setItem(A.key+'-holo',H.on?'1':'0')}catch(_){}holoUI();ping(H.on?760:420);
  if(H.on)faceOn();else{faceOff();toast('Hologram off')}fitNow()};holoUI();if(window.HOLO)HOLO.init({T,scene,cam,renderer,comp,U,E,H,cam_,des,A,vo,table,rimM,root,fitNow,fitV:()=>fit,faceOn,faceOff,holoUI,renderInfo,syncBg:()=>{todKey='';applyTod()},toast:(t,ms)=>toast(t,ms),ping:f=>ping(f)});else if(H.on)faceOn(true)}
@@ -982,7 +1016,7 @@ function renderJournal(){const js=$('#jourS');if(!js||!window.FANTASY||!FANTASY.
  $('#jourGrid').innerHTML=list.map(k=>{const e=J[k];if(!e)return '';const ok=found.has(k),no=String(e.no||0).padStart(2,'0'),hv=HM[k]||HUNT_OV[e.grp]||'sey',vn=(V(hv)&&V(hv).nav)||HUNTN[e.grp]||'';
   return `<button type="button" class="jitem${ok?'':' unk'}" data-k="${k}" data-v="${hv}" style="--e1:${e.a};--e2:${e.b}"><i class="sig" aria-hidden="true">${mkSvg(ok?e.sig:'M12 3v3M12 18v3M3 12h3M18 12h3M12 9a3 3 0 1 0 .01 0')}</i><span class="jt"><b>${ok?esc(e.t):'#'+no+' · Uncharted'}</b><small>${esc(ok?e.s:vn+' · '+(e.hab||'Explore in Fantasy'))}</small></span></button>`}).join('');
  const gb=$('#jourGoFan');if(gb){gb.textContent=style==3?'Back to map':'Switch to Fantasy';gb.hidden=false}}
-function openJournal(){const js=$('#jourS');if(!js)return;renderJournal();if(window._openDlg)window._openDlg(js);else{js.classList.add('on');setTimeout(()=>{const x=$('#jourX');x&&x.focus({preventScroll:true})},40)}}
+function openJournal(){const js=$('#jourS');if(!js)return;if(window.PASSPORT&&PASSPORT.resetTab)PASSPORT.resetTab();renderJournal();if(window._openDlg)window._openDlg(js);else{js.classList.add('on');setTimeout(()=>{const x=$('#jourX');x&&x.focus({preventScroll:true})},40)}}
 function jumpToCreature(k,hv){const js=$('#jourS');if(js)js.classList.remove('on');
  const switchFan=()=>{targetStyle=3;if(style!==3){try{localStorage.setItem(A.key+'-style',3)}catch(_){}applyStyle(3);if(P.mode=='live')startPop()}};
  const tryFocus=()=>{const vn=(V(hv)&&V(hv).name)||'this place';
@@ -1095,11 +1129,13 @@ addEventListener('resize',()=>requestAnimationFrame(zones));
 function checkFold(){const o=isOpen();document.body.classList.toggle('folded',!o);requestAnimationFrame(zones);if(!cur){wasOpen=o;return}
  if(opened===null){opened=true;wasOpen=o;return}if(o===wasOpen)return;const grew=o&&wasOpen===false;wasOpen=o;
  if(grew&&act&&P.mode=='live'&&focused<0)startPop()}
-let pend=null;
-async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)return;busy=true;pend=null;const prevId=cur;const first=!cur;cur=id;if(!first)document.body.classList.add('switching');hud(id);if(act)unfocus();
+let pend=null,goWaiters=[];
+const notifyGo=()=>{if(!busy&&!pend){const ws=goWaiters;goWaiters=[];ws.forEach(f=>f())}};
+const waitGo=()=>!busy&&!pend?Promise.resolve():new Promise(r=>goWaiters.push(r));
+async function go(id){if(busy){pend=id===cur?null:id;hud(id);return}if(id===cur)return;busy=true;pend=null;const prevId=cur;const first=!cur;cur=id;if(!first)document.body.classList.add('switching');hud(id);if(act)unfocus();
  const ld=$('#load');ld.classList.remove('err');ld.removeAttribute('role');ld.textContent='Loading '+V(id).name+'…';ld.classList.add('on');announce('Loading '+V(id).name);
  let data;try{const [d]=await Promise.all([load(id),new Promise(r=>{if(first||!(P.mode=='pop'||P.mode=='live'))r();else collapse(r)})]);data=d}
- catch(e){console.error(e);document.body.classList.remove('switching');if(first)bootDone();ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);return}
+ catch(e){console.error(e);document.body.classList.remove('switching');if(first)bootDone();ld.classList.add('err');ld.setAttribute('role','alert');ld.innerHTML=`<span>Could not load ${esc(V(id)?V(id).name:'this place')}.</span><button class="retry" type="button">Retry</button>`;ld.querySelector('.retry').onclick=()=>{ld.classList.remove('on','err');ld.removeAttribute('role');go(id)};busy=false;delete cache[id];cur=prevId;if(prevId)hud(prevId);const n=pend;pend=null;if(n&&n!==cur){go(n);return}notifyGo();return}
  ld.classList.remove('on','err');ld.removeAttribute('role');ld.textContent='';
  try{localStorage.setItem(A.key+'-place',id);history.replaceState(null,'',location.pathname+location.search+'#'+id)}catch(_){}
  if(act)root.remove(act.g);act=data;root.add(act.g);TM.uImg.value=act.tex;TM.uAlb.value=V(id).alb||.7;if(act.deep){TM.uDeep.value.copy(act.deep);TM.uWL.value.set(act.wl[0],act.wl[1])}{const g=G(id).id,P={sey:[0x6ff2e2,0x14b4d2,0x1a62b0,1,1,.45,0],dxb:[0x82d6dc,0x2a9ec2,0x1d6c9e,.7,.5,.35,.42],abu:[0x88d8da,0x2ca4c2,0x1c6e9c,.75,.55,.35,.45],cape:[0x4fae9f,0x24788a,0x1d5a7e,.35,.18,.8,.22]}[g]||[0x5ee8dc,0x0e9cc4,0x0a3a78,.7,.6,.5,0];WG.uShal.value.set(P[0]);WG.uMid.value.set(P[1]);WG.uDeep2.value.set(P[2]);WG.uClear.value=P[3];WG.uCaus.value=P[4];WG.uFoam.value=P[5];WG.uFloor.value=P[6]}TM.uLights.value=act.lights||act.tex;TM.uHasL.value=act.lights?1:0;TM.uWater.value=act.mask;waterMat.uniforms.uImg.value=act.tex;waterMat.uniforms.uMask.value=act.mask;
@@ -1107,8 +1143,8 @@ async function go(id){if(busy){if(id!==cur){pend=id;hud(id)}return}if(id===cur)r
  if(window.FANTASY&&FANTASY.setView){const a=act;fanPending={grp:G(id).id,id,opts:{img:a.imgS,n:a.n,S:a.S,k:a.k,ex:a.ex,sea:a.sea,mask:a.mask,maxY:a.maxY,marks:a.marks,lon:a.meta.lon,lat:a.meta.lat,roofU:U.uFanRoof,gy:(x,z)=>Math.max(0,a.ground(x/a.k,z/a.k))*a.k*U.uExag.value}};fanLoadedId=null;if(style!==targetStyle)applyStyle(targetStyle);syncFantasy()}
  U.uMs.value=1/act.k;U.uTerr.value=Math.max(act.meta.maxh/10,8)*act.k;U.uEx.value=act.ex||1;const vv=V(id);act.az0=vv.az!==undefined?vv.az:PI;act.el0=vv.el||.55;act.azSet=0;exT=G(id).id=='cape'?1:(act.meta.exag||1);U.uExag.value=exT;U.uRR.value=G(id).id=='cape'?1:0;
  const v=V(id);U.uHoloCol.value.set(v.acc||'#5ff7e4');rimM.color.set(v.acc||'#5ff7e4').multiplyScalar(2);setMarks();applyTod();window._display&&_display.tick();unfocus();busy=false;touchView(id);dirtyShadow();lblSig='';hintX=0;/* back to the middle if there is room */
- if(pend&&pend!==id){const n=pend;pend=null;go(n);return}
- document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop()}
+ const n=pend;pend=null;if(n&&n!==id){go(n);return}
+ document.body.classList.remove('switching');announce(V(id).name+' is showing');opened=true;startPop();notifyGo()}
 addEventListener('resize',resize);
 /* Safari can fire 'resize' before the new size is known (turning the phone, folding or unfolding it,
    the address bar sliding), which left the map drawn at the old size with a black strip and the labels
