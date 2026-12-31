@@ -377,6 +377,7 @@ function renderCard(preserveInput){
 }
 function onCard(m){
  clearCardEdit();
+ if(noteDirty&&activeMark&&m&&!m.cre&&m.t===activeMark.t){activeMark=m;renderCard(true);return}
  writeErr='';
  noteDirty=false;
  activeMark=m&&!m.cre?m:null;
@@ -404,7 +405,7 @@ function setTab(next){
  if(pj)pj.hidden=tab!=='journal';
  if(pp)pp.hidden=tab!=='passport';
  const js=$('#jourS');if(js)js.setAttribute('aria-labelledby',tab==='passport'?'passH':'jourH');
- if(tab==='passport'){loadFromStore();renderPass()}
+ if(tab==='passport'){loadFromStore();renderCard(false);renderPass()}
 }
 function resetTab(){
  hideCodePanel();
@@ -607,6 +608,7 @@ async function shareFile(file){
 }
 async function backupFile(){
  loadFromStore();
+ renderCard(false);
  if(lockState){
   renderPass();
   const m=lockMsg(lockState);
@@ -649,6 +651,7 @@ async function backupFile(){
 }
 async function backupCode(){
  loadFromStore();
+ renderCard(false);
  if(lockState){
   hideCodePanel();
   renderPass();
@@ -734,6 +737,7 @@ function previewRestore(text,notice){
   return;
  }
  state=fresh.data;
+ renderCard(false);
  renderPass();
  const parsed=parseBackupText(text);
  if(!parsed.ok){
@@ -780,7 +784,7 @@ function previewRestore(text,notice){
   pv.appendChild(fs);
  });
  const actions=mkEl('div','pprev-act');
- const applyBtn=mkEl('button','pl acc-btn',added.length||diff.length?'Restore valid entries':'Nothing new to restore');
+ const applyBtn=mkEl('button','pl acc-btn',added.length||diff.length?(parsed.bad.length?'Restore valid entries':'Restore'):'Nothing new to restore');
  applyBtn.type='button';applyBtn.id='passRestApply';
  applyBtn.disabled=added.length===0&&diff.length===0;
  applyBtn.addEventListener('click',applyRestore);
@@ -842,6 +846,7 @@ function applyRestore(){
  if(!r.ok)return;
  snap.afterUpdated=state.updated;
  undoSnap=snap;
+ renderCard(false);
  hidePreview();
  const pasteIn=$('#passPasteIn'),pasteWrap=$('#passPasteWrap');
  if(pasteIn)pasteIn.value='';
@@ -867,6 +872,7 @@ function undoRestore(){
  if(fresh.data.updated!==snap.afterUpdated){
   undoSnap=null;
   state=fresh.data;
+  renderCard(false);
   renderPass();
   const msg='Your passport changed after the restore, so Undo is no longer available.';
   setRestMsg(msg,false);
@@ -1107,6 +1113,20 @@ function bind(){
   if(!rawCopyOk){
    renderPass();
    setRawMsg('Start again is unavailable because copying to '+RAW_KEY+' failed. Save the original text first.',true);
+   return;
+  }
+  let curRaw=null;
+  try{curRaw=localStorage.getItem(KEY)}catch(_){
+   setRawMsg('Could not check the passport storage.',true);
+   return;
+  }
+  if(curRaw!==lockRaw){
+   const rc=$('#passResetConf');if(rc)rc.hidden=true;
+   loadFromStore();renderCard(false);renderPass();
+   const msg='Your passport changed in another window, so nothing was cleared.';
+   setRestMsg(msg,false);
+   api&&api.announce&&api.announce(msg);
+   focusRestoreBtn();
    return;
   }
   try{localStorage.removeItem(KEY)}catch(_){

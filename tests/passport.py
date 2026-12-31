@@ -633,6 +633,36 @@ with sync_playwright() as p:
         all_errs.extend(errs3s)
         cx3s.close()
 
+        # Test a: open card with note -> restore backup's version from sheet -> close sheet -> #cpNote updated & typing keeps it
+        cx3b, pg3b, errs3b = open_ctx(b, 390, 844, qs="?debug&fast#dxb")
+        open_mark(pg3b, "Burj Khalifa")
+        pg3b.click("#cpStamp")
+        pg3b.click("#cpNoteBtn")
+        pg3b.fill("#cpNote", "Old card note.")
+        pg3b.wait_for_timeout(120)
+        open_passport_tab(pg3b)
+        pg3b.click("#passRestToggle")
+        pg3b.fill("#passPasteIn", json.dumps({"v": 1, "entries": {"Burj Khalifa": {"visited": True, "date": "2026-07-01", "dream": False, "note": "Restored backup note.", "view": "dxb", "lon": 55.2744, "lat": 25.1972, "updated": "2026-07-01T10:00:00.000Z"}}}))
+        pg3b.click("#passPasteGo")
+        pg3b.wait_for_function("() => !document.querySelector('#passPreview').hidden")
+        check(pg3b.text_content("#passRestApply") == "Restore",
+              "Preview button reads 'Restore' when no entries are skipped")
+        pg3b.locator("#passPreview fieldset.pconflict input[value='backup']").click()
+        pg3b.click("#passRestApply")
+        pg3b.wait_for_timeout(120)
+        pg3b.click("#jourX")
+        pg3b.wait_for_timeout(120)
+        card_rest = pg3b.evaluate("() => ({ on: document.querySelector('#card').classList.contains('on'), note: document.querySelector('#cpNote').value })")
+        check(card_rest["on"] and card_rest["note"] == "Restored backup note.",
+              f"Open card redraws with restored note after closing sheet ({card_rest})")
+        pg3b.evaluate("() => { const n = document.querySelector('#cpNote'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }")
+        pg3b.keyboard.type("!")
+        pg3b.wait_for_timeout(120)
+        check(pg3b.input_value("#cpNote") == "Restored backup note.!" and read_store(pg3b)["entries"]["Burj Khalifa"]["note"] == "Restored backup note.!",
+              "Typing one more character after restore keeps the restored note")
+        all_errs.extend(errs3b)
+        cx3b.close()
+
         # 8. Storage full while typing (note stays in box across redraw & pageshow, Fix 6)
         cx4, pg4, errs4 = open_ctx(b, 390, 844, qs="?debug&fast#dxb")
         open_mark(pg4, "Burj Khalifa")
@@ -650,6 +680,11 @@ with sync_playwright() as p:
         pg4.wait_for_timeout(100)
         check(pg4.input_value("#cpNote") == "Unsaved note",
               "Storage full while typing keeps typed text in #cpNote across redraw and pageshow")
+        # Test c: re-opening the same card via PASSPORT.onCard keeps unsaved text
+        pg4.evaluate("() => { const m = _atlas.pins().find(x => !x.cre && x.t === 'Burj Khalifa'); PASSPORT.onCard(m); }")
+        pg4.wait_for_timeout(100)
+        check(pg4.input_value("#cpNote") == "Unsaved note",
+              "Re-opening the same card via PASSPORT.onCard keeps unsaved note text")
         all_errs.extend(errs4)
         cx4.close()
 
@@ -685,6 +720,8 @@ with sync_playwright() as p:
         with pg5b.expect_download() as raw_dl_info:
             pg5b.click("#passSaveRaw")
         check("raw" in raw_dl_info.value.suggested_filename, f"Save the original text downloads raw file ({raw_dl_info.value.suggested_filename})")
+        tmp_raw = os.path.join(tempfile.gettempdir(), f"passport_raw_{ENGINE}.txt")
+        raw_dl_info.value.save_as(tmp_raw)
         # Start again needs second confirmation, keeps raw copy, and unlocks Restore
         pg5b.click("#passResetAsk")
         pg5b.wait_for_timeout(80)
@@ -695,9 +732,24 @@ with sync_playwright() as p:
         after_reset = pg5b.evaluate("() => ({ cur: localStorage.getItem('atlas-passport'), raw: localStorage.getItem('atlas-passport-raw'), alertHidden: document.querySelector('#passAlert').hidden })")
         check(after_reset["cur"] is None and after_reset["raw"] == partial_raw and after_reset["alertHidden"],
               "Start again clears atlas-passport and keeps atlas-passport-raw")
+        # Test d: restore from the saved raw text file -> valid entries come back and invalid entry is skipped
+        pg5b.set_input_files("#passFileIn", tmp_raw)
+        pg5b.wait_for_function("() => !document.querySelector('#passPreview').hidden")
+        check("1 invalid entry was skipped" in pg5b.text_content("#passPreview") and pg5b.text_content("#passRestApply") == "Restore valid entries",
+              "Restoring saved raw text skips invalid entry and labels button 'Restore valid entries'")
+        pg5b.click("#passRestApply")
+        pg5b.wait_for_timeout(120)
+        st_raw_rest = read_store(pg5b)["entries"]
+        check("Burj Khalifa" in st_raw_rest and st_raw_rest["Burj Khalifa"]["note"] == "Valid kept note." and "Bad Entry" not in st_raw_rest,
+              "Restoring from saved raw text recovers valid entry and omits bad entry")
+        pg5b.click("#passUndo")
+        pg5b.wait_for_timeout(120)
+        try: os.remove(tmp_raw)
+        except OSError: pass
         pg5b.click("#passRestToggle")
         pg5b.fill("#passPasteIn", json.dumps({"v": 1, "entries": {"Burj Khalifa": {"visited": True, "date": "2026-05-01", "dream": False, "note": "Restored after reset.", "view": "downtown", "lon": 55.2744, "lat": 25.1972, "updated": "2026-05-01T10:00:00.000Z"}}}))
         pg5b.click("#passPasteGo")
+        check(pg5b.text_content("#passRestApply") == "Restore", "Valid paste restore button reads 'Restore'")
         pg5b.click("#passRestApply")
         pg5b.wait_for_timeout(120)
         check(read_store(pg5b)["entries"]["Burj Khalifa"]["note"] == "Restored after reset.",
@@ -713,6 +765,41 @@ with sync_playwright() as p:
               f"Failed raw copy reports failure (not copied) and disables Start again ({fail_raw})")
         all_errs.extend(errs5c)
         cx5c.close()
+
+        # Test b: Start again aborts if another window wrote a valid passport (no storage event)
+        cx5d, pg5d, errs5d = open_ctx(b, 390, 844, init="localStorage.setItem('atlas-passport', '{broken');", qs="?debug&fast#dxb")
+        open_passport_tab(pg5d)
+        pg5d.click("#passResetAsk")
+        pg5d.wait_for_timeout(80)
+        conf_txt = pg5d.text_content("#passResetConf")
+        check(pg5d.locator("#passResetConf").is_visible() and "Save the original text first" in conf_txt and "the app cannot open it" in conf_txt,
+              f"Reset confirmation shows updated wording ({conf_txt[:80]})")
+        pg5d.evaluate("""() => {
+            localStorage.setItem('atlas-passport', JSON.stringify({
+                v: 1,
+                updated: '2026-08-01T10:00:00.000Z',
+                lastBackup: null,
+                entries: {
+                    'Burj Khalifa': { visited: true, date: '2026-08-01', dream: false, note: 'New passport from other window.', view: 'dxb', lon: 55.2744, lat: 25.1972, updated: '2026-08-01T10:00:00.000Z' }
+                }
+            }));
+        }""")
+        pg5d.click("#passResetGo")
+        pg5d.wait_for_timeout(150)
+        guard_chk = pg5d.evaluate("""() => ({
+            bk: JSON.parse(localStorage.getItem('atlas-passport')).entries['Burj Khalifa'].note,
+            msg: document.querySelector('#passRestMsg').textContent,
+            confHidden: document.querySelector('#passResetConf').hidden,
+            lockHidden: document.querySelector('#passLockBox').hidden,
+            focusId: document.activeElement && document.activeElement.id
+        })""")
+        check(guard_chk["bk"] == "New passport from other window."
+              and "Your passport changed in another window, so nothing was cleared." in guard_chk["msg"]
+              and guard_chk["confHidden"] and guard_chk["lockHidden"]
+              and guard_chk["focusId"] in ("passRestFile", "passRestToggle"),
+              f"Start again refuses to clear passport written by another window ({guard_chk})")
+        all_errs.extend(errs5d)
+        cx5d.close()
 
         # 9. Two open tabs: sync, both edit same note + missed storage event -> pageshow, stale Undo, share-in-flight edit
         cx6, t1, errs6 = open_ctx(b, 390, 844, qs="?debug&fast&safe=1#dxb")
